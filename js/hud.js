@@ -2,11 +2,11 @@
 // 화면 위 정보: 체력, 마나, 경험치, 기술 칸, 연속 타격, 훈련 기록
 // 모든 판은 칼날처럼 비스듬하게 자른다. 검정, 은색, 붉은색만 쓴다.
 
-const SLOT = { w: 42, h: 30, cut: 10 }; // 기술 칸: 너비, 높이, 기울어진 폭
+const SLOT = { w: 42, h: 30, kinds: ['attack', 'skill1', 'skill2', 'ult', 'dodge'] }; // 기술 칸 그림의 크기와 순서
 const STEEL = '#8f8da6';
 
 const Hud = {
-  hpLag: 1, cards: {},
+  hpLag: 1, slots: [],
 
   // 비스듬한 판의 y번째 줄이 시작하는 자리
   slant: (y, h, cut) => Math.round(((h - 1 - y) / (h - 1)) * cut),
@@ -24,20 +24,30 @@ const Hud = {
     }
   },
 
-  // 기술 칸 그림은 한 번만 만들어 두고 화면 아래 칸과 터치 버튼이 함께 쓴다.
+  // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다.
   init() {
-    for (const kind of ['attack', 'skill1', 'skill2', 'skill3', 'dodge']) {
-      const { w, h, cut } = SLOT, [c, g] = makeCanvas(w, h), [sx, sy, sw, sh] = SPRITES['icon_' + kind];
-      g.drawImage(Art.sheet, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
-      g.globalCompositeOperation = 'destination-over'; // 그림 뒤에 어두운 붉은 바탕
-      for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
-      g.globalCompositeOperation = 'destination-in';
-      const [mask, m] = makeCanvas(w, h); this.plate(m, 0, 0, w, h, cut, '#fff'); g.drawImage(mask, 0, 0);
-      this.cards[kind] = c;
+    const list = document.getElementById('slots');
+    for (const kind of SLOT.kinds) {
+      const row = document.createElement('div'), card = document.createElement('span'), key = document.createElement('kbd'), name = document.createElement('b');
+      card.className = 'card'; card.dataset.slot = key.dataset.for = kind;
+      name.textContent = { attack: '공격', ult: '혈월' }[kind] || Keys.name(kind);
+      row.append(card, name, key); list.append(row);
+      if (kind === 'ult') row.className = 'ult';
     }
-    for (const b of document.querySelectorAll('#buttons [data-act]')) {
-      const card = this.cards[b.dataset.act];
-      if (card) { const [c, g] = makeCanvas(SLOT.w, SLOT.h); g.drawImage(card, 0, 0); b.prepend(c); }
+    for (const box of document.querySelectorAll('[data-slot]')) {
+      const { w, h } = SLOT, [c, g] = makeCanvas(w, h), [sx, sy, sw, sh] = SPRITES['icon_' + box.dataset.slot];
+      for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
+      g.drawImage(Art.sheet, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
+      box.prepend(c); this.slots.push(box);
+    }
+  },
+  // 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다. 마나가 모자라면 전체가 어둡다.
+  cooldowns(p) {
+    for (const box of this.slots) {
+      const kind = box.dataset.slot, def = SKILLS[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
+      const v = cd > 0 ? Math.ceil((cd / (def ? def.cd : 0.5)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = def && cd > 0 ? Math.ceil(cd) : '';
+      if (box.state === v + ':' + count) continue;
+      box.state = v + ':' + count; box.style.setProperty('--wait', v); box.dataset.count = count; box.classList.toggle('off', v > 0);
     }
   },
 
@@ -59,42 +69,6 @@ const Hud = {
     this.bar(g, x + 44, y + 11, 118, 7, p.hp / p.maxHp, ['#ff8a96', COLOR.crimson, '#8f1536'], this.hpLag);
     this.bar(g, x + 41, y + 22, 88, 4, p.mp / p.maxMp, [COLOR.white, '#c3c2d4', STEEL]);
     this.bar(g, x + 38, y + 30, 60, 2, p.exp / p.need, [COLOR.gold, COLOR.gold, COLOR.gold]);
-  },
-
-  // 기술 칸: 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다.
-  slotList(p) {
-    return ['attack', 'skill1', 'skill2', 'skill3', 'dodge'].map((kind) => {
-      const def = SKILLS[kind], max = def ? def.cd : 0.5, cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
-      return { kind, cd, wait: clamp(cd / max, 0, 1), poor: !!def && p.mp < def.mp, count: def && cd > 0 ? Math.ceil(cd) : 0 };
-    });
-  },
-  slots(g, p, vw, vh) {
-    const { w, h, cut } = SLOT, step = w - cut + 5, list = this.slotList(p), y = vh - 46;
-    let x = Math.round((vw - step * list.length - cut + 5) / 2);
-    for (const { kind, wait, poor, count } of list) {
-      const ready = !wait && !poor;
-      this.plate(g, x - 2, y - 2, w + 4, h + 4, cut + 1, COLOR.ink);
-      this.plate(g, x - 1, y - 1, w + 2, h + 2, cut, ready ? STEEL : '#4b4757');
-      g.fillStyle = ready ? COLOR.crimson : '#4b4757'; g.fillRect(x - 1, y + h, w - cut + 2, 1);
-      g.drawImage(this.cards[kind], x, y);
-      if (!ready) {
-        const n = wait ? Math.ceil(h * wait) : h;
-        g.globalAlpha = 0.72; g.fillStyle = COLOR.ink;
-        for (let j = h - n; j < h; j++) g.fillRect(x + this.slant(j, h, cut), y + j, w - cut, 1);
-        g.globalAlpha = 1;
-      }
-      if (count) drawText(g, count, x + w / 2 + 1, y + 11, COLOR.white, { align: 0.5 });
-      drawText(g, Keys.show(kind).toUpperCase(), x + (w - cut) / 2, y + h + 4, ready ? COLOR.white : STEEL, { align: 0.5 });
-      x += step;
-    }
-  },
-  // 터치 버튼에도 같은 상태를 보여 준다.
-  touchSlots(p) {
-    for (const { kind, wait, poor, count } of this.slotList(p)) {
-      const b = document.querySelector(`#buttons [data-act="${kind}"]`), v = wait ? Math.ceil(wait * 20) / 20 : poor ? 1 : 0, key = v + ':' + count;
-      if (b.state === key) continue;
-      b.state = key; b.style.setProperty('--wait', v); b.dataset.count = count || '';
-    }
   },
 
   combo(g, vw, vh) {
@@ -130,6 +104,6 @@ const Hud = {
     this.status(g, p, dt);
     this.record(g, vw);
     this.combo(g, vw, vh);
-    if (document.body.classList.contains('touch')) this.touchSlots(p); else this.slots(g, p, vw, vh);
+    this.cooldowns(p);
   },
 };

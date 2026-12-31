@@ -10,8 +10,8 @@ const FX = {
     this.shake = this.flash = this.dark = this.darkT = 0;
   },
   after(t, fn) { this.later.push({ t, fn }); },
-  sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', follow = null } = {}) {
-    this.sprites.push({ frames, x, y, z, dir, dur, layer, follow, t: 0 });
+  sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', follow = null, fade = 0 } = {}) {
+    this.sprites.push({ frames, x, y, z, dir, dur, layer, follow, fade, t: 0 });
   },
   // assets/effects 의 이펙트를 원래 속도로 재생한다.
   play(name, x, y, o = {}) { const e = Art.fx[name]; this.sprite(e.frames, x, y, { dur: e.dur, ...o }); },
@@ -55,6 +55,7 @@ const FX = {
       const c = s.frames[Math.min(s.frames.length - 1, ((s.t / s.dur) * s.frames.length) | 0)];
       const o = s.follow, x = Math.round((o ? o.x : 0) + s.x - cam.x), y = Math.round((o ? o.y - o.z : 0) + s.y - s.z - cam.y);
       g.save(); g.translate(x, y); if (s.dir < 0) g.scale(-1, 1);
+      if (s.fade) g.globalAlpha = clamp(Math.ceil((Math.min(s.t, s.dur - s.t) / s.fade) * 4) / 4, 0, 1); // 나타나고 사라지는 데 걸리는 시간
       g.drawImage(c, -(c.ax ?? c.width >> 1), -(c.ay ?? c.height >> 1));
       g.restore();
     }

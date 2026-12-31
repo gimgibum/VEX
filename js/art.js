@@ -199,18 +199,11 @@ async function loadArt(src) {
   g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
   Art.shade = outlined(shade, '#e0385c');
 
-  // 캐릭터 없이 베기만 있는 조각
-  Art.arcs = ['arc0', 'arc1', 'arc2'].map((name) => {
-    const [x, y, w, h, ax, ay] = SPRITES[name], [c, cg] = makeCanvas(w, h);
-    cg.drawImage(img, -x, -y); c.ax = ax; c.ay = ay;
-    return c;
-  });
   Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
   Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
   Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
   Art.redBurst = bakeBurst(22, 9, ['#ffe3de', COLOR.ember, COLOR.crimson]);
   Art.shock = bakeRing(72, 15, [COLOR.white, COLOR.silver, COLOR.crimson]);
-  Art.puffRing = bakeRing(30, 6, [COLOR.silver, COLOR.slate, COLOR.dusk], 6);
   Art.dust = [0, 1, 2].map(() => bakeDust());
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);

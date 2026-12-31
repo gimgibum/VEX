@@ -63,9 +63,10 @@ const Settings = {
       b.classList.toggle('on', on);
       b.setAttribute('aria-label', `${Keys.name(b.dataset.key)} 키 변경, 지금은 ${Keys.show(b.dataset.key)}`);
     }
+    for (const el of document.querySelectorAll('#slots kbd')) el.textContent = Keys.show(el.dataset.for) + ({ attack: ' / 클릭', dodge: ' / 우클릭' }[el.dataset.for] || '');
     const move = ['up', 'left', 'down', 'right'].map((a) => Keys.show(a));
     const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['달리기', Keys.show('run') + ' 누르고 이동'],
-      ['회피', Keys.show('dodge') + ' / 우클릭'], ['4연속 공격', Keys.show('attack') + ' / 클릭'], ...['skill1', 'skill2', 'skill3', 'spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
+      ...['spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
     document.getElementById('help').replaceChildren(...rows.map(([name, key]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = key; row.append(dt, dd);

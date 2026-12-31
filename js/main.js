@@ -14,6 +14,7 @@ function resize() {
   c.width = View.w; c.height = View.h;
   c.style.width = (View.w * scale) / dpr + 'px'; c.style.height = (View.h * scale) / dpr + 'px';
   View.g.imageSmoothingEnabled = false;
+  document.body.style.setProperty('--u', Math.max(1, Math.round(scale / 2)) / dpr + 'px'); // 기술 칸은 게임 도트의 절반 크기로 그린다
   Arena.resize(View.w, View.h);
   View.vignette = bake(View.w, View.h, (x, y) => {
     const d = Math.hypot((x / View.w - 0.5) * 1.75, (y / View.h - 0.5) * 1.6);

@@ -1,16 +1,6 @@
 'use strict';
 // tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt
 const EFFECTS = {
-  "nova": {
-    "src": "assets/effects/nova.png",
-    "w": 280,
-    "h": 102,
-    "ax": 140,
-    "ay": 76,
-    "cols": 7,
-    "n": 21,
-    "fps": 30
-  },
   "smoke": {
     "src": "assets/effects/smoke.png",
     "w": 34,
@@ -20,6 +10,136 @@ const EFFECTS = {
     "cols": 16,
     "n": 16,
     "fps": 28
+  },
+  "slash": {
+    "src": "assets/effects/slash.png",
+    "w": 98,
+    "h": 83,
+    "ax": 30,
+    "ay": 80,
+    "cols": 10,
+    "n": 10,
+    "fps": 34
+  },
+  "reap": {
+    "src": "assets/effects/reap.png",
+    "w": 110,
+    "h": 54,
+    "ax": 49,
+    "ay": 54,
+    "cols": 12,
+    "n": 12,
+    "fps": 44
+  },
+  "spin": {
+    "src": "assets/effects/spin.png",
+    "w": 182,
+    "h": 66,
+    "ax": 78,
+    "ay": 65,
+    "cols": 10,
+    "n": 15,
+    "fps": 40
+  },
+  "claw": {
+    "src": "assets/effects/claw.png",
+    "w": 53,
+    "h": 41,
+    "ax": 4,
+    "ay": 38,
+    "cols": 12,
+    "n": 12,
+    "fps": 36
+  },
+  "thrust": {
+    "src": "assets/effects/thrust.png",
+    "w": 146,
+    "h": 39,
+    "ax": 8,
+    "ay": 38,
+    "cols": 13,
+    "n": 13,
+    "fps": 36
+  },
+  "cleave": {
+    "src": "assets/effects/cleave.png",
+    "w": 147,
+    "h": 89,
+    "ax": 46,
+    "ay": 75,
+    "cols": 13,
+    "n": 14,
+    "fps": 34
+  },
+  "slam": {
+    "src": "assets/effects/slam.png",
+    "w": 224,
+    "h": 125,
+    "ax": 112,
+    "ay": 101,
+    "cols": 8,
+    "n": 19,
+    "fps": 28
+  },
+  "ring": {
+    "src": "assets/effects/ring.png",
+    "w": 190,
+    "h": 71,
+    "ax": 94,
+    "ay": 51,
+    "cols": 10,
+    "n": 21,
+    "fps": 34
+  },
+  "hole": {
+    "src": "assets/effects/hole.png",
+    "w": 164,
+    "h": 111,
+    "ax": 81,
+    "ay": 110,
+    "cols": 12,
+    "n": 24,
+    "fps": 24
+  },
+  "moon": {
+    "src": "assets/effects/moon.png",
+    "w": 149,
+    "h": 134,
+    "ax": 77,
+    "ay": 65,
+    "cols": 13,
+    "n": 30,
+    "fps": 15
+  },
+  "pillar": {
+    "src": "assets/effects/pillar.png",
+    "w": 168,
+    "h": 214,
+    "ax": 84,
+    "ay": 198,
+    "cols": 11,
+    "n": 15,
+    "fps": 24
+  },
+  "pillar2": {
+    "src": "assets/effects/pillar2.png",
+    "w": 168,
+    "h": 214,
+    "ax": 84,
+    "ay": 198,
+    "cols": 11,
+    "n": 15,
+    "fps": 24
+  },
+  "blink": {
+    "src": "assets/effects/blink.png",
+    "w": 113,
+    "h": 68,
+    "ax": 54,
+    "ay": 61,
+    "cols": 15,
+    "n": 15,
+    "fps": 32
   },
   "cross": {
     "src": "assets/effects/cross.png",

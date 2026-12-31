@@ -14,15 +14,32 @@ const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 
 const MOON = ['#1a1230', '#40366a', '#6a65a0', '#aeb2dc', '#e6e8ff', '#ffffff'];
 const BLOOD = ['#240813', '#5a0f2a', '#a81c40', '#e63a5e', '#ffb3b8', '#ffffff'];
+const EDGE = ['#2a0a18', '#7a1636', '#dc2a50', '#f3bccb', '#ffffff', '#ffffff']; // 캐릭터 시트의 베기와 같은 색: 흰 날, 붉은 꼬리
+const REDMOON = ['#b01c3c', '#dc2a50', '#ff6a6a', '#ffb3b8', '#ffffff'];
+// 기둥은 밝은 곳이 넓어서 단계를 잘게 나눠야 한가운데만 희게 남는다.
+const COLUMN_RED = ['#240813', '#3d0c20', '#5a0f2a', '#7a1636', '#a81c40', '#c8244a', '#e63a5e', '#ff5f7a', '#ff93a2', '#ffe3e6'];
+const COLUMN_VIOLET = ['#160d2b', '#251549', '#3b2170', '#4f2c96', '#6236b0', '#7440c4', '#8b55dc', '#a474f2', '#c4a0fa', '#f0e6ff'];
 const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
 
-// from~to: 원본 프레임 범위, step: 건너뛰기, fps: 게임에서의 속도
+// from~to: 원본 프레임 범위, step: 건너뛰기, list: 프레임을 직접 고를 때, fps: 게임에서의 속도
 // min: 이보다 옅은 빛 번짐은 버린다, gain: 어두운 원본의 밝기를 끌어올린다
 const LIST = [
-  { name: 'nova', id: 'lz2-mrok/krwawa-nowa', from: 15, to: 55, step: 2, fps: 30 },
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 },
   // 여기부터 pixelfx.io
-  { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, min: 0.35 },
+  { name: 'slash', id: 'melee/sword-slash', from: 1, to: 10, fps: 34, ramp: EDGE, min: 0.35 },
+  { name: 'reap', id: 'melee/scythe-reap', list: [5, 6, 7, 8, 10, 12, 18, 23, 25, 27, 29, 31], fps: 44, ramp: EDGE, min: 0.35 },
+  { name: 'spin', id: 'melee/spin-slash', from: 1, to: 15, fps: 40, ramp: EDGE, min: 0.35 },
+  { name: 'claw', id: 'melee/claw-swipe', from: 1, to: 12, fps: 36, ramp: BLOOD, min: 0.35 },
+  { name: 'thrust', id: 'melee/thrust', from: 1, to: 13, fps: 36, ramp: EDGE, min: 0.35 },
+  { name: 'cleave', id: 'melee/heavy-cleave', from: 10, to: 23, fps: 34, ramp: BLOOD, min: 0.4 },
+  { name: 'slam', id: 'impacts/ground-slam', from: 2, to: 38, step: 2, fps: 28, ramp: BLOOD, min: 0.4 },
+  { name: 'ring', id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, ramp: BLOOD, min: 0.4 },
+  { name: 'hole', id: 'shadow/black-hole', from: 0, to: 46, step: 2, fps: 24, min: 0.35 },
+  { name: 'moon', id: 'shadow/eclipse', from: 0, to: 58, step: 2, fps: 15, ramp: REDMOON, min: 0.45 },
+  { name: 'pillar', id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, ramp: COLUMN_RED, min: 0.45 },
+  { name: 'pillar2', id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, ramp: COLUMN_VIOLET, min: 0.45 },
+  { name: 'blink', id: 'arcane/blink-out', from: 18, to: 32, fps: 32, min: 0.35 },
+  { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, ramp: EDGE, min: 0.35 },
   { name: 'hit', id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, ramp: MOON, min: 0.35 },
   { name: 'crit', id: 'impacts/crit-hit', from: 0, to: 20, fps: 34, ramp: BLOOD, min: 0.35 },
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },
@@ -72,8 +89,8 @@ for (const fx of LIST) {
     continue;
   }
   const { j, img } = found, m = j.meta.pixelfx, [fw, fh] = m.frameSize;
-  const ramp = fx.ramp?.map(hex), idx = [];
-  for (let n = fx.from; n <= Math.min(fx.to, m.frames - 1); n += fx.step || 1) idx.push(n);
+  const ramp = fx.ramp?.map(hex), idx = fx.list ? [...fx.list] : [];
+  if (!fx.list) for (let n = fx.from; n <= Math.min(fx.to, m.frames - 1); n += fx.step || 1) idx.push(n);
   let x0 = fw, y0 = fh, x1 = -1, y1 = -1;
   const frames = idx.map((n) => {
     const f = j.frames[n].frame, out = Buffer.alloc(fw * fh * 4);

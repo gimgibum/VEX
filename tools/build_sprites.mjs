@@ -9,7 +9,7 @@ import { readPNG, writePNG } from './png.mjs';
 import { cut } from './cut.mjs';
 
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
-const RUN = readPNG(at('assets/source/noir_run_sheet.png')), ACTION = readPNG(at('assets/source/noir_action_sheet.png'));
+const RUN = readPNG(at('assets/source/noir_run_sheet.png')), ACTION = readPNG(at('assets/source/noir_action_sheet.png')), ULT = readPNG(at('assets/source/noir_ultimate.png'));
 
 /* ---------- 달리기 시트 ---------- */
 const RUN_ROWS = [[24, 164], [194, 334], [367, 504], [533, 664], [684, 825], [856, 994]];
@@ -36,6 +36,14 @@ const act = (row, n, o = {}) => {
   return cut(ACTION, { ...r, x: [a, b], head, ...o });
 };
 
+/* ---------- 궁극기 혈월: 화면을 찍은 그림이라 글자가 겹친 11번째와 15번째 프레임은 쓰지 않는다. [왼쪽, 오른쪽, 위, 바닥, 머리 가운데] ---------- */
+const ult = ([x0, x1, y0, ground, head], y1) => cut(ULT, { x: [x0, x1], y: [y0, y1], ground, head, pitch: 2.1, fx: true });
+const ULT_FRAMES = [
+  [90, 195, 10, 137, 147], [258, 396, 30, 135, 341], [404, 558, 30, 140, 519], [590, 798, 0, 138, 708], [812, 1002, 0, 139, 903],
+  [50, 232, 185, 327, 167], [238, 424, 185, 338, 348], [428, 612, 166, 343, 541], [614, 812, 166, 345, 727], [818, 1004, 166, 343, 917],
+  null, [252, 450, 395, 540, 379], [495, 592, 415, 537, 548], [670, 772, 415, 536, 730],
+];
+
 /* ---------- 게임에서 쓰는 프레임 ----------
    S 옆, F 앞, B 뒤, D 앞쪽 대각선, U 뒤쪽 대각선. 모두 오른쪽을 보게 맞추고 왼쪽은 게임에서 뒤집어 그린다.
    달리기 시트의 id 는 '행-열', 뒤에 m 이 붙으면 좌우로 뒤집는다. */
@@ -54,16 +62,15 @@ add('runD', ['6-7', '6-8', '6-3m', '6-4m', '6-5m', '6-6m'].map((id, n) => run(id
 add('runF', ['1-1m', '1-3', '1-2', '1-1', '1-3m', '1-2m'].map((id) => run(id)));
 add('runB', ['2-1', '2-3', '2-4', '2-1m', '2-3m', '2-2'].map((id) => run(id)));
 add('runU', ['2-9', '2-6', '2-7', '2-8'].map((id, n) => run(id, { dx: 2, lift: n === 3 ? 2 : 0 })));
-const use = { dash: [2, 7, 8, 9], slash: [1, 2, 3, 4, 5, 6, 7, 8, 9], spin: [1, 2, 3, 4, 5, 6, 7, 8, 9], rush: [1, 2, 3, 4, 5, 6, 7], aerial: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], hit: [3, 4, 8, 9] };
+const use = { dash: [2, 7, 8, 9], slash: [1, 2, 3, 4, 5, 6, 7, 8, 9], spin: [1, 2, 3, 4, 5, 6, 7, 8, 9], rush: [1, 2, 3, 4, 5, 6, 7], aerial: [1, 4, 5, 6, 8, 9, 10], hit: [3, 4, 8, 9] };
 for (const [row, list] of Object.entries(use)) for (const n of list) frames[row + n] = act(row, n, row === 'dash' || row === 'rush' ? { dx: 8 } : {});
-// 캐릭터 없이 베기만 있는 조각. 기준점은 아래쪽 가운데.
-const arc = (row, a, b) => cut(ACTION, { ...ROWS[row], x: [a, b], head: (a + b) / 2, ground: 0 });
-frames.arc0 = arc('slash', 1286, 1361); frames.arc1 = arc('spin', 831, 869); frames.arc2 = arc('rush', 1436, 1508);
+ULT_FRAMES.forEach((f, n) => { if (f) frames['ult' + (n + 1)] = ult(f, n < 5 ? 150 : n < 10 ? 372 : 548); });
 
 // 기술 칸 그림. 같은 동작을 칸 높이에 맞춰 작게 줄인다.
 const icon = (row, a, b, pitch) => cut(ACTION, { ...ROWS[row], x: [a, b], pitch, head: (a + b) / 2, ground: 0, fx: true });
 frames.icon_attack = icon('slash', 883, 992, 3.05); frames.icon_skill1 = icon('rush', 1098, 1191, 2.5); frames.icon_skill2 = icon('spin', 1011, 1136, 2.8);
-frames.icon_skill3 = icon('aerial', 1158, 1242, 3.3); frames.icon_dodge = icon('dash', 1168, 1285, 2.6);
+frames.icon_dodge = icon('dash', 1168, 1285, 2.6);
+frames.icon_ult = cut(ULT, { x: [614, 812], y: [215, 355], pitch: 4.6, head: 713, fx: true });
 
 /* ---------- 한 장으로 모으기. 게임에서 외곽선을 두를 자리를 프레임마다 1도트씩 남긴다. ---------- */
 const W = 1024;

@@ -51,23 +51,27 @@ function strike(p, spec) {
   return n;
 }
 
-/* 행동 표. poses: [끝나는 시각, 프레임, 옵션], cues: [시각, 할 일]. 베기 이펙트는 프레임에 함께 그려져 있다.
+/* 행동 표. poses: [끝나는 시각, 프레임, 옵션], cues: [시각, 할 일].
+   작은 베기는 프레임에 함께 그려져 있고, 큰 이펙트는 p.fx(이름, 앞으로 떨어진 거리)로 겹친다.
    chain: 다음 공격으로 이을 수 있는 시각, free: 이동으로 풀 수 있는 시각
    air: [뜨는 시각, 닿는 시각, 높이], glide: [시작, 끝, 앞으로 나아갈 거리], spin: [시작, 끝, 한 장 시간, 프레임들] */
 const ACTIONS = {
   atk1: {
     dur: 0.38, chain: 0.21, free: 0.29, poses: [[0.06, 'slash1'], [0.15, 'slash3'], [0.25, 'slash2'], [1, 'slash1']],
     cues: [[0.03, (p) => { p.push(200); Sound.swing(0); }],
+      [0.06, (p) => p.fx('slash', -4)],
       [0.08, (p) => p.slash({ mult: 1, x0: -10, x1: 62, dy: 28, kb: 70 })]],
   },
   atk2: {
     dur: 0.4, chain: 0.22, free: 0.3, poses: [[0.06, 'slash9'], [0.17, 'slash4'], [0.27, 'slash5'], [1, 'slash1']],
     cues: [[0.03, (p) => { p.push(170); Sound.swing(1); }],
+      [0.06, (p) => p.fx('reap', 14, { z: 4 })],
       [0.08, (p) => p.slash({ mult: 1.15, x0: -10, x1: 62, dy: 30, kb: 80 })]],
   },
   atk3: {
     dur: 0.46, chain: 0.29, free: 0.35, poses: [[0.09, 'spin2'], [0.23, 'slash6'], [0.34, 'slash7'], [1, 'slash9']],
     cues: [[0.06, (p) => { p.push(320); Sound.swing(3); FX.dust(p.x - p.dir * 14, p.y, 2); }],
+      [0.09, (p) => { p.fx('slash', 6, { z: 6 }); p.fx('claw', 14); }],
       [0.11, (p) => p.slash({ mult: 1.35, x0: -10, x1: 70, dy: 34, kb: 150, stop: 0.07, shake: 3 })]],
   },
   // 마무리: 몸을 낮춰 파고들며 앞을 길게 벤다.
@@ -75,6 +79,7 @@ const ACTIONS = {
     dur: 0.64, chain: 0.48, free: 0.48, poses: [[0.09, 'rush1'], [0.28, 'slash8'], [0.42, 'slash7'], [1, 'slash9']],
     cues: [[0.07, (p) => { p.push(430); Sound.swing(2); FX.dust(p.x - p.dir * 14, p.y, 3); }],
       [0.13, (p) => {
+        p.fx('thrust', -10, { z: -4 }); FX.play('cleave', p.x + p.dir * 4, p.y + 2, { dir: p.dir });
         FX.debris(p.x + p.dir * 44, p.y, [COLOR.slate, COLOR.crimson], 8);
         p.slash({ mult: 2.2, x0: -12, x1: 88, dy: 36, kb: 240, launch: 130, stop: 0.11, shake: 6, big: true, gain: 6 });
       }]],
@@ -83,18 +88,20 @@ const ACTIONS = {
   skill1: {
     dur: 0.92, chain: 0.62, free: 0.68, safe: true, pass: true, glide: [0.16, 0.32, 200],
     poses: [[0.06, 'rush1'], [0.11, 'rush2'], [0.16, 'rush3'], [0.2, 'rush4'], [0.25, 'rush5'], [0.48, 'rush6'], [0.68, 'rush7'], [1, 'rush4']],
-    cues: [[0, (p) => { FX.sprite(Art.puffRing, p.x, p.y, { dur: 0.25, layer: 'ground' }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.7); }],
+    cues: [[0, (p) => { FX.play('blink', p.x, p.y, { layer: 'under' }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.7); }],
       [0.16, (p) => {
         p.marks = World.foes.filter((f) => !f.dead && (f.x - p.x) * p.dir > -14 && (f.x - p.x) * p.dir < 270 && Math.abs(f.y - p.y) < 34);
         FX.play('smoke', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 3); Sound.flash(); FX.shake = 3;
       }],
       [0.26, (p) => {
         FX.light(p.x, p.y, 190, COLOR.violet, 0.35, 0.4); Sound.swing(3);
+        for (let i = 0; i < 3; i++) FX.play('thrust', p.x + p.dir * (i * 62 - 150), p.y + 1 - i * 2, { dir: p.dir, z: i * 5 - 6, dur: 0.3 + i * 0.05 });
         const foes = p.marks;
         if (!foes.length) return;
         strike(p, { only: foes, mult: 0.9, kb: 10, stop: 0.08, shake: 4, gain: 0 });
         for (let i = 0; i < 4; i++) FX.after(0.16 + i * 0.06, () => {
-          for (const f of foes) if (!f.dead) FX.sprite([Art.arcs[i % 3]], f.x, f.y + 2, { z: 6 + (i % 3) * 7 + f.z, dir: i & 1 ? -1 : 1, dur: 0.13 });
+          const side = i & 1 ? -1 : 1;
+          for (const f of foes) if (!f.dead) FX.play(['claw', 'cross', 'claw', 'cross'][i], f.x - side * (i & 1 ? 22 : 28), f.y + 2, { z: f.z, dir: side });
           if (i === 3) FX.light(foes[0].x, foes[0].y, 190, COLOR.crimson, 0.45, 0.4);
           strike(p, i === 3
             ? { only: foes, mult: 1.7, kb: 190, launch: 90, stop: 0.09, shake: 6, big: true, gain: 0 }
@@ -106,49 +113,66 @@ const ACTIONS = {
   skill2: {
     dur: 1.34, chain: 1.1, free: 1.14, safe: true, spin: [0.14, 0.88, 0.05, ['spin3', 'spin4', 'spin7', 'spin8', 'spin9']],
     poses: [[0.07, 'spin1'], [0.14, 'spin2'], [0.9, 'spin4'], [1.02, 'spin8'], [1.12, 'spin5'], [1.24, 'spin6'], [2, 'spin1']],
-    cues: [[0, (p) => { FX.darken(1.1); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.crimson, 1.1, 0.22); }],
+    cues: [[0, (p) => { FX.darken(1.1); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.violet, 1.1, 0.3); FX.play('hole', 0, -1, { follow: p, z: -36, layer: 'under', fade: 0.12 }); }],
       ...[0.17, 0.29, 0.41, 0.53, 0.65, 0.77].map((t, i) => [t, (p) => {
         Sound.swing(i % 3); FX.light(p.x, p.y, 130, COLOR.crimson, 0.2, 0.3); FX.dust(p.x, p.y);
+        const side = i & 1 ? -1 : 1;
+        FX.play(i % 3 === 2 ? 'spin' : 'reap', p.x, p.y + 6, { dir: side, z: (i % 3) * 5 });
         strike(p, { r: 66, mult: 0.55, kb: -90, stop: 0.03, shake: 3, gain: 0 });
       }]),
       [0.92, (p) => {
         FX.sprite(Art.shock, p.x, p.y, { dur: 0.45, layer: 'ground' });
-        for (let i = 0; i < 6; i++) FX.sprite([Art.arcs[i % 3]], p.x + (i & 1 ? -1 : 1) * (40 + (i >> 1) * 15), p.y + ((i >> 1) - 1) * 20, { z: 4, dir: i & 1 ? -1 : 1, dur: 0.12 + (i >> 1) * 0.04 });
+        FX.play('doom', p.x, p.y, { layer: 'under' }); FX.play('ring', p.x, p.y + 2, { layer: 'ground' }); FX.play('spin', p.x, p.y + 4, { dir: p.dir }); FX.play('spin', p.x, p.y + 4, { dir: -p.dir, z: 16 });
         FX.light(p.x, p.y, 230, COLOR.crimson, 0.5, 0.5); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.wine, COLOR.slate], 20);
         FX.flash = 0.35; Sound.slam();
         strike(p, { r: 92, mult: 2.8, kb: 270, launch: 160, stop: 0.13, shake: 8, big: true, gain: 0 });
       }]],
   },
-  // 낙월(공중 스킬): 뛰어올라 공중에서 두 번 베고, 땅에 내려찍으면 핏빛 가시가 솟는다.
-  skill3: {
-    dur: 1.2, chain: 0.98, free: 1.04, safe: true, pass: true, air: [0.12, 0.74, 64], glide: [0.14, 0.74, (p) => (p.target ? clamp((p.target.x - p.x) * p.dir - 24, 0, 120) : 70)],
-    poses: [[0.06, 'aerial1'], [0.12, 'aerial2'], [0.2, 'aerial3'], [0.27, 'aerial4'], [0.33, 'aerial5'], [0.45, 'aerial6'], [0.51, 'aerial7'], [0.65, 'aerial8'], [0.74, 'aerial9'], [1.04, 'aerial10'], [2, 'slash9']],
-    cues: [[0, () => FX.darken(0.9)], [0.12, (p) => { FX.dust(p.x, p.y, 3); Sound.jump(); }],
-      [0.34, (p) => {
-        Sound.swing(2); FX.light(p.x + p.dir * 24, p.y, 130, COLOR.violet, 0.22, 0.3);
-        strike(p, { x0: -24, x1: 84, dy: 38, mult: 0.9, kb: 20, launch: 190, stop: 0.05, shake: 3, gain: 0 });
-      }],
-      [0.52, (p) => {
-        Sound.swing(3); FX.light(p.x + p.dir * 24, p.y, 130, COLOR.crimson, 0.22, 0.3); FX.sprite([Art.arcs[0]], p.x + p.dir * 34, p.y + 2, { z: p.z + 6, dir: p.dir, dur: 0.11 });
-        strike(p, { x0: -24, x1: 84, dy: 38, mult: 1.1, kb: 20, launch: 120, stop: 0.05, shake: 3, gain: 0 });
-      }],
-      [0.74, (p) => {
-        for (let ring = 0; ring < 2; ring++) {
-          const n = 8 + ring * 4, d = 40 + ring * 32;
-          for (let i = 0; i < n; i++) { const a = ((i + ring * 0.5) / n) * TAU, c = Math.cos(a), k = Math.sin(a); FX.spike(p.x + c * d, p.y + k * d * DEPTH, 20 + ring * 8 + rand(8), 8, c * 13, ring * 0.05, 0.5); }
-        }
-        FX.play('nova', p.x, p.y, { layer: 'under' }); FX.sprite(Art.shock, p.x, p.y, { dur: 0.5, layer: 'ground' });
-        FX.light(p.x, p.y, 230, COLOR.crimson, 0.5, 0.5); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.wine, COLOR.slate], 22);
-        Sound.slam();
-        strike(p, { r: 98, mult: 2.4, kb: 230, launch: 170, stop: 0.12, shake: 8, big: true, gain: 0 });
-      }]],
+  /* 궁극기 혈월(BLOOD MOON). 기범의 그림과 설명을 따른 다섯 단계다.
+     발동: 붉은 잔상, 돌진: 검붉은 잔상과 함께 순간 이동, 회전: 붉고 흰 거대한 초승달, 폭발: 보랏빛과 붉은 기둥, 마무리: 연기가 걷히고 기본 자세 */
+  ult: {
+    dur: 2.62, chain: 2.3, free: 2.36, safe: true, pass: true, glide: [0.42, 0.56, (p) => (p.target ? clamp((p.target.x - p.x) * p.dir - 14, 0, 200) : 110)],
+    spin: [0.56, 1.42, 0.072, ['ult4', 'ult5', 'ult6', 'ult7']],
+    poses: [[0.2, 'ult1'], [0.42, 'ult2'], [0.56, 'ult3'], [1.62, 'ult8'], [1.98, 'ult9'], [2.18, 'ult10'], [2.38, 'ult12'], [2.5, 'ult14'], [3, 'ult13']],
+    cues: [[0, (p) => {
+      FX.darken(2.2); Sound.dark(); FX.shake = 3;
+      FX.play('moon', 0, -2, { follow: { get x() { return p.x; }, get y() { return p.y; }, z: 0 }, z: 92, layer: 'under', dur: 2.3, fade: 0.2 });
+      FX.light(p.x, p.y, 230, COLOR.crimson, 1.4, 0.5); FX.text('BLOOD MOON', p.x, p.y, -60, COLOR.ember, 2, 1.4);
+      for (let i = 0; i < 6; i++) FX.after(i * 0.06, () => { for (const k of [-1, 1]) FX.ghost({ x: p.x + k * (10 + i * 5), y: p.y, z: 0, dir: p.dir }, Art.ghostRed, p.pose, {}, 0.3); });
+    }],
+    [0.2, (p) => { FX.play('ring', p.x, p.y + 1, { layer: 'ground', dur: 0.4 }); Sound.warn(); }],
+    [0.42, (p) => { FX.play('blink', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 4); Sound.flash(); FX.shake = 4; }],
+    [0.54, (p) => {
+      for (let i = 0; i < 3; i++) FX.play('thrust', p.x + p.dir * (i * 50 - 130), p.y + 1 - i * 2, { dir: p.dir, z: i * 5 - 6 });
+      strike(p, { x0: -150, x1: 60, dy: 34, mult: 1, kb: 20, stop: 0.07, shake: 4, gain: 0 });
+    }],
+    ...[0.6, 0.72, 0.84, 0.96, 1.08, 1.2, 1.32].map((t, i) => [t, (p) => {
+      const side = i & 1 ? -1 : 1;
+      FX.play('reap', p.x, p.y + 8, { dir: side, z: (i % 3) * 7 }); FX.play(i & 1 ? 'spin' : 'slash', p.x - side * 6, p.y + 3, { dir: side, z: 4 + (i % 2) * 8, layer: 'under' });
+      FX.light(p.x, p.y, 170, i & 1 ? COLOR.violet : COLOR.crimson, 0.22, 0.4); Sound.swing(i % 4);
+      strike(p, { r: 78, mult: 0.6, kb: -80, stop: 0.025, shake: 3, gain: 0 });
+    }]),
+    [1.42, (p) => { FX.play('hole', p.x, p.y - 1, { z: -30, layer: 'under', dur: 0.26, fade: 0.08 }); FX.light(p.x, p.y, 200, COLOR.moon, 0.25, 0.5); Sound.just(); }],
+    [1.62, (p) => {
+      // 폭발: 한가운데에서 바깥으로 기둥이 차례로 솟는다.
+      FX.flash = 0.4; Sound.slam(); FX.play('slam', p.x, p.y + 1, { layer: 'under' }); FX.play('ring', p.x, p.y + 2, { layer: 'ground' });
+      FX.sprite(Art.shock, p.x, p.y, { dur: 0.55, layer: 'ground' });
+      for (let i = 0; i < 6; i++) {
+        const c = Math.cos((i / 6) * TAU), k = Math.sin((i / 6) * TAU), x = p.x + c * 84, y = p.y + k * 84 * DEPTH;
+        FX.after(0.05 + i * 0.045, () => { FX.play(i & 1 ? 'pillar2' : 'pillar', x, y, { layer: k < 0 ? 'under' : 'over' }); FX.light(x, y, 120, i & 1 ? COLOR.violet : COLOR.crimson, 0.4, 0.5); if (!(i & 1)) Sound.slam(); });
+      }
+      FX.light(p.x, p.y, 300, COLOR.crimson, 0.9, 0.6); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.violet, COLOR.wine, COLOR.slate], 34);
+      strike(p, { r: 140, mult: 5, kb: 240, launch: 230, stop: 0.16, shake: 11, big: true, gain: 0 });
+    }],
+    [1.86, (p) => strike(p, { r: 140, mult: 2, kb: 120, launch: 120, stop: 0.06, shake: 7, big: true, gain: 0 })],
+    [2.18, (p) => { for (const k of [-24, 0, 24]) FX.play('smoke', p.x + k, p.y - 2, { layer: 'under' }); }]],
   },
   // 공중 베기: 떨어지는 동안 한 번 쓸 수 있다.
   airAtk: {
     dur: 0.42, chain: 0.42, free: 0.42, poses: [[0.07, 'aerial5'], [0.2, 'aerial6'], [0.32, 'aerial8'], [1, 'aerial9']],
     cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }],
       [0.08, (p) => {
-        FX.light(p.x + p.dir * 20, p.y, 120, COLOR.violet, 0.22, 0.3);
+        FX.play('spin', 0, 4, { follow: p, dir: p.dir, z: -8 }); FX.light(p.x + p.dir * 20, p.y, 120, COLOR.violet, 0.22, 0.3);
         strike(p, { x0: -26, x1: 64, dy: 34, mult: 1.3, kb: 110, launch: 60, stop: 0.06, shake: 3 });
       }]],
   },
@@ -157,7 +181,7 @@ const ACTIONS = {
     cues: [],
   },
 };
-const SKILLS = { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, skill3: { mp: 30, cd: 6 } };
+const SKILLS = { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, ult: { mp: 60, cd: 20 } };
 
 class Actor {
   constructor(x, y) { Object.assign(this, { x, y, z: 0, vx: 0, vy: 0, vz: 0, dir: 1, white: 0, r: 10 }); }
@@ -182,7 +206,7 @@ class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     Object.assign(this, { lv: 1, exp: 0, maxHp: 120, hp: 120, maxMp: 100, mp: 60, atk: 14, crit: 0.15 });
-    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, turn: 1, face: 'side', air: false, airUsed: false, target: null, glide: 0, marks: [], cd: { skill1: 0, skill2: 0, skill3: 0 }, pose: 'idleS0', opt: {} });
+    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, turn: 1, face: 'side', air: false, airUsed: false, target: null, glide: 0, marks: [], cd: { skill1: 0, skill2: 0, ult: 0 }, pose: 'idleS0', opt: {} });
   }
   get need() { return 60 + (this.lv - 1) * 45; }
   // 앞으로 내딛는다. 노리는 적이 멀면 칼이 닿을 만큼 더 나아가고, 바로 앞이면 조금만 움직인다.
@@ -202,6 +226,9 @@ class Player extends Actor {
       Sound.level();
     }
   }
+
+  // 몸에 붙어 따라다니는 이펙트. ahead: 앞쪽으로 떨어진 거리
+  fx(name, ahead, opts) { FX.play(name, this.dir * ahead, 1, { follow: this, dir: this.dir, ...opts }); }
 
   slash(spec) {
     FX.light(this.x + this.dir * 34, this.y, 96, COLOR.violet, 0.18, 0.25);
@@ -246,7 +273,7 @@ class Player extends Actor {
       if (Math.abs(x) > 0.1) this.dir = Math.sign(x);
       this.start('dodge');
       this.vx = x * 520; this.vy = y * 520 * DEPTH; this.dodgeCd = 0.5; this.safe = 0.26; this.ghostT = 0;
-      FX.sprite(Art.puffRing, this.x, this.y, { dur: 0.24, layer: 'ground' }); FX.dust(this.x, this.y, 2);
+      FX.play('blink', this.x, this.y, { layer: 'under' }); FX.dust(this.x, this.y, 2);
       Sound.dodge();
       return;
     }
@@ -309,7 +336,7 @@ class Player extends Actor {
     if (a.air) { const u = (this.t - a.air[0]) / (a.air[1] - a.air[0]); if (u > 0 && u < 1) this.z = a.air[2] * 4 * u * (1 - u) ** 0.7 * 0.62; }
     const gliding = a.glide && this.t > a.glide[0] && this.t <= a.glide[1];
     if (gliding) { this.x += (this.dir * this.glide * dt) / (a.glide[1] - a.glide[0]); Arena.clampInside(this); }
-    if (((this.name === 'dodge' && this.t < 0.22) || (this.name === 'skill1' && gliding)) && (this.ghostT -= dt) <= 0) { this.ghostT = 0.033; FX.ghost(this, Art.ghost, this.pose, this.opt); }
+    if (((this.name === 'dodge' && this.t < 0.22) || gliding) && (this.ghostT -= dt) <= 0) { this.ghostT = 0.033; FX.ghost(this, this.name === 'ult' ? Art.ghostRed : Art.ghost, this.pose, this.opt); }
     if (this.t >= a.dur || (mv.on && this.t >= a.free)) {
       this.stepT = 0.3; this.act = null; this.turn = 1; if (!this.air) this.z = 0;
     }

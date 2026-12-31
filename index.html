@@ -13,21 +13,24 @@
 <p id="prompt">아무 키나 화면을 누르면 시작합니다</p>
 <p id="toast" role="status"></p>
 
-<dl id="help"></dl>
+<div id="side">
+  <dl id="help"></dl>
+  <div id="slots"></div>
+</div>
 
 <div id="pad">
   <button id="gear"><b>설정</b></button>
   <div id="stick"><i></i></div>
   <div id="buttons">
     <button data-act="spar"><b>대련</b></button>
-    <button data-act="skill3"><b>낙월</b></button>
-    <button data-act="skill2"><b>흑야</b></button>
+    <button data-act="ult" data-slot="ult"><b>혈월</b></button>
+    <button data-act="skill2" data-slot="skill2"><b>흑야</b></button>
     <i></i>
-    <button data-act="skill1"><b>월영섬</b></button>
-    <button data-act="dodge"><b>회피</b></button>
+    <button data-act="skill1" data-slot="skill1"><b>월영섬</b></button>
+    <button data-act="dodge" data-slot="dodge"><b>회피</b></button>
     <i></i>
     <button data-act="jump"><b>점프</b></button>
-    <button data-act="attack" class="main"><b>공격</b></button>
+    <button data-act="attack" data-slot="attack" class="main"><b>공격</b></button>
   </div>
 </div>
 
