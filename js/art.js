@@ -2,9 +2,10 @@
 // 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
 
 const FRAME = { w: 80, h: 64, ax: 46, ay: 60 };
-// 앞의 8개는 원본 시트, 나머지는 tools/poses.mjs 에서 직접 찍은 포즈. 순서는 build_sprites.mjs 의 출력과 같다.
+// 앞의 8개는 원본 시트, 나머지는 tools/poses.mjs 에서 직접 찍은 포즈, run 으로 시작하는 달리기는 tools/run_poses.mjs 에서 고른 프레임. 순서는 build_sprites.mjs 의 출력과 같다.
 const POSE = Object.fromEntries(('idle0 idle1 walk0 walk1 run0 run1 crouch stance back0 back1 backL backR frontL frontR ' +
-  'guard lunge low stab rise cut diagF diagFA diagFB diagB diagBA diagBB leap fall airguard backAir frontAir sneak0 sneak1 squatB squatBL squatBR squatF squatFL squatFR').split(' ').map((name, i) => [name, i]));
+  'guard lunge low stab rise cut diagF diagFA diagFB diagB diagBA diagBB leap fall airguard backAir frontAir sneak0 sneak1 squatB squatBL squatBR squatF squatFL squatFR ' +
+  'runS0 runS1 runS2 runS3 runS4 runS5 runF0 runF1 runF2 runF3 runF4 runF5 runB0 runB1 runB2 runB3 runB4 runB5 runD0 runD1 runD2 runD3 runD4 runD5 runU0 runU1 runU2 runU3').split(' ').map((name, i) => [name, i]));
 
 const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
 const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];

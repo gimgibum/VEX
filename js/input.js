@@ -6,7 +6,7 @@ const Keys = {
   // 동작, 설정 창에 보이는 이름, 기본 키
   LIST: [
     ['up', '위로 이동', 'KeyW'], ['left', '왼쪽으로 이동', 'KeyA'], ['down', '아래로 이동', 'KeyS'], ['right', '오른쪽으로 이동', 'KeyD'],
-    ['jump', '점프', 'Space'], ['crouch', '앉기', 'KeyC'], ['dodge', '회피, 달리기', 'ShiftLeft'],
+    ['jump', '점프', 'Space'], ['crouch', '앉기', 'KeyC'], ['run', '달리기', 'ShiftLeft'], ['dodge', '회피', 'KeyQ'],
     ['attack', '공격', 'KeyJ'], ['skill1', '월영섬', 'KeyK'], ['skill2', '흑야', 'KeyL'],
     ['spar', '대련 켜기/끄기', 'KeyT'], ['reset', '훈련장 초기화', 'KeyR'], ['full', '전체 화면', 'KeyF'], ['mute', '음소거', 'KeyM'], ['help', '도움말 숨기기', 'KeyH'],
   ],
@@ -38,11 +38,13 @@ const Keys = {
     if (other) this.bound.set(other, old);
     return other;
   },
-  // 저장된 키를 되살린다. 모르는 키나 겹치는 키가 있으면 기본값을 쓴다.
+  // 저장된 키를 되살린다. 저장된 적이 없거나 겹치는 동작에는 기본 키를, 그 키를 이미 쓰면 남는 기본 키를 준다.
   restore(saved) {
-    const list = this.LIST.map(([action, , key]) => [action, typeof saved[action] === 'string' && this.label(saved[action]) ? saved[action] : key]);
-    const ok = new Set(list.map((k) => k[1])).size === list.length;
-    this.bound = new Map(ok ? list : this.LIST.map(([action, , key]) => [action, key]));
+    const got = new Map(), used = new Set(), give = (action, key) => { got.set(action, key); used.add(key); };
+    for (const [action] of this.LIST) if (typeof saved[action] === 'string' && this.label(saved[action]) && !used.has(saved[action])) give(action, saved[action]);
+    for (const [action, , key] of this.LIST) if (!got.has(action) && !used.has(key)) give(action, key);
+    for (const [action] of this.LIST) if (!got.has(action)) give(action, this.LIST.find((k) => !used.has(k[2]))[2]);
+    this.bound = new Map(this.LIST.map(([action]) => [action, got.get(action)]));
   },
 };
 Keys.restore({});
@@ -113,11 +115,12 @@ function bindPointer(canvas) {
   const track = (e) => {
     const r = pad.getBoundingClientRect();
     let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
-    const l = Math.max(1, Math.hypot(x, y));
+    const tilt = Math.hypot(x, y), l = Math.max(1, tilt);
+    if (tilt > 0.95) Input.held.add('run'); else Input.held.delete('run'); // 끝까지 밀면 달린다
     Input.stick.x = x /= l; Input.stick.y = y /= l;
     knob.style.transform = `translate(${x * 32}px, ${y * 32}px)`;
   };
-  const stop = () => { Input.stick.x = Input.stick.y = 0; knob.style.transform = ''; };
+  const stop = () => { Input.stick.x = Input.stick.y = 0; Input.held.delete('run'); knob.style.transform = ''; };
   pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); track(e); });
   pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) track(e); });
   pad.addEventListener('pointerup', stop);

@@ -5,6 +5,7 @@
 import { fileURLToPath } from 'node:url';
 import { readPNG, writePNG } from './png.mjs';
 import { extraPoses } from './poses.mjs';
+import { runPoses } from './run_poses.mjs';
 
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const src = readPNG(at('assets/source/noir_sheet.png'));
@@ -90,6 +91,7 @@ const base = Object.fromEntries(POSES.map((p, n) => {
 }));
 const all = { ...base };
 for (const [name, frame] of Object.entries(extraPoses(base, OUT.w, OUT.h))) all[name] = frame.data;
+Object.assign(all, runPoses(readPNG(at('assets/source/noir_run_sheet.png')), OUT.w, OUT.h, OUT.ax, OUT.ay));
 const names = Object.keys(all);
 const full = { w: OUT.w * names.length, h: OUT.h, data: Buffer.alloc(OUT.w * names.length * OUT.h * 4) };
 names.forEach((name, n) => {

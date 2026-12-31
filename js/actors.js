@@ -161,11 +161,14 @@ class Actor {
   }
 }
 
+// 바라보는 방향마다 [포즈 이름, 프레임 수, 한 바퀴의 걸음 수]
+const RUN = { side: ['runS', 6, 1], front: ['runF', 6, 2], back: ['runB', 6, 2], diagF: ['runD', 6, 1], diagB: ['runU', 4, 1] };
+
 class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     Object.assign(this, { lv: 1, exp: 0, maxHp: 120, hp: 120, maxMp: 100, mp: 60, atk: 14, crit: 0.15 });
-    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, sprint: false, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, face: 'side', air: false, airUsed: false, low: false, cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
+    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, face: 'side', air: false, airUsed: false, low: false, cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
   }
   get need() { return 60 + (this.lv - 1) * 45; }
   push(v) { this.vx = this.dir * v; }
@@ -287,7 +290,6 @@ class Player extends Actor {
     if (a.air) { const u = (this.t - a.air[0]) / (a.air[1] - a.air[0]); if (u > 0 && u < 1) this.z = a.air[2] * 4 * u * (1 - u) ** 0.7 * 0.62; }
     if (this.name === 'dodge' && this.t < 0.22 && (this.ghostT -= dt) <= 0) { this.ghostT = 0.035; FX.ghost(this, Art.ghost, this.pose, this.opt); }
     if (this.t >= a.dur || (mv.on && this.t >= a.free)) {
-      this.sprint = this.name === 'dodge' && mv.on;
       this.stepT = 0.3; this.act = null; if (!this.air) this.z = 0;
     }
   }
@@ -302,9 +304,8 @@ class Player extends Actor {
   }
 
   locomotion(dt, mv) {
-    if (!mv.on) this.sprint = false;
     this.low = !this.air && Input.held.has('crouch');
-    const fast = !this.low && (this.sprint || Input.held.has('dodge')), speed = this.low ? 62 : fast ? 205 : 118;
+    const fast = !this.low && Input.held.has('run'), speed = this.low ? 62 : fast ? 205 : 118;
     const k = 1 - Math.exp(-dt * (this.air ? 5 : mv.on ? 14 : 18));
     this.vx = lerp(this.vx, mv.x * speed, k); this.vy = lerp(this.vy, mv.y * speed * DEPTH, k);
     this.opt = {};
@@ -322,19 +323,24 @@ class Player extends Actor {
     this.face = ax > ay * 2.4 ? 'side' : ay > ax * 2.4 ? (mv.y < 0 ? 'back' : 'front') : mv.y < 0 ? 'diagB' : 'diagF';
     if (Math.abs(mv.x) > 0.15) this.dir = Math.sign(mv.x);
     const before = this.stride | 0;
-    this.stride += dt * (fast ? 11 : this.low ? 6 : 7.5);
+    if (fast) { // 달리기는 stride 1 이 한 걸음
+      this.stride += dt * 3.8;
+      const [name, frames, steps] = RUN[this.face], n = ((this.stride / steps) % 1) * frames | 0;
+      this.pose = name + n; this.bob = 0;
+      if ((this.stride | 0) !== before) FX.dust(this.x - this.dir * 12, this.y);
+      return;
+    }
+    this.stride += dt * (this.low ? 6 : 7.5);
     const i = (this.stride | 0) % 4;
     if (this.low) {
       this.pose = (side ? ['sneak0', 'crouch', 'sneak1', 'crouch'] : back ? ['squatBL', 'squatB', 'squatBR', 'squatB'] : ['squatFL', 'squatF', 'squatFR', 'squatF'])[i];
       this.bob = 0;
       return;
     }
-    if (diag) { this.pose = this.face + ['A', '', 'B', ''][i]; this.opt = fast ? { lean: 5 } : {}; }
+    if (diag) { this.pose = this.face + ['A', '', 'B', ''][i]; }
     else if (this.face !== 'side') this.pose = (this.face === 'back' ? ['backL', 'back0', 'backR', 'back0'] : ['frontL', 'idle0', 'frontR', 'idle0'])[i];
-    else if (fast) { this.pose = ['run0', 'run1', 'walk1', 'run1'][i]; this.opt = i === 2 ? { lean: 9 } : {}; }
     else { this.pose = ['walk0', 'walk1', 'walk0', 'idle1'][i]; this.opt = i === 3 ? { lean: 2 } : {}; }
     this.bob = i & 1;
-    if (fast && (this.stride | 0) !== before && i % 2 === 0) FX.dust(this.x - this.dir * 12, this.y);
   }
 
   // 공격이 나오는 순간에 회피 중이었다면 적이 잠시 느려지고 마나를 얻는다.
