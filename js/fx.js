@@ -1,0 +1,101 @@
+'use strict';
+// 이펙트: 베기, 섬광, 먼지, 잔상, 가시, 피해 숫자, 빛, 화면 흔들림
+
+const FX = {
+  sprites: [], parts: [], ghosts: [], spikes: [], texts: [], lights: [], later: [],
+  shake: 0, flash: 0, dark: 0, darkT: 0,
+
+  clear() {
+    for (const k of ['sprites', 'parts', 'ghosts', 'spikes', 'texts', 'lights', 'later']) this[k].length = 0;
+    this.shake = this.flash = this.dark = this.darkT = 0;
+  },
+  after(t, fn) { this.later.push({ t, fn }); },
+  // half: 'back' 은 그림의 위쪽 절반만 캐릭터 뒤에, 'front' 는 아래쪽 절반만 앞에 그린다.
+  sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', half = null, follow = null } = {}) {
+    this.sprites.push({ frames, x, y, z, dir, dur, layer, half, follow, t: 0 });
+  },
+  wrap(frames, x, y, o = {}) {
+    this.sprite(frames, x, y, { ...o, half: 'back', layer: 'under' });
+    this.sprite(frames, x, y, { ...o, half: 'front' });
+  },
+  light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
+  dust(x, y, n = 1) {
+    for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-2, 3), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
+  },
+  sparks(x, y, z, dir, n, colors, power = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = rand(-0.9, 0.9), v = rand(70, 260) * power;
+      this.parts.push({ x, y, z, vx: Math.cos(a) * v * dir, vy: rand(-26, 26), vz: Math.sin(a) * v * 0.7 + rand(20, 90), g: 420, life: rand(0.2, 0.55), t: 0, color: pick(colors), streak: rand() < 0.55 });
+    }
+  },
+  debris(x, y, colors, n) {
+    for (let i = 0; i < n; i++) this.parts.push({ x: x + rand(-8, 8), y: y + rand(-3, 3), z: rand(8, 44), vx: rand(-90, 90), vy: rand(-40, 40), vz: rand(40, 190), g: 520, life: rand(0.6, 1.2), t: 0, color: pick(colors), size: pick([1, 2, 2, 3]), bounce: true });
+  },
+  ghost(a, sheet, pose, opt, life = 0.26) { this.ghosts.push({ x: a.x, y: a.y, z: a.z, dir: a.dir, sheet, pose, opt, life, t: 0 }); },
+  spike(x, y, h, w, lean, delay = 0, life = 0.55) { this.spikes.push({ x, y, h, w, lean, t: -delay, life }); },
+  text(str, x, y, z, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x: x + rand(-7, 7), y, z, color, scale, life, t: 0, vx: rand(-12, 12) }); },
+  darken(t) { this.darkT = t; },
+
+  update(dt) {
+    const age = (list) => { for (let i = list.length - 1; i >= 0; i--) if ((list[i].t += dt) >= (list[i].dur ?? list[i].life)) list.splice(i, 1); };
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      const l = this.later[i];
+      if ((l.t -= dt) <= 0) { this.later.splice(i, 1); l.fn(); }
+    }
+    [this.sprites, this.ghosts, this.spikes, this.texts, this.lights, this.parts].forEach(age);
+    for (const p of this.parts) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
+      if (p.z < 0) { p.z = 0; p.vz = p.bounce ? -p.vz * 0.4 : 0; p.vx *= 0.5; p.vy *= 0.5; }
+    }
+    this.flash = Math.max(0, this.flash - dt * 6);
+    this.darkT = Math.max(0, this.darkT - dt);
+    this.dark = lerp(this.dark, this.darkT > 0 ? 1 : 0, 1 - Math.exp(-dt * 12));
+  },
+
+  drawSprites(g, cam, layer) {
+    for (const s of this.sprites) {
+      if (s.layer !== layer) continue;
+      const c = s.frames[Math.min(s.frames.length - 1, ((s.t / s.dur) * s.frames.length) | 0)];
+      const o = s.follow, x = Math.round((o ? o.x : 0) + s.x - cam.x), y = Math.round((o ? o.y - o.z : 0) + s.y - s.z - cam.y);
+      const w = c.width, h = c.height, m = h >> 1;
+      g.save(); g.translate(x, y); if (s.dir < 0) g.scale(-1, 1);
+      if (s.half === 'back') g.drawImage(c, 0, 0, w, m, -(w >> 1), -m, w, m);
+      else if (s.half === 'front') g.drawImage(c, 0, m, w, h - m, -(w >> 1), 0, w, h - m);
+      else g.drawImage(c, -(w >> 1), -m);
+      g.restore();
+    }
+  },
+  drawGhosts(g, cam) {
+    for (const s of this.ghosts) drawFrame(g, s.sheet, s.pose, s.x - cam.x, s.y - s.z - cam.y, s.dir, { ...s.opt, alpha: 0.55 * (1 - s.t / s.life) });
+  },
+  drawSpike(g, cam, s) {
+    if (s.t < 0) return;
+    const p = s.t / s.life, k = p < 0.16 ? easeOut(p / 0.16) : 1 - Math.max(0, (p - 0.5) / 0.5) ** 2;
+    const h = Math.round(s.h * k), x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y);
+    for (let j = 0; j < h; j++) {
+      const w = Math.max(1, Math.round(s.w * (1 - j / h))), cx = x + Math.round((s.lean * j) / s.h) - (w >> 1);
+      g.fillStyle = '#1a0812'; g.fillRect(cx - 1, y - j, w + 2, 1);
+      g.fillStyle = COLOR.wine; g.fillRect(cx, y - j, w, 1);
+      g.fillStyle = COLOR.crimson; g.fillRect(cx, y - j, Math.max(1, w >> 1), 1);
+      if (j > h * 0.55) { g.fillStyle = COLOR.ember; g.fillRect(cx, y - j, 1, 1); }
+    }
+  },
+  drawParts(g, cam) {
+    for (const p of this.parts) {
+      if (p.t > p.life * 0.7 && ((p.t * 40) | 0) & 1) continue;
+      g.fillStyle = p.color;
+      const x = p.x - cam.x, y = p.y - p.z - cam.y, s = p.size || 1;
+      if (p.streak && p.z > 0) {
+        const n = 5, k = 0.022 / n;
+        for (let i = 0; i < n; i++) g.fillRect(Math.round(x - p.vx * k * i), Math.round(y + p.vz * k * i), 1, 1);
+      } else g.fillRect(Math.round(x), Math.round(y), s, s);
+    }
+  },
+  drawTexts(g, cam) {
+    for (const s of this.texts) {
+      const p = s.t / s.life, pop = s.t < 0.05 ? 1 : 0;
+      if (p > 0.8 && ((s.t * 50) | 0) & 1) continue;
+      drawText(g, s.str, s.x + s.vx * s.t - cam.x, s.y - s.z - easeOut(p) * 22 - cam.y, s.color, { scale: s.scale + pop, align: 0.5 });
+    }
+  },
+};

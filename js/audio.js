@@ -1,0 +1,69 @@
+'use strict';
+// 소리 파일 없이 브라우저에서 바로 합성하는 효과음
+
+const Sound = {
+  ctx: null, out: null, noise: null, muted: false,
+
+  unlock() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.out = this.ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : 0.35;
+    const comp = this.ctx.createDynamicsCompressor();
+    this.out.connect(comp).connect(this.ctx.destination);
+    this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  },
+  toggle() {
+    this.muted = !this.muted;
+    if (this.out) this.out.gain.value = this.muted ? 0 : 0.35;
+    return this.muted;
+  },
+  env(vol, dur, at = 0) {
+    const t = this.ctx.currentTime + at, g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.connect(this.out);
+    return [g, t];
+  },
+  hiss(f0, f1, vol, dur, q = 1, at = 0) {
+    if (!this.ctx) return;
+    const [g, t] = this.env(vol, dur, at);
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
+    s.buffer = this.noise; s.loop = true;
+    f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    s.connect(f).connect(g);
+    s.start(t, Math.random()); s.stop(t + dur);
+  },
+  tone(type, f0, f1, vol, dur, at = 0) {
+    if (!this.ctx) return;
+    const [g, t] = this.env(vol, dur, at);
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g);
+    o.start(t); o.stop(t + dur);
+  },
+
+  swing(n = 0) { this.hiss(900 + n * 260, 3600 + n * 500, 0.5, 0.13, 1.4); },
+  hit(big) {
+    this.hiss(big ? 1400 : 2400, 260, big ? 1.1 : 0.75, big ? 0.2 : 0.11, 0.7);
+    this.tone('square', big ? 170 : 240, 50, big ? 0.6 : 0.3, big ? 0.2 : 0.09);
+  },
+  slam() { this.tone('sine', 150, 32, 1.4, 0.42); this.hiss(700, 90, 1.1, 0.36, 0.5); },
+  dodge() { this.hiss(500, 2400, 0.4, 0.18, 0.8); },
+  just() { this.tone('triangle', 1320, 1980, 0.5, 0.5); this.tone('sine', 660, 640, 0.4, 0.6); },
+  flash() { this.hiss(5200, 1200, 0.7, 0.3, 2.5); this.tone('sawtooth', 1800, 220, 0.16, 0.22); },
+  dark() { this.tone('sawtooth', 70, 40, 0.5, 0.9); this.hiss(200, 1600, 0.5, 0.7, 0.8); },
+  warn() { this.tone('square', 520, 500, 0.14, 0.09); this.tone('square', 520, 500, 0.14, 0.09, 0.13); },
+  hurt() { this.tone('square', 200, 70, 0.5, 0.22); this.hiss(900, 200, 0.7, 0.18); },
+  crumble() { this.hiss(1600, 120, 0.9, 0.5, 0.6); this.tone('triangle', 220, 60, 0.5, 0.3); },
+  level() { [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.28, i * 0.08)); },
+  empty() { this.tone('square', 150, 120, 0.18, 0.08); },
+};
