@@ -1,64 +1,7 @@
 'use strict';
 // 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
 
-const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
-const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];
-
 const Art = {};
-
-/* 양끝이 뾰족한 직선 베기 */
-function bakeLine({ len, thick, angle = 0, frames = 7, pal = PAL_MOON }) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const w = Math.ceil(Math.abs(c) * len + Math.abs(s) * thick) + 6, h = Math.ceil(Math.abs(s) * len + Math.abs(c) * thick) + 6;
-  const list = [];
-  for (let n = 0; n < frames; n++) {
-    const p = n / (frames - 1), grow = Math.min(1, 0.6 + p * 2), t = thick * (1 - p) ** 1.3 + 0.7;
-    list.push(bake(w, h, (px, py) => {
-      const dx = px + 0.5 - w / 2, dy = py + 0.5 - h / 2;
-      const u = (dx * c + dy * s) / (len / 2), v = Math.abs(-dx * s + dy * c);
-      if (Math.abs(u) > grow) return null;
-      const half = (t / 2) * (1 - Math.abs(u / grow) ** 1.6);
-      if (v > half) return null;
-      if (p > 0.5 && bayer(px, py) < (p - 0.5) * 1.6) return null;
-      const d = v / half;
-      return d < 0.45 ? pal[0] : d < 0.7 ? pal[1] : d < 0.86 ? pal[2] : pal[4];
-    }));
-  }
-  return list;
-}
-
-/* 타격 순간의 뾰족한 섬광 */
-function bakeBurst(size, points, pal, frames = 5) {
-  const spikes = Array.from({ length: points }, (_, i) => ({ a: ((i + rand(-0.25, 0.25)) / points) * TAU, l: i % 2 ? rand(0.42, 0.65) : rand(0.8, 1) }));
-  return Array.from({ length: frames }, (_, n) => {
-    const p = n / (frames - 1), R = size * (0.72 + 0.28 * Math.sin(Math.min(1, p * 2) * 1.57)), fade = 1 - p * 0.85;
-    return bake(size * 2, size * 2, (x, y) => {
-      const dx = x + 0.5 - size, dy = y + 0.5 - size, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-      let best = -1;
-      for (const s of spikes) {
-        let da = Math.abs(a - s.a) % TAU; if (da > Math.PI) da = TAU - da;
-        const along = r / (R * s.l);
-        if (along < 1) best = Math.max(best, 1 - (da * r) / (size * 0.17 * (1 - along) * fade + 0.4));
-      }
-      const core = 1 - r / (size * 0.34 * fade);
-      const v = Math.max(best, core);
-      if (v < 0) return null;
-      return v > 0.55 ? pal[0] : v > 0.28 ? pal[1] : pal[2];
-    });
-  });
-}
-
-function bakeRing(R, thick, pal, frames = 8) {
-  return Array.from({ length: frames }, (_, n) => {
-    const p = n / (frames - 1), r1 = R * (0.3 + 0.7 * easeOut(p)), t = thick * (1 - p) + 1.2;
-    return bake(R * 2 + 4, Math.ceil(R * 2 * DEPTH) + 4, (x, y) => {
-      const d = Math.hypot(x + 0.5 - R - 2, (y + 0.5 - R * DEPTH - 2) / DEPTH);
-      if (d > r1 || d < r1 - t) return null;
-      if (bayer(x, y) < (p - 0.35) * 1.3) return null;
-      return d > r1 - t * 0.45 ? pal[p < 0.4 ? 0 : 1] : pal[2];
-    });
-  });
-}
 
 function bakeDust(frames = 6) {
   const blobs = Array.from({ length: 6 }, () => ({ x: rand(-9, 9), y: rand(-4, 2), r: rand(3, 6) }));
@@ -169,18 +112,20 @@ function loadImage(src) {
   });
 }
 
-// 이펙트 시트를 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
+// 한 프레임: 시트에서의 자리와 크기, 발밑 기준점(ax, ay)
+const cell = (img, x, y, w, h, ax, ay) => ({ img, x, y, w, h, ax, ay });
+
+// 이펙트 시트를 방향별 프레임 목록으로 읽는다.
 async function loadEffects() {
   Art.fx = {};
   await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {
-    const img = await loadImage(e.src);
-    const frames = Array.from({ length: e.n }, (_, i) => {
-      const [c, g] = makeCanvas(e.w, e.h);
-      g.drawImage(img, -(i % e.cols) * e.w, -Math.floor(i / e.cols) * e.h);
-      c.ax = e.ax; c.ay = e.ay;
-      return c;
-    });
-    Art.fx[name] = { frames, dur: e.n / e.fps };
+    const img = await loadImage(e.src), [sheet, g] = makeCanvas(img.width, img.height), faces = {};
+    g.drawImage(img, 0, 0);
+    for (const face in e.faces) {
+      const [top, w, h, ax, ay, cols] = e.faces[face];
+      faces[face] = Array.from({ length: e.n }, (_, i) => cell(sheet, (i % cols) * w, top + Math.floor(i / cols) * h, w, h, ax, ay));
+    }
+    Art.fx[name] = { faces, fps: e.fps };
   }));
 }
 
@@ -199,12 +144,7 @@ async function loadArt(src) {
   g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
   Art.shade = outlined(shade, '#e0385c');
 
-  Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
-  Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
-  Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
-  Art.redBurst = bakeBurst(22, 9, ['#ffe3de', COLOR.ember, COLOR.crimson]);
-  Art.shock = bakeRing(72, 15, [COLOR.white, COLOR.silver, COLOR.crimson]);
-  Art.dust = [0, 1, 2].map(() => bakeDust());
+  Art.dust = [0, 1, 2].map(() => bakeDust().map((c) => cell(c, 0, 0, c.width, c.height, c.width >> 1, c.height >> 1)));
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);

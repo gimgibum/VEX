@@ -50,9 +50,11 @@ const Keys = {
 Keys.restore({});
 
 const Input = {
-  held: new Set(), buffer: new Map(), clock: 0, stick: { x: 0, y: 0 }, aimX: null, onAny: null,
+  held: new Set(), buffer: new Map(), clock: 0, stick: { x: 0, y: 0 }, aim: null, mouse: false, onAny: null,
 
-  press(action) {
+  // aim: 마우스로 공격할 때 커서의 화면 위치. 키나 버튼으로 공격하면 지운다.
+  press(action, aim = null) {
+    if (action === 'attack') this.aim = aim;
     this.held.add(action);
     this.buffer.set(action, this.clock);
   },
@@ -71,7 +73,7 @@ const Input = {
     if (len < 0.2) return { x: 0, y: 0, on: false };
     return { x: x / Math.max(1, len), y: y / Math.max(1, len), on: true };
   },
-  clear() { this.held.clear(); this.stick.x = this.stick.y = 0; },
+  clear() { this.held.clear(); this.aim = null; this.mouse = false; this.stick.x = this.stick.y = 0; },
 };
 
 addEventListener('keydown', (e) => {
@@ -99,10 +101,11 @@ function bindPointer(canvas) {
     if (e.pointerType !== 'mouse') return;
     if (e.button === 2) { Input.press('dodge'); Input.release('dodge'); }
     if (e.button !== 0) return;
-    Input.aimX = e.clientX / innerWidth;
-    Input.press('attack');
+    Input.mouse = true;
+    Input.press('attack', { x: e.clientX, y: e.clientY });
   });
-  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { Input.release('attack'); Input.aimX = null; } });
+  addEventListener('pointermove', (e) => { if (Input.mouse && Input.aim) Input.aim = { x: e.clientX, y: e.clientY }; }); // 누른 채 움직이면 다음 공격이 커서를 따라간다
+  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { Input.release('attack'); Input.mouse = false; } });
 
   addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
