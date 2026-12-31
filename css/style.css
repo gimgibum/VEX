@@ -12,7 +12,7 @@ body {
   font-size: 16px; letter-spacing: .04em; color: #e6e8ff; text-shadow: 0 2px 0 #0b0812; pointer-events: none;
 }
 .ready #prompt { animation: pulse 1.8s steps(6) infinite alternate; }
-.start #prompt { display: none; }
+.play #prompt { display: none; }
 @keyframes pulse { from { opacity: 1; } to { opacity: .35; } }
 
 #toast {

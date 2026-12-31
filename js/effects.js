@@ -1,23 +1,214 @@
 'use strict';
-// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-pixelfx.txt
-// n: 프레임 수, faces: 방향별 [시트에서의 y, 너비, 높이, 기준점 x, y, 한 줄에 놓인 수]
+// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt
 const EFFECTS = {
-  claw: {"src":"assets/effects/claw.png","n":12,"fps":36,"faces":{"S":[0,53,41,4,38,12],"D":[41,59,32,16,19,12],"F":[73,39,38,23,23,12],"U":[111,41,43,-5,51,12],"B":[154,39,38,16,55,12]}},
-  hit: {"src":"assets/effects/hit.png","n":14,"fps":36,"faces":{"S":[0,97,57,10,55,14],"D":[57,89,62,15,31,14],"F":[119,57,70,28,33,14],"U":[189,86,64,7,79,14],"B":[253,57,70,29,89,14]}},
-  blunt: {"src":"assets/effects/blunt.png","n":15,"fps":36,"faces":{"S":[0,87,57,47,50,15]}},
-  land: {"src":"assets/effects/land.png","n":16,"fps":30,"faces":{"S":[0,135,40,69,27,14]}},
-  clock: {"src":"assets/effects/clock.png","n":25,"fps":26,"faces":{"S":[0,152,108,76,96,13]}},
-  portal: {"src":"assets/effects/portal.png","n":26,"fps":28,"faces":{"S":[0,192,103,92,86,10]}},
-  doom: {"src":"assets/effects/doom.png","n":32,"fps":32,"faces":{"S":[0,246,217,123,194,8]}},
-  levelup: {"src":"assets/effects/levelup.png","n":45,"fps":19,"faces":{"S":[0,154,114,77,98,12]}},
-  critui: {"src":"assets/effects/critui.png","n":21,"fps":22,"faces":{"S":[0,140,112,71,53,14]}},
-  combo10: {"src":"assets/effects/combo10.png","n":21,"fps":17,"faces":{"S":[0,201,80,100,40,9]}},
-  combo20: {"src":"assets/effects/combo20.png","n":21,"fps":17,"faces":{"S":[0,203,80,102,40,9]}},
-  combo30: {"src":"assets/effects/combo30.png","n":21,"fps":17,"faces":{"S":[0,203,80,102,40,9]}},
-  combo50: {"src":"assets/effects/combo50.png","n":21,"fps":17,"faces":{"S":[0,203,80,102,40,9]}},
-  combo100: {"src":"assets/effects/combo100.png","n":21,"fps":17,"faces":{"S":[0,208,80,104,40,9]}},
-  alert: {"src":"assets/effects/alert.png","n":39,"fps":46,"faces":{"S":[0,50,40,25,80,39]}},
-  stunned: {"src":"assets/effects/stunned.png","n":30,"fps":24,"faces":{"S":[0,43,27,21,54,30]}},
-  revive: {"src":"assets/effects/revive.png","n":14,"fps":16,"faces":{"S":[0,78,145,39,136,14]}},
-  wipe: {"src":"assets/effects/wipe.png","n":52,"fps":42,"faces":{"S":[0,320,180,0,0,6]}},
+  "smoke": {
+    "src": "assets/effects/smoke.png",
+    "w": 34,
+    "h": 47,
+    "ax": 17,
+    "ay": 48,
+    "cols": 16,
+    "n": 16,
+    "fps": 28
+  },
+  "slash": {
+    "src": "assets/effects/slash.png",
+    "w": 98,
+    "h": 83,
+    "ax": 30,
+    "ay": 80,
+    "cols": 10,
+    "n": 10,
+    "fps": 34
+  },
+  "reap": {
+    "src": "assets/effects/reap.png",
+    "w": 110,
+    "h": 54,
+    "ax": 49,
+    "ay": 54,
+    "cols": 12,
+    "n": 12,
+    "fps": 44
+  },
+  "spin": {
+    "src": "assets/effects/spin.png",
+    "w": 182,
+    "h": 66,
+    "ax": 78,
+    "ay": 65,
+    "cols": 10,
+    "n": 15,
+    "fps": 40
+  },
+  "claw": {
+    "src": "assets/effects/claw.png",
+    "w": 53,
+    "h": 41,
+    "ax": 4,
+    "ay": 38,
+    "cols": 12,
+    "n": 12,
+    "fps": 36
+  },
+  "thrust": {
+    "src": "assets/effects/thrust.png",
+    "w": 146,
+    "h": 39,
+    "ax": 8,
+    "ay": 38,
+    "cols": 13,
+    "n": 13,
+    "fps": 36
+  },
+  "cleave": {
+    "src": "assets/effects/cleave.png",
+    "w": 147,
+    "h": 89,
+    "ax": 46,
+    "ay": 75,
+    "cols": 13,
+    "n": 14,
+    "fps": 34
+  },
+  "slam": {
+    "src": "assets/effects/slam.png",
+    "w": 224,
+    "h": 125,
+    "ax": 112,
+    "ay": 101,
+    "cols": 8,
+    "n": 19,
+    "fps": 28
+  },
+  "ring": {
+    "src": "assets/effects/ring.png",
+    "w": 190,
+    "h": 71,
+    "ax": 94,
+    "ay": 51,
+    "cols": 10,
+    "n": 21,
+    "fps": 34
+  },
+  "hole": {
+    "src": "assets/effects/hole.png",
+    "w": 164,
+    "h": 111,
+    "ax": 81,
+    "ay": 110,
+    "cols": 12,
+    "n": 24,
+    "fps": 24
+  },
+  "moon": {
+    "src": "assets/effects/moon.png",
+    "w": 149,
+    "h": 134,
+    "ax": 77,
+    "ay": 65,
+    "cols": 13,
+    "n": 30,
+    "fps": 15
+  },
+  "pillar": {
+    "src": "assets/effects/pillar.png",
+    "w": 168,
+    "h": 214,
+    "ax": 84,
+    "ay": 198,
+    "cols": 11,
+    "n": 15,
+    "fps": 24
+  },
+  "pillar2": {
+    "src": "assets/effects/pillar2.png",
+    "w": 168,
+    "h": 214,
+    "ax": 84,
+    "ay": 198,
+    "cols": 11,
+    "n": 15,
+    "fps": 24
+  },
+  "blink": {
+    "src": "assets/effects/blink.png",
+    "w": 113,
+    "h": 68,
+    "ax": 54,
+    "ay": 61,
+    "cols": 15,
+    "n": 15,
+    "fps": 32
+  },
+  "cross": {
+    "src": "assets/effects/cross.png",
+    "w": 102,
+    "h": 87,
+    "ax": -8,
+    "ay": 82,
+    "cols": 19,
+    "n": 22,
+    "fps": 34
+  },
+  "hit": {
+    "src": "assets/effects/hit.png",
+    "w": 97,
+    "h": 57,
+    "ax": 10,
+    "ay": 55,
+    "cols": 14,
+    "n": 14,
+    "fps": 36
+  },
+  "crit": {
+    "src": "assets/effects/crit.png",
+    "w": 154,
+    "h": 84,
+    "ax": 58,
+    "ay": 75,
+    "cols": 12,
+    "n": 21,
+    "fps": 34
+  },
+  "land": {
+    "src": "assets/effects/land.png",
+    "w": 135,
+    "h": 40,
+    "ax": 69,
+    "ay": 27,
+    "cols": 14,
+    "n": 16,
+    "fps": 30
+  },
+  "clock": {
+    "src": "assets/effects/clock.png",
+    "w": 152,
+    "h": 108,
+    "ax": 76,
+    "ay": 96,
+    "cols": 13,
+    "n": 25,
+    "fps": 26
+  },
+  "portal": {
+    "src": "assets/effects/portal.png",
+    "w": 192,
+    "h": 103,
+    "ax": 92,
+    "ay": 86,
+    "cols": 10,
+    "n": 26,
+    "fps": 28
+  },
+  "doom": {
+    "src": "assets/effects/doom.png",
+    "w": 246,
+    "h": 217,
+    "ax": 123,
+    "ay": 194,
+    "cols": 8,
+    "n": 32,
+    "fps": 32
+  }
 };

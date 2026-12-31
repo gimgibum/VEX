@@ -4,9 +4,6 @@
 
 const SLOT = { w: 42, h: 30, kinds: ['attack', 'skill1', 'skill2', 'ult', 'dodge'] }; // 기술 칸 그림의 크기와 순서
 const STEEL = '#8f8da6';
-const HP = { x: 52, y: 19, w: 118 }; // 체력 막대의 자리
-const MILESTONES = [10, 20, 30, 50, 100];
-const makeIcon = (c) => { const [copy, g] = makeCanvas(c.width, c.height); g.drawImage(c, 0, 0); return copy; };
 
 const Hud = {
   hpLag: 1, slots: [],
@@ -41,28 +38,17 @@ const Hud = {
       const { w, h } = SLOT, [c, g] = makeCanvas(w, h), [sx, sy, sw, sh] = SPRITES['icon_' + box.dataset.slot];
       for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
       g.drawImage(Art.sheet, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
-      box.prepend(c); this.slots.push({ box, g, icon: makeIcon(c), fx: null });
+      box.prepend(c); this.slots.push(box);
     }
   },
   // 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다. 마나가 모자라면 전체가 어둡다.
-  cooldowns(p, dt) {
-    for (const slot of this.slots) {
-      const { box } = slot, kind = box.dataset.slot;
-      this.flash(slot, dt);
-      const def = SKILLS[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
+  cooldowns(p) {
+    for (const box of this.slots) {
+      const kind = box.dataset.slot, def = SKILLS[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
       const v = cd > 0 ? Math.ceil((cd / (def ? def.cd : 0.5)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = def && cd > 0 ? Math.ceil(cd) : '';
       if (box.state === v + ':' + count) continue;
-      if (def && slot.cd !== cd > 0) { if (slot.cd !== undefined) slot.fx = { name: cd > 0 ? 'claw' : 'hit', t: 0 }; slot.cd = cd > 0; } // 쓰면 칼자국, 다시 쓸 수 있으면 섬광
       box.state = v + ':' + count; box.style.setProperty('--wait', v); box.dataset.count = count; box.classList.toggle('off', v > 0);
     }
-  },
-
-  // 기술 칸 위에서 재생하는 이펙트
-  flash(slot, dt) {
-    if (!slot.fx) return;
-    const { g, icon, fx } = slot, e = Art.fx[fx.name], c = e.faces.S[(fx.t * e.fps * 0.8) | 0], [cx, cy] = { claw: [28, -20], hit: [2, -26] }[fx.name];
-    fx.t += dt; g.drawImage(icon, 0, 0);
-    if (c) g.drawImage(c.img, c.x, c.y, c.w, c.h, (SLOT.w >> 1) - cx - c.ax, (SLOT.h >> 1) - cy - c.ay, c.w, c.h); else slot.fx = null;
   },
 
   status(g, p, dt) {
@@ -72,7 +58,7 @@ const Hud = {
     this.plate(g, x - 1, y - 1, w + 2, h + 2, 12, COLOR.ink);
     this.plate(g, x, y, w, h, 12, '#33222e');
     g.save(); g.beginPath(); g.moveTo(x + 12, y); g.lineTo(x + w, y); g.lineTo(x + w - 12, y + h); g.lineTo(x, y + h); g.clip();
-    g.drawImage(Art.face, x + 23 - Art.face.ax, y - 2);
+    drawFrame(g, Art.sheet, 'idleF', x + 24, y + 3 + SPRITES.idleF[5], 1);
     g.restore();
     g.fillStyle = STEEL; g.fillRect(x + 12, y, w - 12, 1);
     g.fillStyle = COLOR.crimson; g.fillRect(x, y + h - 1, w - 12, 1);
@@ -80,19 +66,9 @@ const Hud = {
 
     drawText(g, 'LV ' + p.lv, x + 52, y, COLOR.white);
     drawText(g, Math.ceil(p.hp) + '/' + p.maxHp, x + 154, y, COLOR.moon, { align: 1 });
-    this.bar(g, HP.x, HP.y, HP.w, 7, p.hp / p.maxHp, ['#ff8a96', COLOR.crimson, '#8f1536'], this.hpLag);
+    this.bar(g, x + 44, y + 11, 118, 7, p.hp / p.maxHp, ['#ff8a96', COLOR.crimson, '#8f1536'], this.hpLag);
     this.bar(g, x + 41, y + 22, 88, 4, p.mp / p.maxMp, [COLOR.white, '#c3c2d4', STEEL]);
     this.bar(g, x + 38, y + 30, 60, 2, p.exp / p.need, [COLOR.gold, COLOR.gold, COLOR.gold]);
-  },
-
-  // 화면에 고정된 이펙트: 맞으면 체력 막대가 깎인 자리에 섬광, 연속 타격이 고비를 넘으면 콤보 글자
-  hurt(p) { FX.play('hit', HP.x + (HP.w * p.hp) / p.maxHp, HP.y + 29, { layer: 'ui', dir: -1 }); },
-  milestone(n) {
-    if (!MILESTONES.includes(n)) return;
-    FX.sprites = FX.sprites.filter((s) => s.tag !== 'combo');
-    const wide = View.w >= 380, side = document.body.classList.contains('touch') && View.w > View.h;
-    FX.play('combo' + n, side ? View.w >> 1 : wide ? View.w - 108 : View.w >> 1, side ? View.h - 36 : Math.round(View.h * 0.34) + (wide ? 76 : -34), { layer: 'ui', tag: 'combo' });
-    Sound.just();
   },
 
   combo(g, vw, vh) {
@@ -119,7 +95,7 @@ const Hud = {
     for (const f of World.foes) {
       if (f.dead || f.bar <= 0) continue;
       const w = f instanceof Shade ? 40 : 30;
-      this.bar(g, Math.round(f.x - cam.x - w / 2), Math.round(f.y - f.z - cam.y - (f instanceof Shade ? 78 : 74)), w, 3, f.hp / f.max, f instanceof Shade ? [COLOR.ember, COLOR.crimson, COLOR.crimson] : [COLOR.white, '#c3c2d4', STEEL]);
+      this.bar(g, Math.round(f.x - cam.x - w / 2), Math.round(f.y - f.z - cam.y - 64), w, 3, f.hp / f.max, f instanceof Shade ? [COLOR.ember, COLOR.crimson, COLOR.crimson] : [COLOR.white, '#c3c2d4', STEEL]);
     }
   },
   draw(g, vw, vh, cam, dt) {
@@ -128,7 +104,6 @@ const Hud = {
     this.status(g, p, dt);
     this.record(g, vw);
     this.combo(g, vw, vh);
-    this.cooldowns(p, dt);
-    FX.drawSprites(g, { x: 0, y: 0 }, 'ui');
+    this.cooldowns(p);
   },
 };
