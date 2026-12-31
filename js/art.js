@@ -1,5 +1,5 @@
 'use strict';
-// 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
+// 기술 그림과 달을 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
 
 const Art = {};
 
@@ -132,35 +132,14 @@ async function loadEffects() {
 async function loadArt(src) {
   const img = await loadImage(src);
   await loadEffects();
-  Art.sheet = img;
-  Art.spike = cell(img, ...SPRITES.spike);
-  Art.flash = silhouette(img, COLOR.white);
-  Art.ghost = silhouette(img, '#6d5cc4');
-  Art.ghostRed = silhouette(img, COLOR.crimson);
-  // 대련 상대: 같은 캐릭터를 붉은 그림자로 물들인다.
-  const [shade, g] = makeCanvas(img.width, img.height);
-  g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'source-atop';
-  g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
-  Art.shade = outlined(shade, '#e0385c');
-
+  Art.sheet = img; // 기술 칸 그림
+  Art.moon = cell(img, ...SPRITES.moon);
+  const { w, h, px, ax } = HEADS.F; // 상태 창의 얼굴
+  Art.face = Object.assign(bake(w, h, (x, y) => { const c = parseInt(px.substr((y * w + x) * 2, 2), 36); return c ? HEADS.colors[c] : null; }), { ax });
   Art.dust = [0, 1, 2].map(() => bakeDust().map((c) => cell(c, 0, 0, c.width, c.height, c.width >> 1, c.height >> 1)));
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
   Art.lamp = bakeLamp();
   Art.logo = bakeLogo();
-}
-
-// 캐릭터 한 프레임. (x, y)는 발밑 자리, 프레임 위치는 js/sprites.js 에 있다.
-// bob: 다리(발밑에서 14도트)는 두고 그 위만 아래로 내릴 도트 수. 그림을 늘이거나 줄이지 않는다.
-function drawFrame(g, sheet, pose, x, y, dir, { bob = 0, alpha = 1 } = {}) {
-  const [sx, sy, w, h, ax, ay] = SPRITES[pose], top = ay - 14;
-  g.save();
-  g.globalAlpha = alpha;
-  g.translate(Math.round(x), Math.round(y));
-  if (dir < 0) g.scale(-1, 1);
-  if (bob) { g.drawImage(sheet, sx, sy + top, w, h - top, -ax, -14, w, h - top); g.drawImage(sheet, sx, sy, w, top, -ax, bob - ay, w, top); }
-  else g.drawImage(sheet, sx, sy, w, h, -ax, -ay, w, h);
-  g.restore();
 }

@@ -76,52 +76,6 @@ export function trim({ w, h, data, ax, ay, mask }) {
   return { w: W, h: H, data: out, ax: ax - l, ay: ay - t, mask: m };
 }
 
-// 한 그림을 몸(칼 포함)과 이펙트로 나눈다. 크게 이어진 베기와 그 둘레의 조각이 이펙트다.
-export function split(f, size = 130) {
-  const { w, h, data, mask } = f, n = w * h, seen = new Uint8Array(n), body = Buffer.from(data), fx = Buffer.alloc(n * 4);
-  const free = (i) => data[i * 4 + 3] > 8 && !mask[i];
-  const close = (list, big) => list.some((i) => { const x = i % w, y = (i / w) | 0; for (let b = -9; b <= 9; b++) for (let a = -9; a <= 9; a++) if (x + a >= 0 && x + a < w && y + b >= 0 && y + b < h && big[i + a + b * w]) return true; return false; });
-  const small = [], big = new Uint8Array(n);
-  for (let i = 0; i < n; i++) if (free(i) && !seen[i]) {
-    const list = [i]; seen[i] = 1;
-    for (let k = 0; k < list.length; k++) for (const [a, b] of near) { const x = (list[k] % w) + a, y = ((list[k] / w) | 0) + b, j = y * w + x; if (x >= 0 && y >= 0 && x < w && y < h && !seen[j] && free(j)) { seen[j] = 1; list.push(j); } }
-    if (list.length >= size) for (const j of list) big[j] = 1; else small.push(list);
-  }
-  for (const list of small) if (!close(list, mask) && close(list, big)) for (const j of list) big[j] = 1;
-  for (let j = 0; j < n; j++) if (big[j]) { data.copy(fx, j * 4, j * 4, j * 4 + 4); body.fill(0, j * 4, j * 4 + 4); }
-  return { body: trim({ ...f, data: body }), fx: trim({ ...f, data: fx, mask: undefined }) };
-}
-
-// 이펙트를 가슴 높이를 중심으로 돌린다. flat 은 바닥에 누운 만큼 세로를 줄이는 비율, out 은 그 방향으로 더 내보낼 도트 수다.
-export function turn(f, degrees, flat, out0 = 0) {
-  const up = Math.round(f.ay - f.h / 2); // 베기의 가운데가 정확히 그 방향에 오도록 원래 높이를 빼고 돌린다
-  const a = (degrees * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), R = Math.ceil(Math.hypot(Math.max(f.ax, f.w - f.ax), Math.max(f.ay, f.h - f.ay)) + Math.abs(up)), W = R * 2, out = Buffer.alloc(W * W * 4);
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    const cols = [];
-    for (const v of [0.2, 0.5, 0.8]) for (const u of [0.2, 0.5, 0.8]) {
-      const px = x + u - R, py = (y + v - R) / flat, sx = Math.floor(px * c + py * s + f.ax), sy = Math.floor(-px * s + py * c + f.ay - up);
-      if (sx < 0 || sy < 0 || sx >= f.w || sy >= f.h) continue;
-      const i = (sy * f.w + sx) * 4; if (f.data[i + 3] > 40) cols.push([f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]]);
-    }
-    if (cols.length < 5) continue;
-    const far = (p) => cols.reduce((n, q) => n + Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]), 0);
-    out.set(cols.reduce((best, p) => (far(p) < far(best) ? p : best)), (y * W + x) * 4);
-  }
-  return trim({ w: W, h: W, data: out, ax: Math.round(R - c * out0), ay: Math.round(R + 32 - s * out0 * flat) });
-}
-
-// 발밑 기준점을 맞춰 여러 그림을 차례로 겹친다.
-export function stack(...list) {
-  const l = Math.max(...list.map((f) => f.ax)), t = Math.max(...list.map((f) => f.ay)), w = l + Math.max(...list.map((f) => f.w - f.ax)), h = t + Math.max(...list.map((f) => f.h - f.ay)), data = Buffer.alloc(w * h * 4);
-  for (const f of list) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
-    const i = (y * f.w + x) * 4, a = f.data[i + 3] / 255; if (!a) continue;
-    const o = ((y + t - f.ay) * w + x + l - f.ax) * 4, b = data[o + 3] / 255, k = a + b * (1 - a);
-    for (let c = 0; c < 3; c++) data[o + c] = Math.round((f.data[i + c] * a + data[o + c] * b * (1 - a)) / k);
-    data[o + 3] = Math.round(k * 255);
-  }
-  return trim({ w, h, data, ax: l, ay: t });
-}
-
 export function mirror(f) {
   const data = Buffer.alloc(f.data.length), mask = f.mask && new Uint8Array(f.mask.length);
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = y * f.w + x, j = y * f.w + f.w - 1 - x; f.data.copy(data, j * 4, i * 4, i * 4 + 4); if (mask) mask[j] = f.mask[i]; }

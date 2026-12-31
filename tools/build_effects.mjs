@@ -31,7 +31,6 @@ const LIST = [
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 }, // Leira PixelFX
   // 여기부터 pixelfx.io. 공격과 스킬
   { name: 'claw', id: 'melee/claw-swipe', from: 1, to: 12, fps: 36, ramp: BLOOD, min: 0.35, turn: [0, -20] },
-  { name: 'thrust', id: 'melee/thrust', from: 1, to: 13, fps: 36, ramp: EDGE, min: 0.35, turn: [0, -20] },
   { name: 'crash', id: 'melee/heavy-cleave', from: 11, to: 25, fps: 34, ramp: BLOOD, min: 0.4, below: 36, at: 34 }, // 바닥에 꽂히는 순간
   { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, ramp: EDGE, min: 0.35, turn: [0, -36] },
   { name: 'hit', id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, ramp: MOON, min: 0.35, turn: [0, -26] },

@@ -1,12 +1,12 @@
 'use strict';
-// 이펙트: 베기, 섬광, 먼지, 잔상, 피해 숫자, 빛, 화면 흔들림
+// 이펙트: 섬광, 먼지, 잔상, 피해 숫자, 빛, 화면 흔들림
 
 const FX = {
-  sprites: [], parts: [], ghosts: [], texts: [], lights: [], later: [],
+  sprites: [], streaks: [], parts: [], ghosts: [], texts: [], lights: [], later: [],
   shake: 0, flash: 0, dark: 0, darkT: 0,
 
   clear() {
-    for (const k of ['sprites', 'parts', 'ghosts', 'texts', 'lights', 'later']) this[k].length = 0;
+    for (const k of ['sprites', 'streaks', 'parts', 'ghosts', 'texts', 'lights', 'later']) this[k].length = 0;
     this.shake = this.flash = this.dark = this.darkT = 0;
   },
   after(t, fn) { this.later.push({ t, fn }); },
@@ -26,6 +26,7 @@ const FX = {
     this.sprites = this.sprites.filter((s) => s.tag !== f);
     this.play('critui', f.x, f.y, { z: 102 + (f.z || 0), layer: 'top', tag: f, label: dmg });
   },
+  streak(s) { this.streaks.push(s); }, // js/slash.js 의 베기와 솟구침
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
     for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-2, 3), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
@@ -40,7 +41,8 @@ const FX = {
   debris(x, y, colors, n) {
     for (let i = 0; i < n; i++) this.parts.push({ x: x + rand(-8, 8), y: y + rand(-3, 3), z: rand(8, 44), vx: rand(-90, 90), vy: rand(-40, 40), vz: rand(40, 190), g: 520, life: rand(0.6, 1.2), t: 0, color: pick(colors), size: pick([1, 2, 2, 3]), bounce: true });
   },
-  ghost(a, sheet, pose, opt, life = 0.26) { this.ghosts.push({ x: a.x, y: a.y, z: a.z, dir: a.dir, sheet, pose, opt, life, t: 0 }); },
+  // 지금 모습 그대로 한 색으로 남는 잔상
+  ghost(a, color, life = 0.26) { this.ghosts.push({ x: a.x, y: a.y, z: a.z, c: a.rig.solid(color, makeCanvas(RIG.w, RIG.h)), life, t: 0 }); },
   text(str, x, y, z, color, scale = 1, life = 0.75, follow = null) { this.texts.push({ str: String(str), x: x + (follow ? 0 : rand(-7, 7)), y, z, color, scale, life, follow, t: 0, vx: follow ? 0 : rand(-12, 12) }); },
   darken(t) { this.darkT = t; },
 
@@ -50,7 +52,7 @@ const FX = {
       const l = this.later[i];
       if ((l.t -= dt) <= 0) { this.later.splice(i, 1); l.fn(); }
     }
-    [this.sprites, this.ghosts, this.texts, this.lights, this.parts].forEach(age);
+    [this.sprites, this.streaks, this.ghosts, this.texts, this.lights, this.parts].forEach(age);
     for (const p of this.parts) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
       if (p.z < 0) { p.z = 0; p.vz = p.bounce ? -p.vz * 0.4 : 0; p.vx *= 0.5; p.vy *= 0.5; }
@@ -71,7 +73,8 @@ const FX = {
     if (s.label !== undefined && s.t > 0.05 && s.t < s.dur * 0.72) drawText(g, s.label, x, y - 5, COLOR.white, { scale: 2, align: 0.5 });
   },
   drawGhosts(g, cam) {
-    for (const s of this.ghosts) drawFrame(g, s.sheet, s.pose, s.x - cam.x, s.y - s.z - cam.y, s.dir, { ...s.opt, alpha: 0.55 * (1 - s.t / s.life) });
+    for (const s of this.ghosts) { g.globalAlpha = 0.5 * (1 - s.t / s.life); g.drawImage(s.c, Math.round(s.x - cam.x) - RIG.ox, Math.round(s.y - s.z - cam.y) - RIG.oy); }
+    g.globalAlpha = 1;
   },
   drawParts(g, cam) {
     for (const p of this.parts) {

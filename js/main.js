@@ -50,7 +50,7 @@ function update(dt) {
   World.time += dt;
   Input.clock += dt;
   if (Game.wipe >= 0 && (Game.wipe += dt) > WIPE.hold && Game.mode === 'title') { Game.mode = 'play'; document.body.classList.add('play'); }
-  if (Game.mode === 'title') { stand(World.player, 'F'); FX.update(dt); return; }
+  if (Game.mode === 'title') { World.player.pause(dt); FX.update(dt); return; }
 
   if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
   if (Input.take('help')) document.body.classList.toggle('nohelp');
@@ -59,7 +59,7 @@ function update(dt) {
   if (Input.take('full')) toggleFullscreen().catch(() => toast('이 화면에서는 전체 화면을 쓸 수 없습니다'));
 
   FX.shake = Math.max(0, FX.shake - dt * 22);
-  if (World.stop > 0) { World.stop -= dt; return; }
+  if (World.stop > 0) { World.stop -= dt; dt *= 0.2; } // 맞는 순간에는 멈추지 않고 느려진다
   if ((World.comboT -= dt) <= 0) World.combo = World.comboDmg = 0;
   World.slow = Math.max(0, World.slow - dt);
 
@@ -75,12 +75,13 @@ function update(dt) {
 
 function camera(dt) {
   const p = World.player, k = 1 - Math.exp(-dt * 5.5);
-  const lx = Arena.hw + 40 - View.w / 2, ly = Arena.hh + 46 - View.h / 2;
+  const lx = Math.round(Arena.hw + 40 - View.w / 2), ly = Math.round(Arena.hh + 46 - View.h / 2);
   const title = Game.mode === 'title', tx = clamp(p.x + (title ? 0 : p.look.x * 26), -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - (title ? 44 : 28) + p.look.y * 12, -Math.max(0, ly), Math.max(0, ly));
   View.fx = lerp(View.fx, tx, k); View.fy = lerp(View.fy, ty, k);
   const s = FX.shake;
-  View.cam.x = Math.round(View.fx - View.w / 2 + (s ? rand(-s, s) : 0));
-  View.cam.y = Math.round(View.fy - View.h / 2 + (s ? rand(-s, s) * 0.7 : 0));
+  // 캐릭터의 도트 자리를 기준으로 맞춘다. 따로 반올림하면 걸을 때 캐릭터가 한 도트씩 떨린다
+  View.cam.x = Math.round(p.x) - Math.round(p.x - View.fx) - (View.w >> 1) + (s ? Math.round(rand(-s, s)) : 0);
+  View.cam.y = Math.round(p.y) - Math.round(p.y - View.fy) - (View.h >> 1) + (s ? Math.round(rand(-s, s) * 0.7) : 0);
 }
 
 const motes = Array.from({ length: 46 }, () => ({ x: rand(-560, 560), y: rand(-340, 340), z: rand(0.6, 1.3), s: rand(TAU) }));
@@ -103,7 +104,7 @@ function render(dt) {
   FX.drawGhosts(g, cam);
   FX.drawSprites(g, cam, 'under');
 
-  const items = [p, ...World.foes, ...FX.sprites.filter((s) => s.layer instanceof Actor).map((s) => ({ y: s.layer.y - 0.5, draw: () => FX.drawSprite(g, cam, s) })), ...Arena.lamps.map((l) => ({ y: l.y, draw: () => Arena.drawLamp(g, l, cam, t) }))];
+  const items = [p, ...World.foes, ...FX.sprites.filter((s) => s.layer instanceof Actor).map((s) => ({ y: s.layer.y - 0.5, draw: () => FX.drawSprite(g, cam, s) })), ...FX.streaks.flatMap((s) => [0, 1].map((front) => ({ y: s.o.y + (front ? 0.4 : -0.4), draw: () => s.draw(g, cam, front) }))), ...Arena.lamps.map((l) => ({ y: l.y, draw: () => Arena.drawLamp(g, l, cam, t) }))];
   items.sort((a, b) => a.y - b.y || (a === p) - (b === p)); // 같은 줄이면 플레이어가 앞
   for (const it of items) it.draw(g, cam);
 
@@ -131,7 +132,8 @@ function render(dt) {
 }
 
 function frame(now) {
-  const dt = Math.min(0.1, (now - Game.last) / 1000 || 0);
+  let dt = Math.min(0.1, (now - Game.last) / 1000 || 0);
+  if (Math.abs(dt - STEP) < 0.003) dt = STEP; // 60Hz 화면에서는 화면 한 장에 꼭 한 번씩 움직인다
   Game.last = now;
   Game.acc = Settings.open ? 0 : Game.acc + dt;
   while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }

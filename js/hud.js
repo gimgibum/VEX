@@ -72,7 +72,7 @@ const Hud = {
     this.plate(g, x - 1, y - 1, w + 2, h + 2, 12, COLOR.ink);
     this.plate(g, x, y, w, h, 12, '#33222e');
     g.save(); g.beginPath(); g.moveTo(x + 12, y); g.lineTo(x + w, y); g.lineTo(x + w - 12, y + h); g.lineTo(x, y + h); g.clip();
-    drawFrame(g, Art.sheet, 'idleF0', x + 24, y + 3 + SPRITES.idleF0[5], 1);
+    g.drawImage(Art.face, x + 24 - Art.face.ax, y + 4);
     g.restore();
     g.fillStyle = STEEL; g.fillRect(x + 12, y, w - 12, 1);
     g.fillStyle = COLOR.crimson; g.fillRect(x, y + h - 1, w - 12, 1);
