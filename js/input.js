@@ -4,7 +4,7 @@
 
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump', ControlLeft: 'crouch', ControlRight: 'crouch', KeyC: 'crouch', ShiftLeft: 'dodge', ShiftRight: 'dodge',
+  Space: 'jump', KeyC: 'crouch', ShiftLeft: 'dodge', ShiftRight: 'dodge',
   KeyJ: 'attack', KeyZ: 'attack', KeyK: 'skill1', KeyX: 'skill1', KeyL: 'skill2',
   KeyT: 'spar', KeyR: 'reset', KeyM: 'mute', KeyH: 'help', KeyF: 'full',
 };
@@ -35,8 +35,8 @@ const Input = {
 };
 
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.altKey) return;
-  const action = KEYMAP[e.code]; // Ctrl 은 앉기 키라서 Ctrl 과 함께 눌러도 게임 입력으로 받는다
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // 브라우저 단축키는 그대로 둔다
+  const action = KEYMAP[e.code];
   if (action) e.preventDefault();
   if (e.repeat) return;
   if (Input.onAny && Input.onAny()) return;
@@ -44,14 +44,10 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { const a = KEYMAP[e.code]; if (a) Input.release(a); });
 addEventListener('blur', () => Input.clear());
-// 앉은 채 W 를 누르면 브라우저가 Ctrl+W 로 탭을 닫으려 한다. 막을 수 없는 단축키라 닫기 전에 한 번 묻게 한다.
-addEventListener('beforeunload', (e) => { if (Input.held.has('crouch')) e.preventDefault(); });
 
-// 전체 화면에서는 브라우저 단축키까지 게임이 받을 수 있다 (Chrome, Edge).
 async function toggleFullscreen() {
-  if (document.fullscreenElement) { await document.exitFullscreen(); return; }
-  await document.documentElement.requestFullscreen();
-  await navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'ControlLeft', 'ControlRight']);
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
 }
 
 function bindPointer(canvas) {
