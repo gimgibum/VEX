@@ -54,9 +54,9 @@ function bakeDummy(armor) {
   const wood = ['#8a6a5e', '#6a4c4c', '#4a3440'], sack = armor
     ? ['#8f8bb0', '#6f6a94', '#524c78', '#3b3560']
     : ['#d6c0b4', '#b59d9b', '#917a86', '#6d5a72'];
-  return paint(44, 60, (p) => {
-    p.rect(11, 53, 23, 3, wood[2]); p.rect(9, 55, 27, 2, wood[1]);
-    p.rect(20, 24, 4, 30, wood[1]); p.rect(20, 24, 1, 30, wood[0]); p.rect(23, 24, 1, 30, wood[2]);
+  return paint(44, 70, (p) => {
+    p.rect(11, 63, 23, 3, wood[2]); p.rect(9, 65, 27, 2, wood[1]);
+    p.rect(20, 24, 4, 40, wood[1]); p.rect(20, 24, 1, 40, wood[0]); p.rect(23, 24, 1, 40, wood[2]);
     p.rect(4, 25, 36, 3, wood[1]); p.rect(4, 25, 36, 1, wood[0]);
     p.rect(5, 24, 4, 5, sack[0]); p.rect(35, 24, 4, 5, sack[1]);
     for (const x of [15, 18, 25, 28]) p.rect(x, 41, 1, 3 + (x % 3), COLOR.gold);
@@ -133,7 +133,7 @@ async function loadArt(src) {
   const img = await loadImage(src);
   await loadEffects();
   Art.sheet = img;
-  Art.noir = outlined(img, '#61558f');
+  Art.spike = cell(img, ...SPRITES.spike);
   Art.flash = silhouette(img, COLOR.white);
   Art.ghost = silhouette(img, '#6d5cc4');
   Art.ghostRed = silhouette(img, COLOR.crimson);
@@ -153,12 +153,14 @@ async function loadArt(src) {
 }
 
 // 캐릭터 한 프레임. (x, y)는 발밑 자리, 프레임 위치는 js/sprites.js 에 있다.
-function drawFrame(g, sheet, pose, x, y, dir, { squash = 1, alpha = 1 } = {}) {
-  const [sx, sy, sw, sh, ax, ay] = SPRITES[pose], w = Math.round(sw * (2 - squash)), h = Math.round(sh * squash);
+// bob: 다리(발밑에서 14도트)는 두고 그 위만 아래로 내릴 도트 수. 그림을 늘이거나 줄이지 않는다.
+function drawFrame(g, sheet, pose, x, y, dir, { bob = 0, alpha = 1 } = {}) {
+  const [sx, sy, w, h, ax, ay] = SPRITES[pose], top = ay - 14;
   g.save();
   g.globalAlpha = alpha;
   g.translate(Math.round(x), Math.round(y));
   if (dir < 0) g.scale(-1, 1);
-  g.drawImage(sheet, sx, sy, sw, sh, -Math.round((ax * w) / sw), -Math.round((ay * h) / sh), w, h);
+  if (bob) { g.drawImage(sheet, sx, sy + top, w, h - top, -ax, -14, w, h - top); g.drawImage(sheet, sx, sy, w, top, -ax, bob - ay, w, top); }
+  else g.drawImage(sheet, sx, sy, w, h, -ax, -ay, w, h);
   g.restore();
 }

@@ -50,7 +50,7 @@ function update(dt) {
   World.time += dt;
   Input.clock += dt;
   if (Game.wipe >= 0 && (Game.wipe += dt) > WIPE.hold && Game.mode === 'title') { Game.mode = 'play'; document.body.classList.add('play'); }
-  if (Game.mode === 'title') { World.player.pose = 'idleF' + (World.time % 1.5 < 0.85 ? 0 : 1); FX.update(dt); return; }
+  if (Game.mode === 'title') { stand(World.player, 'F'); FX.update(dt); return; }
 
   if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
   if (Input.take('help')) document.body.classList.toggle('nohelp');
@@ -76,7 +76,7 @@ function update(dt) {
 function camera(dt) {
   const p = World.player, k = 1 - Math.exp(-dt * 5.5);
   const lx = Arena.hw + 40 - View.w / 2, ly = Arena.hh + 46 - View.h / 2;
-  const tx = clamp(p.x + p.look.x * 26, -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - 22 + p.look.y * 12, -Math.max(0, ly), Math.max(0, ly));
+  const title = Game.mode === 'title', tx = clamp(p.x + (title ? 0 : p.look.x * 26), -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - (title ? 44 : 28) + p.look.y * 12, -Math.max(0, ly), Math.max(0, ly));
   View.fx = lerp(View.fx, tx, k); View.fy = lerp(View.fy, ty, k);
   const s = FX.shake;
   View.cam.x = Math.round(View.fx - View.w / 2 + (s ? rand(-s, s) : 0));
@@ -125,8 +125,8 @@ function render(dt) {
     if (c) g.drawImage(c.img, c.x, c.y, c.w, c.h, (w - c.w * k) >> 1, (h - c.h * k) >> 1, c.w * k, c.h * k); else Game.wipe = -1;
   }
   if (Game.mode === 'title' && Game.wipe < 0) {
-    const L = Art.logo, s = w > 420 ? 4 : 3;
-    g.drawImage(L, Math.round(w / 2 - (L.width * s) / 2), Math.round(h * 0.15), L.width * s, L.height * s);
+    const L = Art.logo, s = w > 420 ? 4 : 3, head = p.y - cam.y - 76; // 글자가 머리를 가리지 않게 그 위에 놓는다
+    g.drawImage(L, Math.round(w / 2 - (L.width * s) / 2), Math.round(clamp(h * 0.15, 4, Math.max(4, head - L.height * s))), L.width * s, L.height * s);
   }
 }
 

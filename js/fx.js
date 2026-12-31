@@ -24,7 +24,7 @@ const FX = {
   // 치명타: 맞은 자리에 별 모양 판이 뜨고 그 위에 실제 피해를 쓴다. 같은 적에게는 하나만 띄운다.
   crit(f, dmg) {
     this.sprites = this.sprites.filter((s) => s.tag !== f);
-    this.play('critui', f.x, f.y, { z: 92 + (f.z || 0), layer: 'top', tag: f, label: dmg });
+    this.play('critui', f.x, f.y, { z: 102 + (f.z || 0), layer: 'top', tag: f, label: dmg });
   },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
@@ -41,7 +41,7 @@ const FX = {
     for (let i = 0; i < n; i++) this.parts.push({ x: x + rand(-8, 8), y: y + rand(-3, 3), z: rand(8, 44), vx: rand(-90, 90), vy: rand(-40, 40), vz: rand(40, 190), g: 520, life: rand(0.6, 1.2), t: 0, color: pick(colors), size: pick([1, 2, 2, 3]), bounce: true });
   },
   ghost(a, sheet, pose, opt, life = 0.26) { this.ghosts.push({ x: a.x, y: a.y, z: a.z, dir: a.dir, sheet, pose, opt, life, t: 0 }); },
-  text(str, x, y, z, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x: x + rand(-7, 7), y, z, color, scale, life, t: 0, vx: rand(-12, 12) }); },
+  text(str, x, y, z, color, scale = 1, life = 0.75, follow = null) { this.texts.push({ str: String(str), x: x + (follow ? 0 : rand(-7, 7)), y, z, color, scale, life, follow, t: 0, vx: follow ? 0 : rand(-12, 12) }); },
   darken(t) { this.darkT = t; },
 
   update(dt) {
@@ -88,7 +88,8 @@ const FX = {
     for (const s of this.texts) {
       const p = s.t / s.life, pop = s.t < 0.05 ? 1 : 0;
       if (p > 0.8 && ((s.t * 50) | 0) & 1) continue;
-      drawText(g, s.str, s.x + s.vx * s.t - cam.x, s.y - s.z - easeOut(p) * 22 - cam.y, s.color, { scale: s.scale + pop, align: 0.5 });
+      const o = s.follow || { x: 0, y: 0 };
+      drawText(g, s.str, o.x + s.x + s.vx * s.t - cam.x, o.y + s.y - s.z - easeOut(p) * 22 - cam.y, s.color, { scale: s.scale + pop, align: 0.5 });
     }
   },
 };

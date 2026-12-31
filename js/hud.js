@@ -119,7 +119,7 @@ const Hud = {
     for (const f of World.foes) {
       if (f.dead || f.bar <= 0) continue;
       const w = f instanceof Shade ? 40 : 30;
-      this.bar(g, Math.round(f.x - cam.x - w / 2), Math.round(f.y - f.z - cam.y - 64), w, 3, f.hp / f.max, f instanceof Shade ? [COLOR.ember, COLOR.crimson, COLOR.crimson] : [COLOR.white, '#c3c2d4', STEEL]);
+      this.bar(g, Math.round(f.x - cam.x - w / 2), Math.round(f.y - f.z - cam.y - (f instanceof Shade ? 78 : 74)), w, 3, f.hp / f.max, f instanceof Shade ? [COLOR.ember, COLOR.crimson, COLOR.crimson] : [COLOR.white, '#c3c2d4', STEEL]);
     }
   },
   draw(g, vw, vh, cam, dt) {

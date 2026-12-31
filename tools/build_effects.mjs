@@ -15,7 +15,6 @@ const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const MOON = ['#1a1230', '#40366a', '#6a65a0', '#aeb2dc', '#e6e8ff', '#ffffff'];
 const BLOOD = ['#240813', '#5a0f2a', '#a81c40', '#e63a5e', '#ffb3b8', '#ffffff'];
 const EDGE = ['#2a0a18', '#7a1636', '#dc2a50', '#f3bccb', '#ffffff', '#ffffff']; // 캐릭터 시트의 베기와 같은 색: 흰 날, 붉은 꼬리
-const REDMOON = ['#b01c3c', '#dc2a50', '#ff6a6a', '#ffb3b8', '#ffffff'];
 // 기둥은 밝은 곳이 넓어서 단계를 잘게 나눠야 한가운데만 희게 남는다.
 const COLUMN_RED = ['#240813', '#3d0c20', '#5a0f2a', '#7a1636', '#a81c40', '#c8244a', '#e63a5e', '#ff5f7a', '#ff93a2', '#ffe3e6'];
 const COLUMN_VIOLET = ['#160d2b', '#251549', '#3b2170', '#4f2c96', '#6236b0', '#7440c4', '#8b55dc', '#a474f2', '#c4a0fa', '#f0e6ff'];
@@ -31,21 +30,16 @@ const COMBO = { id: 'ui/combo-counter', from: 1, to: 42, step: 2, fps: 17, min: 
 const LIST = [
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 }, // Leira PixelFX
   // 여기부터 pixelfx.io. 공격과 스킬
-  { name: 'slash', id: 'melee/sword-slash', from: 1, to: 10, fps: 34, ramp: EDGE, min: 0.35, turn: [0, -28] },
-  { name: 'reap', id: 'melee/scythe-reap', list: [5, 6, 7, 8, 10, 12, 18, 23, 25, 27, 29, 31], fps: 44, ramp: EDGE, min: 0.35, turn: [0, -22], flat: 0.5 },
   { name: 'claw', id: 'melee/claw-swipe', from: 1, to: 12, fps: 36, ramp: BLOOD, min: 0.35, turn: [0, -20] },
   { name: 'thrust', id: 'melee/thrust', from: 1, to: 13, fps: 36, ramp: EDGE, min: 0.35, turn: [0, -20] },
-  { name: 'cleave', id: 'melee/heavy-cleave', list: [8, 9, 10, 10, 10], fps: 34, ramp: BLOOD, min: 0.4, turn: [0, -28] }, // 내려치는 초승달
   { name: 'crash', id: 'melee/heavy-cleave', from: 11, to: 25, fps: 34, ramp: BLOOD, min: 0.4, below: 36, at: 34 }, // 바닥에 꽂히는 순간
   { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, ramp: EDGE, min: 0.35, turn: [0, -36] },
   { name: 'hit', id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, ramp: MOON, min: 0.35, turn: [0, -26] },
   { name: 'crit', id: 'impacts/crit-hit', from: 0, to: 20, fps: 34, ramp: BLOOD, min: 0.35, turn: [0, -30] },
   { name: 'blunt', id: 'impacts/blunt-hit', from: 0, to: 14, fps: 36, ramp: BLOOD, min: 0.35, },
-  { name: 'spin', id: 'melee/spin-slash', from: 1, to: 15, fps: 40, ramp: EDGE, min: 0.35 },
   { name: 'slam', id: 'impacts/ground-slam', from: 2, to: 38, step: 2, fps: 28, ramp: BLOOD, min: 0.4 },
   { name: 'ring', id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, ramp: BLOOD, min: 0.4 },
   { name: 'hole', id: 'shadow/black-hole', from: 0, to: 46, step: 2, fps: 24, min: 0.35 },
-  { name: 'moon', id: 'shadow/eclipse', from: 0, to: 58, step: 2, fps: 15, ramp: REDMOON, min: 0.45 },
   { name: 'pillar', ...COLUMN, ramp: COLUMN_RED },
   { name: 'pillar2', ...COLUMN, ramp: COLUMN_VIOLET },
   { name: 'blink', id: 'arcane/blink-out', from: 18, to: 32, fps: 32, min: 0.35 },
