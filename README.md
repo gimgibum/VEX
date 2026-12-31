@@ -11,13 +11,13 @@
 | 동작 | 키 |
 | --- | --- |
 | 이동 (여덟 방향) | WASD |
-| 점프 | Space. 공중에서 공격하면 회전 베기가 나갑니다 |
-| 앉기 | C를 누르는 동안. 앉아서 공격하면 단검을 빠르게 찌릅니다 |
+| 점프 | Space. 공중에서 공격하면 공중 베기가 나갑니다 |
 | 회피 | Q 또는 마우스 오른쪽 버튼. 공격이 나오는 순간에 맞추면 적이 느려지고 마나를 얻습니다 |
 | 달리기 | Shift를 누른 채 이동 |
 | 쌍단검 4연속 공격 | J, Z 또는 마우스 왼쪽 버튼. 누르고 있으면 이어집니다 |
-| 월영섬 (마나 20). 연막을 남기고 적을 꿰뚫고 지나갑니다 | K 또는 X |
-| 흑야 (마나 45). 회전 베기로 주위를 모두 벱니다 | L |
+| 월영섬 (마나 20). 대쉬 베기. 적을 뚫고 지나가며 베고, 뒤늦게 칼자국이 터집니다 | K 또는 X |
+| 흑야 (마나 40). 회전 베기. 주위의 적을 끌어들인 뒤 크게 베어 날립니다 | L |
+| 낙월 (마나 30). 공중 스킬. 뛰어올라 두 번 베고 땅에 내려찍습니다 | I |
 | 대련 상대 켜기/끄기 | T |
 | 훈련장 초기화 / 전체 화면 / 음소거 / 도움말 | R / F / M / H |
 | 설정 | Esc |
@@ -37,16 +37,16 @@
 | `js/settings.js` | Esc 설정 창과 설정 저장 |
 | `js/audio.js` | 코드로 합성하는 효과음 |
 | `js/art.js` | 캐릭터 시트와 이펙트 읽기, 소품 굽기 |
+| `js/sprites.js` | 캐릭터 프레임의 위치와 기준점. `tools/build_sprites.mjs`가 만드는 파일이라 직접 고치지 않습니다 |
 | `js/effects.js` | 이펙트 시트 정보. `tools/build_effects.mjs`가 만드는 파일이라 직접 고치지 않습니다 |
 | `js/arena.js` | 마름모 타일 바닥과 빛 |
 | `js/fx.js` | 파티클, 잔상, 가시, 피해 숫자, 화면 흔들림 |
 | `js/actors.js` | 플레이어, 허수아비, 대련 상대. 공격 타이밍과 피해량은 `ACTIONS` 표에 있습니다 |
 | `js/hud.js`, `js/main.js` | 화면 정보, 게임 흐름과 그리기 순서 |
-| `assets/source` | 원본 캐릭터 시트 |
+| `assets/source` | 원본 캐릭터 시트. 달리기와 뒷모습은 `noir_run_sheet.png`, 나머지 동작과 베기 이펙트는 `noir_action_sheet.png`에서 가져옵니다 |
 | `assets/effects` | pixelfx.io와 Leira PixelFX에서 가져와 게임 색에 맞춘 이펙트 시트 |
-| `tools/build_sprites.mjs` | 원본 시트를 게임용 도트 시트(`assets/sprites/noir.png`)로 변환 |
-| `tools/run_poses.mjs` | 달리기 시트(`assets/source/noir_run_sheet.png`)에서 방향별 프레임을 고르고 배경을 지웁니다 |
-| `tools/poses.mjs` | 원본 시트에 없는 포즈. 뒷모습, 앞뒤와 대각선 걸음, 점프, 앉기, 쌍단검 공격을 도트로 찍습니다 |
+| `tools/build_sprites.mjs` | 원본 시트에서 프레임을 골라 게임용 도트 시트(`assets/sprites/noir.png`)로 변환 |
+| `tools/cut.mjs` | 한 프레임을 잘라 검은 배경을 지우고 도트를 줄입니다 |
 | `tools/build_effects.mjs` | 내보낸 이펙트를 게임용 시트로 변환 |
 
 게임은 외부 라이브러리 없이 HTML5 Canvas와 JavaScript로만 만들었습니다. 시트를 다시 만들 때만 Node.js가 필요합니다.
@@ -62,7 +62,7 @@ node tools/build_sprites.mjs
 ```
 git clone https://github.com/patch-gg/pixelfx
 cd pixelfx
-node tools/render.mjs melee/spin-slash --sheet
+node tools/render.mjs impacts/hit-spark --sheet
 ```
 
 이렇게 하면 `pixelfx/records` 폴더에 시트가 생깁니다. [Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx) 이펙트는 앱에서 "게임용 저장 (ZIP)"으로 내보낸 뒤 압축을 풉니다.

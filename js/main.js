@@ -26,7 +26,7 @@ function resetArena() {
   World.foes = [new Dummy(96, 0), new Dummy(230, -56), new Dummy(262, 6, true), new Dummy(230, 68), new Dummy(-190, 34)];
   World.sparring = false; World.combo = World.comboDmg = World.best = World.total = 0; World.log.length = 0; World.slow = World.stop = 0;
   const p = World.player;
-  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = p.low = false; p.dir = 1; p.hp = p.maxHp; p.mp = p.maxMp; p.cd.skill1 = p.cd.skill2 = 0; p.downT = p.hurtT = 0; }
+  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = false; p.dir = p.turn = 1; p.face = 'side'; p.hp = p.maxHp; p.mp = p.maxMp; for (const k in p.cd) p.cd[k] = 0; p.downT = p.hurtT = 0; }
 }
 
 let toastTimer = 0;
@@ -48,7 +48,7 @@ function toggleSpar() {
 function update(dt) {
   World.time += dt;
   Input.clock += dt;
-  if (Game.mode === 'title') { World.player.pose = World.time % 1.5 < 0.85 ? 'idle0' : 'idle1'; FX.update(dt); return; }
+  if (Game.mode === 'title') { World.player.pose = World.time % 1.5 < 0.85 ? 'idleS0' : 'idleS1'; FX.update(dt); return; }
   Game.intro = Math.min(1, Game.intro + dt * 1.6);
 
   if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
@@ -140,6 +140,7 @@ async function boot() {
   View.canvas = document.getElementById('game');
   View.g = View.canvas.getContext('2d');
   await loadArt(document.getElementById('sheet').getAttribute('src'));
+  Hud.init();
   Arena.bake();
   resize();
   addEventListener('resize', resize);

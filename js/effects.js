@@ -1,76 +1,6 @@
 'use strict';
 // tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt
 const EFFECTS = {
-  "cut1": {
-    "src": "assets/effects/cut1.png",
-    "w": 76,
-    "h": 57,
-    "ax": 23,
-    "ay": 58,
-    "cols": 6,
-    "n": 6,
-    "fps": 36
-  },
-  "cut2": {
-    "src": "assets/effects/cut2.png",
-    "w": 84,
-    "h": 69,
-    "ax": 23,
-    "ay": 58,
-    "cols": 6,
-    "n": 6,
-    "fps": 36
-  },
-  "cut3": {
-    "src": "assets/effects/cut3.png",
-    "w": 115,
-    "h": 97,
-    "ax": 38,
-    "ay": 74,
-    "cols": 13,
-    "n": 13,
-    "fps": 40
-  },
-  "finish": {
-    "src": "assets/effects/finish.png",
-    "w": 141,
-    "h": 109,
-    "ax": 38,
-    "ay": 86,
-    "cols": 14,
-    "n": 22,
-    "fps": 36
-  },
-  "flash": {
-    "src": "assets/effects/flash.png",
-    "w": 200,
-    "h": 102,
-    "ax": 100,
-    "ay": 55,
-    "cols": 10,
-    "n": 17,
-    "fps": 60
-  },
-  "scars": {
-    "src": "assets/effects/scars.png",
-    "w": 200,
-    "h": 124,
-    "ax": 100,
-    "ay": 56,
-    "cols": 10,
-    "n": 21,
-    "fps": 30
-  },
-  "cyclone": {
-    "src": "assets/effects/cyclone.png",
-    "w": 245,
-    "h": 161,
-    "ax": 122,
-    "ay": 150,
-    "cols": 8,
-    "n": 32,
-    "fps": 34
-  },
   "nova": {
     "src": "assets/effects/nova.png",
     "w": 280,
@@ -91,26 +21,6 @@ const EFFECTS = {
     "n": 16,
     "fps": 28
   },
-  "flurry": {
-    "src": "assets/effects/flurry.png",
-    "w": 102,
-    "h": 67,
-    "ax": 6,
-    "ay": 64,
-    "cols": 19,
-    "n": 25,
-    "fps": 40
-  },
-  "spin": {
-    "src": "assets/effects/spin.png",
-    "w": 182,
-    "h": 66,
-    "ax": 78,
-    "ay": 65,
-    "cols": 10,
-    "n": 22,
-    "fps": 36
-  },
   "cross": {
     "src": "assets/effects/cross.png",
     "w": 102,
@@ -120,16 +30,6 @@ const EFFECTS = {
     "cols": 19,
     "n": 22,
     "fps": 34
-  },
-  "pierce": {
-    "src": "assets/effects/pierce.png",
-    "w": 146,
-    "h": 39,
-    "ax": 8,
-    "ay": 38,
-    "cols": 13,
-    "n": 16,
-    "fps": 40
   },
   "hit": {
     "src": "assets/effects/hit.png",

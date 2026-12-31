@@ -52,7 +52,8 @@ const Settings = {
   refresh() {
     for (const k of ['master', 'sfx']) {
       const v = Math.round(Sound[k] * 100);
-      document.getElementById('vol-' + k).value = v;
+      const el = document.getElementById('vol-' + k);
+      el.value = v; el.style.setProperty('--v', v + '%');
       document.getElementById('out-' + k).textContent = v;
     }
     document.getElementById('muted').checked = Sound.muted;
@@ -63,8 +64,8 @@ const Settings = {
       b.setAttribute('aria-label', `${Keys.name(b.dataset.key)} 키 변경, 지금은 ${Keys.show(b.dataset.key)}`);
     }
     const move = ['up', 'left', 'down', 'right'].map((a) => Keys.show(a));
-    const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['앉기', Keys.show('crouch')], ['달리기', Keys.show('run') + ' 누르고 이동'],
-      ['회피', Keys.show('dodge') + ' / 우클릭'], ['4연속 공격', Keys.show('attack') + ' / 클릭'], ...['skill1', 'skill2', 'spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
+    const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['달리기', Keys.show('run') + ' 누르고 이동'],
+      ['회피', Keys.show('dodge') + ' / 우클릭'], ['4연속 공격', Keys.show('attack') + ' / 클릭'], ...['skill1', 'skill2', 'skill3', 'spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
     document.getElementById('help').replaceChildren(...rows.map(([name, key]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = key; row.append(dt, dd);

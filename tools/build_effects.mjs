@@ -19,20 +19,10 @@ const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
 // from~to: 원본 프레임 범위, step: 건너뛰기, fps: 게임에서의 속도
 // min: 이보다 옅은 빛 번짐은 버린다, gain: 어두운 원본의 밝기를 끌어올린다
 const LIST = [
-  { name: 'cut1', id: 'pfx-shadow/seria-trzech-ciec-cienia', from: 1, to: 6, fps: 36 },
-  { name: 'cut2', id: 'pfx-shadow/seria-trzech-ciec-cienia', from: 7, to: 12, fps: 36 },
-  { name: 'cut3', id: 'pfx-shadow/seria-trzech-ciec-cienia', from: 13, to: 25, fps: 40 },
-  { name: 'finish', id: 'pfx-blood/seria-trzech-ciec-krwi', from: 13, to: 34, fps: 36 },
-  { name: 'flash', id: 'lz3-neo/iaido-flash', from: 29, to: 45, fps: 60, ramp: MOON },
-  { name: 'scars', id: 'lz3-neo/iaido-flash', from: 48, to: 88, step: 2, fps: 30, ramp: BLOOD },
-  { name: 'cyclone', id: 'lz3-neo/blade-cyclone', from: 22, to: 84, step: 2, fps: 34, ramp: MOON, min: 0.4 },
   { name: 'nova', id: 'lz2-mrok/krwawa-nowa', from: 15, to: 55, step: 2, fps: 30 },
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 },
   // 여기부터 pixelfx.io
-  { name: 'flurry', id: 'melee/dagger-flurry', from: 0, to: 24, fps: 40, min: 0.35 },
-  { name: 'spin', id: 'melee/spin-slash', from: 0, to: 21, fps: 36, ramp: MOON, min: 0.35 },
   { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, min: 0.35 },
-  { name: 'pierce', id: 'melee/thrust', from: 0, to: 15, fps: 40, ramp: MOON, min: 0.35 },
   { name: 'hit', id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, ramp: MOON, min: 0.35 },
   { name: 'crit', id: 'impacts/crit-hit', from: 0, to: 20, fps: 34, ramp: BLOOD, min: 0.35 },
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },

@@ -1,46 +1,10 @@
 'use strict';
 // 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
 
-const FRAME = { w: 80, h: 64, ax: 46, ay: 60 };
-// 앞의 8개는 원본 시트, 나머지는 tools/poses.mjs 에서 직접 찍은 포즈, run 으로 시작하는 달리기는 tools/run_poses.mjs 에서 고른 프레임. 순서는 build_sprites.mjs 의 출력과 같다.
-const POSE = Object.fromEntries(('idle0 idle1 walk0 walk1 run0 run1 crouch stance back0 back1 backL backR frontL frontR ' +
-  'guard lunge low stab rise cut diagF diagFA diagFB diagB diagBA diagBB leap fall airguard backAir frontAir sneak0 sneak1 squatB squatBL squatBR squatF squatFL squatFR ' +
-  'runS0 runS1 runS2 runS3 runS4 runS5 runF0 runF1 runF2 runF3 runF4 runF5 runB0 runB1 runB2 runB3 runB4 runB5 runD0 runD1 runD2 runD3 runD4 runD5 runU0 runU1 runU2 runU3').split(' ').map((name, i) => [name, i]));
-
 const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
 const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];
 
 const Art = {};
-
-/* 초승달 모양 베기. a0 에서 a1 로 휩쓸고 꼬리부터 디더링으로 사라진다. */
-function bakeArc({ rx, ry, a0, a1, thick, tilt = 0, frames = 7, pal = PAL_MOON }) {
-  const w = rx * 2 + 12, h = ry * 2 + 12, cx = w / 2, cy = h / 2;
-  const ct = Math.cos(-tilt), st = Math.sin(-tilt), span = a1 - a0, sgn = Math.sign(span);
-  const list = [];
-  for (let n = 0; n < frames; n++) {
-    const p = n / (frames - 1);
-    const head = Math.min(1, 0.55 + p * 1.6), tail = clamp((p - 0.12) * 1.02, 0, 0.9);
-    list.push(bake(w, h, (px, py) => {
-      const dx = px + 0.5 - cx, dy = py + 0.5 - cy;
-      const u = (dx * ct - dy * st) / rx, v = (dx * st + dy * ct) / ry;
-      const r = Math.hypot(u, v);
-      if (r > 1 || r < 1 - thick) return null;
-      let a = (Math.atan2(v, u) - a0) * sgn;
-      a = ((a % TAU) + TAU) % TAU;
-      const s = a / Math.abs(span);
-      if (s < tail || s > head) return null;
-      const q = (s - tail) / (head - tail);
-      const t = thick * Math.pow(q, 0.9) * Math.min(1, (1 - q) * 7) * (1 - p * 0.72);
-      if (r < 1 - t) return null;
-      const d = (r - (1 - t)) / t;
-      const heat = d * 0.75 + q * 0.45 - p * 0.75 + (bayer(px, py) - 0.5) * 0.22;
-      if (p > 0.45 && bayer(px, py) < (p - 0.45) * 1.5 * (1 - q * 0.6)) return null;
-      if (d < 0.2 && q < 0.92) return pal[4];
-      return heat > 0.62 ? pal[0] : heat > 0.36 ? pal[1] : heat > 0.08 ? pal[2] : pal[3];
-    }));
-  }
-  return list;
-}
 
 /* 양끝이 뾰족한 직선 베기 */
 function bakeLine({ len, thick, angle = 0, frames = 7, pal = PAL_MOON }) {
@@ -223,6 +187,7 @@ async function loadEffects() {
 async function loadArt(src) {
   const img = await loadImage(src);
   await loadEffects();
+  Art.sheet = img;
   Art.noir = outlined(img, '#61558f');
   Art.flash = silhouette(img, COLOR.white);
   Art.ghost = silhouette(img, '#6d5cc4');
@@ -234,8 +199,12 @@ async function loadArt(src) {
   g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
   Art.shade = outlined(shade, '#e0385c');
 
-  Art.thrust = bakeLine({ len: 120, thick: 9 });
-  Art.redcut = bakeArc({ rx: 52, ry: 34, a0: -2.5, a1: 0.95, thick: 0.5, pal: PAL_BLOOD });
+  // 캐릭터 없이 베기만 있는 조각
+  Art.arcs = ['arc0', 'arc1', 'arc2'].map((name) => {
+    const [x, y, w, h, ax, ay] = SPRITES[name], [c, cg] = makeCanvas(w, h);
+    cg.drawImage(img, -x, -y); c.ax = ax; c.ay = ay;
+    return c;
+  });
   Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
   Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
   Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
@@ -250,22 +219,13 @@ async function loadArt(src) {
   Art.logo = bakeLogo();
 }
 
-// 캐릭터 한 프레임. lean 은 발을 고정한 채 상체를 기울이는 도트 단위 값이다.
-function drawFrame(g, sheet, pose, x, y, dir, { lean = 0, squash = 1, alpha = 1 } = {}) {
-  const sx = POSE[pose] * FRAME.w;
+// 캐릭터 한 프레임. (x, y)는 발밑 자리, 프레임 위치는 js/sprites.js 에 있다.
+function drawFrame(g, sheet, pose, x, y, dir, { squash = 1, alpha = 1 } = {}) {
+  const [sx, sy, sw, sh, ax, ay] = SPRITES[pose], w = Math.round(sw * (2 - squash)), h = Math.round(sh * squash);
   g.save();
   g.globalAlpha = alpha;
   g.translate(Math.round(x), Math.round(y));
   if (dir < 0) g.scale(-1, 1);
-  if (lean) {
-    const step = 3;
-    for (let r = 0; r < FRAME.h; r += step) {
-      const off = Math.round((lean * (FRAME.ay - r)) / 50);
-      g.drawImage(sheet, sx, r, FRAME.w, step, off - FRAME.ax, r - FRAME.ay, FRAME.w, step);
-    }
-  } else {
-    const w = Math.round(FRAME.w * (2 - squash)), h = Math.round(FRAME.h * squash);
-    g.drawImage(sheet, sx, 0, FRAME.w, FRAME.h, -Math.round((FRAME.ax * w) / FRAME.w), -Math.round((FRAME.ay * h) / FRAME.h), w, h);
-  }
+  g.drawImage(sheet, sx, sy, sw, sh, -Math.round((ax * w) / sw), -Math.round((ay * h) / sh), w, h);
   g.restore();
 }
