@@ -1,0 +1,103 @@
+'use strict';
+// Esc 로 여는 설정 창: 소리 크기와 키를 바꾸고 이 브라우저에 저장한다. 열려 있는 동안 게임은 멈춘다.
+
+const Settings = {
+  STORE: 'noir.settings',
+  box: null, waiting: null, swallow: null,
+
+  load() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(this.STORE)) || {}; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
+    const vol = (v, d) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
+    Sound.setVolume({ master: vol(s.master, Sound.DEFAULT.master), sfx: vol(s.sfx, Sound.DEFAULT.sfx), muted: s.muted === true });
+    Keys.restore(s.keys || {});
+  },
+  save() {
+    const { master, sfx, muted } = Sound;
+    try { localStorage.setItem(this.STORE, JSON.stringify({ master, sfx, muted, keys: Object.fromEntries(Keys.bound) })); } catch { /* 저장하지 못해도 이번 판에는 적용된다 */ }
+  },
+
+  get open() { return this.box.open; },
+  show() {
+    if (this.open) return;
+    Input.clear(); Input.buffer.clear();
+    this.say('');
+    this.refresh();
+    this.box.showModal();
+  },
+  hide() { this.box.close(); },
+
+  say(msg) { document.getElementById('keymsg').textContent = msg; },
+  wait(action) { this.waiting = action; this.refresh(); },
+
+  capture(e) {
+    if (this.swallow === e.code && e.type === 'keyup') { this.swallow = null; e.preventDefault(); return; }
+    if (!this.waiting || e.type !== 'keydown') return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.repeat) return;
+    if (e.code === 'Escape') { this.wait(null); this.say('키 변경을 취소했습니다'); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) { this.say('Ctrl, Alt, Windows 키는 브라우저 단축키와 겹쳐서 쓸 수 없습니다'); return; }
+    const code = Keys.tidy(e.code);
+    if (!Keys.label(code)) { this.say('이 키는 쓸 수 없습니다. 다른 키를 눌러 주세요'); return; }
+    const action = this.waiting, other = Keys.assign(action, code);
+    this.swallow = e.code;
+    this.wait(null);
+    this.save();
+    this.say(other ? `${Keys.name(action)}: ${Keys.show(action)}. 이미 쓰던 키라서 서로 맞바꿨습니다 (${Keys.name(other)}: ${Keys.show(other)})` : `${Keys.name(action)}: ${Keys.show(action)}`);
+  },
+
+  // 화면에 보이는 값과 키 이름을 지금 설정에 맞춘다.
+  refresh() {
+    for (const k of ['master', 'sfx']) {
+      const v = Math.round(Sound[k] * 100);
+      document.getElementById('vol-' + k).value = v;
+      document.getElementById('out-' + k).textContent = v;
+    }
+    document.getElementById('muted').checked = Sound.muted;
+    for (const b of this.box.querySelectorAll('[data-key]')) {
+      const on = b.dataset.key === this.waiting;
+      b.textContent = on ? '키를 누르세요' : Keys.show(b.dataset.key);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-label', `${Keys.name(b.dataset.key)} 키 변경, 지금은 ${Keys.show(b.dataset.key)}`);
+    }
+    const move = ['up', 'left', 'down', 'right'].map((a) => Keys.show(a)), dodge = Keys.show('dodge');
+    const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['앉기', Keys.show('crouch')], ['회피', dodge + ' / 우클릭'],
+      ['달리기', dodge + ' 누르고 이동'], ['4연속 공격', Keys.show('attack') + ' / 클릭'], ...['skill1', 'skill2', 'spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
+    document.getElementById('help').replaceChildren(...rows.map(([name, key]) => {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = name; dd.textContent = key; row.append(dt, dd);
+      return row;
+    }));
+  },
+
+  init() {
+    this.box = document.getElementById('settings');
+    document.getElementById('keys').replaceChildren(...Keys.LIST.map(([action, name]) => {
+      const row = document.createElement('div'), label = document.createElement('span'), b = document.createElement('button');
+      label.textContent = name; b.type = 'button'; b.dataset.key = action;
+      b.addEventListener('click', () => { this.say(''); this.wait(this.waiting === action ? null : action); });
+      row.append(label, b);
+      return row;
+    }));
+    for (const k of ['master', 'sfx']) {
+      const el = document.getElementById('vol-' + k);
+      el.addEventListener('input', () => { Sound.setVolume({ [k]: el.value / 100, muted: false }); this.refresh(); });
+      el.addEventListener('change', () => { Sound.unlock(); Sound.hit(false); this.save(); }); // 바꾼 크기를 바로 들려준다
+    }
+    document.getElementById('muted').addEventListener('change', (e) => { Sound.setVolume({ muted: e.target.checked }); this.save(); });
+    document.getElementById('defaults').addEventListener('click', () => {
+      this.waiting = null;
+      Sound.setVolume({ ...Sound.DEFAULT, muted: false }); Keys.restore({});
+      this.save(); this.refresh(); this.say('소리와 키를 기본값으로 되돌렸습니다');
+    });
+    document.getElementById('resume').addEventListener('click', () => this.hide());
+    document.getElementById('gear').addEventListener('click', () => this.show());
+    this.box.addEventListener('keydown', (e) => this.capture(e));
+    this.box.addEventListener('keyup', (e) => this.capture(e));
+    this.box.addEventListener('cancel', (e) => { if (this.waiting) { e.preventDefault(); this.wait(null); } });
+    this.box.addEventListener('close', () => { this.waiting = null; this.swallow = null; this.refresh(); Input.clear(); });
+    this.box.addEventListener('pointerdown', (e) => { if (e.target === this.box) this.hide(); }); // 창 바깥을 누르면 닫는다
+    this.load();
+    this.refresh();
+  },
+};

@@ -41,7 +41,8 @@ const Hud = {
     if (kind === 'dodge') for (let k = 0; k < 3; k++) for (let j = 0; j < 9; j++) dot(2 + k * 5 + 4 - Math.abs(j - 4), 5 + j, 2, 1, [COLOR.dusk, COLOR.slate, COLOR.moon][k]);
   },
   slots(g, p, vw, vh) {
-    const list = [['attack', 'J', 0, 0, 0], ['skill1', 'K', p.cd.skill1, SKILLS.skill1.cd, SKILLS.skill1.mp], ['skill2', 'L', p.cd.skill2, SKILLS.skill2.cd, SKILLS.skill2.mp], ['dodge', 'SHIFT', Math.max(0, p.dodgeCd), 0.5, 0]];
+    const k = (action) => Keys.show(action).toUpperCase();
+    const list = [['attack', k('attack'), 0, 0, 0], ['skill1', k('skill1'), p.cd.skill1, SKILLS.skill1.cd, SKILLS.skill1.mp], ['skill2', k('skill2'), p.cd.skill2, SKILLS.skill2.cd, SKILLS.skill2.mp], ['dodge', k('dodge'), Math.max(0, p.dodgeCd), 0.5, 0]];
     let x = Math.round(vw / 2 - (list.length * 28 - 4) / 2);
     const y = vh - 40;
     for (const [kind, key, cd, max, mp] of list) {

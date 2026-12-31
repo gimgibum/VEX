@@ -2,7 +2,8 @@
 // 소리 파일 없이 브라우저에서 바로 합성하는 효과음
 
 const Sound = {
-  ctx: null, out: null, noise: null, muted: false,
+  DEFAULT: { master: 0.7, sfx: 1 },
+  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false,
 
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -10,23 +11,26 @@ const Sound = {
     if (!AC) return;
     this.ctx = new AC();
     this.out = this.ctx.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.35;
+    this.sfxBus = this.ctx.createGain(); // 효과음은 이 통로를 지나 전체 소리로 모인다
+    this.sfxBus.connect(this.out);
+    this.applyVolume();
     const comp = this.ctx.createDynamicsCompressor();
     this.out.connect(comp).connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   },
-  toggle() {
-    this.muted = !this.muted;
-    if (this.out) this.out.gain.value = this.muted ? 0 : 0.35;
-    return this.muted;
+  applyVolume() {
+    if (!this.ctx) return;
+    this.out.gain.value = this.muted ? 0 : this.master * 0.5;
+    this.sfxBus.gain.value = this.sfx;
   },
+  setVolume(v) { Object.assign(this, v); this.applyVolume(); }, // master, sfx: 0~1, muted
   env(vol, dur, at = 0) {
     const t = this.ctx.currentTime + at, g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    g.connect(this.out);
+    g.connect(this.sfxBus);
     return [g, t];
   },
   hiss(f0, f1, vol, dur, q = 1, at = 0) {

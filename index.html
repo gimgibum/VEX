@@ -13,23 +13,10 @@
 <p id="prompt">아무 키나 화면을 누르면 시작합니다</p>
 <p id="toast" role="status"></p>
 
-<dl id="help">
-  <div><dt>이동</dt><dd>WASD</dd></div>
-  <div><dt>점프</dt><dd>Space</dd></div>
-  <div><dt>앉기</dt><dd>C</dd></div>
-  <div><dt>회피</dt><dd>Shift / 우클릭</dd></div>
-  <div><dt>달리기</dt><dd>Shift 누르고 이동</dd></div>
-  <div><dt>4연속 공격</dt><dd>J / 클릭</dd></div>
-  <div><dt>월영섬</dt><dd>K</dd></div>
-  <div><dt>흑야</dt><dd>L</dd></div>
-  <div><dt>대련 켜기/끄기</dt><dd>T</dd></div>
-  <div><dt>초기화</dt><dd>R</dd></div>
-  <div><dt>전체 화면</dt><dd>F</dd></div>
-  <div><dt>소리</dt><dd>M</dd></div>
-  <div><dt>도움말 숨기기</dt><dd>H</dd></div>
-</dl>
+<dl id="help"></dl>
 
 <div id="pad">
+  <button id="gear">설정</button>
   <div id="stick"><i></i></div>
   <div id="buttons">
     <button data-act="spar">대련</button>
@@ -43,6 +30,24 @@
   </div>
 </div>
 
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="panel">
+    <h1 id="settings-title">설정</h1>
+
+    <h2>소리</h2>
+    <div class="vol"><label for="vol-master">전체 소리</label><input id="vol-master" type="range" min="0" max="100" step="5"><output id="out-master" for="vol-master"></output></div>
+    <div class="vol"><label for="vol-sfx">효과음</label><input id="vol-sfx" type="range" min="0" max="100" step="5"><output id="out-sfx" for="vol-sfx"></output></div>
+    <label class="check"><input id="muted" type="checkbox"> 음소거</label>
+
+    <h2>키 설정</h2>
+    <p>바꿀 키를 누른 다음 새 키를 누르세요. 마우스 왼쪽 버튼은 공격, 오른쪽 버튼은 회피로 고정되어 있습니다.</p>
+    <div id="keys"></div>
+    <p id="keymsg" role="status"></p>
+
+    <div class="foot"><button id="defaults" type="button">기본값으로</button><button id="resume" type="button" class="main">계속하기</button></div>
+  </div>
+</dialog>
+
 <script src="js/core.js"></script>
 <script src="js/input.js"></script>
 <script src="js/audio.js"></script>
@@ -52,6 +57,7 @@
 <script src="js/fx.js"></script>
 <script src="js/actors.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

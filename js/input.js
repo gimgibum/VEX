@@ -2,12 +2,50 @@
 // 키보드, 마우스, 터치 입력을 하나의 동작 목록으로 모은다.
 // 한글 입력 상태에서도 동작하도록 글자가 아니라 키 위치(e.code)로 읽는다.
 
-const KEYMAP = {
-  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump', KeyC: 'crouch', ShiftLeft: 'dodge', ShiftRight: 'dodge',
-  KeyJ: 'attack', KeyZ: 'attack', KeyK: 'skill1', KeyX: 'skill1', KeyL: 'skill2',
-  KeyT: 'spar', KeyR: 'reset', KeyM: 'mute', KeyH: 'help', KeyF: 'full',
+const Keys = {
+  // 동작, 설정 창에 보이는 이름, 기본 키
+  LIST: [
+    ['up', '위로 이동', 'KeyW'], ['left', '왼쪽으로 이동', 'KeyA'], ['down', '아래로 이동', 'KeyS'], ['right', '오른쪽으로 이동', 'KeyD'],
+    ['jump', '점프', 'Space'], ['crouch', '앉기', 'KeyC'], ['dodge', '회피, 달리기', 'ShiftLeft'],
+    ['attack', '공격', 'KeyJ'], ['skill1', '월영섬', 'KeyK'], ['skill2', '흑야', 'KeyL'],
+    ['spar', '대련 켜기/끄기', 'KeyT'], ['reset', '훈련장 초기화', 'KeyR'], ['full', '전체 화면', 'KeyF'], ['mute', '음소거', 'KeyM'], ['help', '도움말 숨기기', 'KeyH'],
+  ],
+  // 보조 키. 다른 동작에 지정하면 그쪽이 우선한다.
+  EXTRA: { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyZ: 'attack', KeyX: 'skill1' },
+  NAMES: {
+    Space: 'Space', ShiftLeft: 'Shift', Enter: 'Enter', Tab: 'Tab', Backspace: 'Back', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+    Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`',
+  },
+  bound: new Map(), // 동작 → 키
+
+  tidy: (code) => (code === 'ShiftRight' ? 'ShiftLeft' : code === 'NumpadEnter' ? 'Enter' : code),
+  label(code) {
+    if (Object.hasOwn(this.NAMES, code)) return this.NAMES[code];
+    const m = /^(Key|Digit|Numpad)([A-Z0-9])$/.exec(code);
+    return m ? (m[1] === 'Numpad' ? 'Num' : '') + m[2] : '';
+  },
+  name(action) { return this.LIST.find((k) => k[0] === action)[1]; },
+  show(action) { return this.label(this.bound.get(action)); },
+  action(raw) {
+    const code = this.tidy(raw);
+    for (const [action, key] of this.bound) if (key === code) return action;
+    return Object.hasOwn(this.EXTRA, code) ? this.EXTRA[code] : undefined;
+  },
+  // 이미 쓰는 키를 고르면 두 동작의 키를 맞바꾸고, 밀려난 동작을 돌려준다.
+  assign(action, code) {
+    const old = this.bound.get(action), other = [...this.bound].find(([a, key]) => key === code && a !== action)?.[0];
+    this.bound.set(action, code);
+    if (other) this.bound.set(other, old);
+    return other;
+  },
+  // 저장된 키를 되살린다. 모르는 키나 겹치는 키가 있으면 기본값을 쓴다.
+  restore(saved) {
+    const list = this.LIST.map(([action, , key]) => [action, typeof saved[action] === 'string' && this.label(saved[action]) ? saved[action] : key]);
+    const ok = new Set(list.map((k) => k[1])).size === list.length;
+    this.bound = new Map(ok ? list : this.LIST.map(([action, , key]) => [action, key]));
+  },
 };
+Keys.restore({});
 
 const Input = {
   held: new Set(), buffer: new Map(), clock: 0, stick: { x: 0, y: 0 }, aimX: null, onAny: null,
@@ -35,19 +73,21 @@ const Input = {
 };
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return; // 브라우저 단축키는 그대로 둔다
-  const action = KEYMAP[e.code];
+  if (Settings.open || e.ctrlKey || e.metaKey || e.altKey) return; // 설정 창과 브라우저 단축키는 그대로 둔다
+  if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Settings.show(); return; }
+  const action = Keys.action(e.code);
   if (action) e.preventDefault();
   if (e.repeat) return;
   if (Input.onAny && Input.onAny()) return;
   if (action) Input.press(action);
 });
-addEventListener('keyup', (e) => { const a = KEYMAP[e.code]; if (a) Input.release(a); });
+addEventListener('keyup', (e) => { const a = Keys.action(e.code); if (a) Input.release(a); });
 addEventListener('blur', () => Input.clear());
 
 async function toggleFullscreen() {
-  if (document.fullscreenElement) await document.exitFullscreen();
-  else await document.documentElement.requestFullscreen();
+  if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+  await document.documentElement.requestFullscreen();
+  navigator.keyboard?.lock?.(['Escape']).catch(() => {}); // 전체 화면에서도 Esc 로 설정을 연다 (Chrome, Edge). 길게 누르면 전체 화면이 꺼진다
 }
 
 function bindPointer(canvas) {

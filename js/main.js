@@ -51,7 +51,7 @@ function update(dt) {
   if (Game.mode === 'title') { World.player.pose = World.time % 1.5 < 0.85 ? 'idle0' : 'idle1'; FX.update(dt); return; }
   Game.intro = Math.min(1, Game.intro + dt * 1.6);
 
-  if (Input.take('mute')) toast(Sound.toggle() ? '소리 끔' : '소리 켬');
+  if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
   if (Input.take('help')) document.body.classList.toggle('nohelp');
   if (Input.take('reset')) { resetArena(); toast('훈련장을 초기화했습니다'); }
   if (Input.take('spar')) toggleSpar();
@@ -129,10 +129,10 @@ function render(dt) {
 function frame(now) {
   const dt = Math.min(0.1, (now - Game.last) / 1000 || 0);
   Game.last = now;
-  Game.acc += dt;
+  Game.acc = Settings.open ? 0 : Game.acc + dt;
   while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }
-  camera(dt);
-  render(dt);
+  if (!Settings.open) camera(dt);
+  render(Settings.open ? 0 : dt);
   requestAnimationFrame(frame);
 }
 
@@ -145,6 +145,7 @@ async function boot() {
   addEventListener('resize', resize);
   resetArena();
   World.player = new Player(0, 0);
+  Settings.init();
   bindPointer(View.canvas);
   Input.onAny = () => {
     Input.onAny = null;

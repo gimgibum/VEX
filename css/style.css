@@ -39,3 +39,32 @@ body {
 #buttons button { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #6a5d94; background: #1c152cd0; color: #e6e8ff; font: inherit; touch-action: none; }
 #buttons button.main { width: 84px; height: 84px; border-color: #dc2a50; font-size: 16px; }
 #buttons button:active { background: #40366a; }
+
+#gear { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; min-height: 44px; padding: 0 12px; background: #1c152cd0; border: 2px solid #6a5d94; color: #e6e8ff; font: inherit; }
+
+#settings {
+  margin: auto; width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow-y: auto; touch-action: pan-y; color-scheme: dark;
+  background: #140e22; color: #cfcbe6; border: 2px solid #8d80bd; outline: 2px solid #0b0812; font-size: 14px;
+}
+#settings::backdrop { background: #07040fb8; }
+#settings .panel { padding: 20px 24px 0; }
+#settings h1 { font-size: 22px; line-height: 1.2; color: #fff; }
+#settings h2 { margin: 14px 0 6px; font-size: 15px; color: #e6e8ff; }
+#settings p { color: #a9a3c8; }
+.vol { display: grid; grid-template-columns: 84px 1fr 36px; align-items: center; gap: 12px; min-height: 40px; }
+.vol input { width: 100%; height: 28px; margin: 0; accent-color: #dc2a50; cursor: pointer; }
+.vol output { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: #dc2a50; }
+#keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 28px; margin-top: 10px; }
+#keys div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-bottom: 1px solid #2c2344; }
+#settings button { min-height: 34px; padding: 0 14px; background: #241b3a; border: 2px solid #6a5d94; color: #fff; font: inherit; cursor: pointer; }
+#settings button:hover { background: #33284f; }
+#keys button { min-width: 76px; }
+#keys button.on { background: #dc2a50; border-color: #ffb3b8; }
+#settings :focus-visible, #gear:focus-visible { outline: 2px solid #e8c878; outline-offset: 2px; }
+#keymsg { min-height: 21px; margin-top: 10px; }
+#settings #keymsg { color: #e8c878; }
+.foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 0 16px; background: #140e22; }
+.foot button { min-height: 44px; }
+#settings button.main { background: #dc2a50; border-color: #ff8c7a; }
