@@ -120,7 +120,7 @@ function render(dt) {
 
   if (Game.mode === 'play') Hud.draw(g, w, h, cam, dt);
   if (Game.intro < 1) {
-    const L = Art.logo, s = w > 420 ? 4 : 3, out = easeOut(Game.intro);
+    const L = Art.logo, s = w > 460 ? 4 : w > 330 ? 3 : 2, out = easeOut(Game.intro);
     g.globalAlpha = 1 - out;
     g.drawImage(L, Math.round(w / 2 - (L.width * s) / 2), Math.round(h * 0.15 - out * 16), L.width * s, L.height * s);
     g.globalAlpha = 1;
