@@ -16,7 +16,7 @@
 | 달리기 | Shift를 누른 채 이동 |
 | 쌍단검 6연속 공격 | J, Z 또는 마우스 왼쪽 버튼. 누르고 있으면 이어집니다 |
 | 월영섬 (마나 20, 3초). 대쉬 베기. 바라보는 쪽의 적을 뚫고 지나가며 베고, 뒤늦게 칼자국이 터집니다 | K 또는 X |
-| 흑야 (마나 40, 9초). 회전 베기. 등 뒤에 검은 구멍을 열고 돌며 주위의 적을 끌어들인 뒤, 뛰어올라 바라보는 쪽 바닥에 붉은 기운을 꽂아 날립니다 | L |
+| 흑야 (마나 40, 9초). 회전 베기. 소용돌이를 일으키고 돌며 주위의 적을 끌어들인 뒤, 뛰어올라 바라보는 쪽 바닥에 붉은 기운을 꽂아 날립니다 | L |
 | 궁극기 혈월, BLOOD MOON (마나 60, 20초). 붉은 달을 띄우고 바라보는 쪽으로 돌진해 X 자로 가른 뒤, 돌며 떠올라 바닥에 칼을 꽂고 큰 폭발을 일으킵니다 | I |
 | 대련 상대 켜기/끄기 | T |
 | 훈련장 초기화 / 전체 화면 / 음소거 / 도움말 | R / F / M / H |
@@ -40,10 +40,11 @@
 | `js/input.js` | 키보드, 마우스, 터치 입력. 기본 키는 `Keys.LIST`에 있습니다 |
 | `js/settings.js` | Esc 설정 창과 설정 저장 |
 | `js/audio.js` | 코드로 합성하는 효과음 |
-| `js/rig.js` | 관절이 있는 도트 캐릭터. 자세를 받아 몸을 도트로 그리고, 코트 자락을 흔들고, 동작 사이를 이어 줍니다 |
+| `js/rig.js` | 부위마다 관절이 있는 도트 캐릭터. 자세를 받아 부위 그림을 움직여 그리고, 코트 자락을 흔들고, 동작 사이를 이어 줍니다 |
 | `js/moves.js` | 캐릭터의 모든 동작. 서기, 걷기, 달리기, 뛰기는 `GAIT`, 공격과 스킬은 `CLIPS`에 있습니다 |
-| `js/slash.js` | 칼을 따라 그려지는 베기, 칼자국, 바닥에서 솟는 기운 |
-| `js/heads.js` | 모션 시트에서 떼어 낸 방향별 머리. `tools/build_sprites.mjs`가 만듭니다 |
+| `js/slash.js` | 공격과 스킬의 기운. 이펙트 그림을 칼이 지나간 자리와 바라보는 방향에 맞춰 휘고, 세우고, 돌립니다 |
+| `js/body.js` | 여덟 방향 캐릭터의 부위 그림과 관절 자리. `tools/build_body.mjs`가 만듭니다 |
+| `js/magic.js` | 이펙트 그림에서 떼어 낸 기운. `tools/build_magic.mjs`가 만듭니다 |
 | `js/art.js` | 기술 그림과 이펙트 읽기, 소품 굽기 |
 | `js/sprites.js` | 기술 칸 그림과 붉은 달의 자리. `tools/build_sprites.mjs`가 만드는 파일이라 직접 고치지 않습니다 |
 | `js/effects.js` | 이펙트 시트 정보. `tools/build_effects.mjs`가 만드는 파일이라 직접 고치지 않습니다 |
@@ -51,32 +52,36 @@
 | `js/fx.js` | 이펙트 재생, 파티클, 잔상, 피해 숫자, 화면 흔들림 |
 | `js/actors.js` | 플레이어, 허수아비, 대련 상대. 공격 타이밍과 피해량은 `ACTIONS` 표에 있습니다 |
 | `js/hud.js`, `js/main.js` | 화면 정보, 게임 흐름과 그리기 순서 |
-| `assets/source` | 원본 캐릭터 시트. 그림체, 비율, 동작의 기준입니다. 머리, 붉은 달, 기술 칸 그림은 `noir_motion_sheet.png`에서 가져옵니다 |
-| `assets/effects` | pixelfx.io에서 가져와 게임 색에 맞춘 이펙트 시트. 연기(`smoke`)만 Leira PixelFX입니다 |
-| `tools/build_sprites.mjs` | 원본 시트에서 머리, 붉은 달, 기술 칸 그림을 뽑습니다. `lift.mjs`는 원본 크기 그대로 떼어 내기, `cut.mjs`는 도트 줄이기, `motion.mjs`는 시트에서 각 그림이 있는 자리입니다 |
-| `tools/build_effects.mjs` | pixelfx.io와 Leira 이펙트를 게임용 시트로 변환 |
+| `assets/source` | 원본 그림. 캐릭터는 `noir_directions.png`(여덟 방향), 공격과 스킬의 기운은 `noir_effect_sheet.png`가 기준입니다. 붉은 달만 `noir_motion_sheet.png`에서 가져옵니다 |
+| `assets/effects` | pixelfx.io에서 가져와 게임 색에 맞춘 이펙트 시트. 화면 UI, 맞은 불꽃, 등장과 쓰러짐에 씁니다 |
+| `tools/build_body.mjs` | 여덟 방향 그림을 도트 단위로 읽어(`dots.mjs`) 머리, 몸, 팔, 다리, 칼, 코트 자락으로 나누고 관절 자리를 적습니다 |
+| `tools/build_magic.mjs` | 이펙트 그림에서 캐릭터를 지우고 기운만 떼어 냅니다 |
+| `tools/build_sprites.mjs` | 기술 칸 그림과 붉은 달을 뽑습니다 |
+| `tools/build_effects.mjs` | pixelfx.io 이펙트를 게임용 시트로 변환 |
 
-캐릭터는 그림을 한 장씩 바꿔 끼우지 않고, 관절이 있는 몸 하나를 화면마다 도트로 새로 그립니다. 그래서 서기, 걷기, 달리기, 공격, 스킬에서 크기, 비율, 도트 굵기가 모두 같고, 동작이 바뀔 때도 지금 자세에서 다음 자세로 이어집니다. 같은 동작이 여덟 방향으로 나옵니다.
+캐릭터는 동작마다 다른 그림을 바꿔 끼우지 않습니다. `noir_directions.png`의 여덟 방향 그림을 부위로 나누고 관절을 달아서, 서 있을 때는 원본 그대로이고 걷기, 달리기, 공격, 스킬은 그 부위를 화면마다 움직여 그립니다. 그래서 모든 동작의 크기, 비율, 도트 굵기, 그림체가 같고, 동작이 바뀔 때도 지금 자세에서 다음 자세로 이어집니다.
 
 동작을 고치려면 `js/moves.js`에서 그 이름의 열쇠 자세를 바꾸세요. `[시각, { 바뀌는 관절 }]`의 목록이고, 사이의 움직임은 게임이 채웁니다. 피해와 이펙트가 나오는 시각은 `js/actors.js`의 `ACTIONS`에 있습니다.
 
 게임은 외부 라이브러리 없이 HTML5 Canvas와 JavaScript로만 만들었습니다. 시트를 다시 만들 때만 Node.js가 필요합니다.
 
 ```
+node tools/build_body.mjs
+node tools/build_magic.mjs
 node tools/build_sprites.mjs
 ```
 
 ## 이펙트 바꾸기
 
+공격과 스킬의 기운은 `noir_effect_sheet.png`에서 오고, 어떤 기운을 언제 쓸지는 `js/actors.js`의 `ACTIONS`에 있습니다. 아래는 화면 UI와 맞은 불꽃에 쓰는 pixelfx.io 이펙트를 바꾸는 방법입니다.
+
 [pixelfx.io](https://pixelfx.io/effects/) 저장소를 받아 두고, `tools/build_effects.mjs`의 `LIST`에 이펙트 이름, 프레임 범위, 속도, 색을 적은 다음 실행합니다. 필요한 이펙트를 그려서 시트까지 한 번에 만듭니다.
 
 ```
 git clone https://github.com/patch-gg/pixelfx
-node tools/build_effects.mjs <pixelfx 폴더> <Leira 압축을 푼 폴더>
+node tools/build_effects.mjs <pixelfx 폴더>
 ```
 
 `turn`을 적은 이펙트는 옆, 앞쪽 대각선, 앞, 뒤쪽 대각선, 뒤의 다섯 방향 프레임이 따로 만들어집니다. 왼쪽은 게임에서 좌우로 뒤집습니다. 한 번 그린 이펙트는 `<pixelfx 폴더>/records/noir`에 남으니, 원본에 넘기는 `opts`를 바꿨다면 그 안의 같은 이름 폴더를 지우고 다시 실행하세요.
 
-[Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx) 이펙트는 앱에서 "게임용 저장 (ZIP)"으로 내보낸 뒤 압축을 풉니다. 넘기지 않은 쪽의 이펙트는 지금 시트를 그대로 둡니다.
-
-두 곳의 이펙트 모두 상업용 게임에 쓸 수 있습니다. pixelfx.io는 MIT 라이선스라서 게임을 배포할 때 `assets/effects/LICENSE-pixelfx.txt`를 함께 넣어야 합니다. Leira PixelFX의 조건은 `assets/effects/LICENSE-Leira-PixelFX.txt`에 있습니다.
+pixelfx.io 이펙트는 MIT 라이선스라서 상업용 게임에도 쓸 수 있습니다. 게임을 배포할 때 `assets/effects/LICENSE-pixelfx.txt`를 함께 넣어야 합니다.

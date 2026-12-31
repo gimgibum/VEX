@@ -134,8 +134,9 @@ async function loadArt(src) {
   await loadEffects();
   Art.sheet = img; // 기술 칸 그림
   Art.moon = cell(img, ...SPRITES.moon);
-  const { w, h, px, ax } = HEADS.F; // 상태 창의 얼굴
-  Art.face = Object.assign(bake(w, h, (x, y) => { const c = parseInt(px.substr((y * w + x) * 2, 2), 36); return c ? HEADS.colors[c] : null; }), { ax });
+  Streak.art = magic(); // 첫 공격에서 멈칫하지 않게 미리 풀어 둔다
+  const { w, h, px } = BODY.views[2].head; // 상태 창의 얼굴
+  Art.face = Object.assign(bake(w, h, (x, y) => { const c = parseInt(px.substr((y * w + x) * 2, 2), 36); return c ? BODY.colors[c - 1] : null; }), { ax: w / 2 });
   Art.dust = [0, 1, 2].map(() => bakeDust().map((c) => cell(c, 0, 0, c.width, c.height, c.width >> 1, c.height >> 1)));
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);

@@ -45,8 +45,8 @@ function strike(p, spec) {
     World.record(dmg);
     p.mp = Math.min(p.maxMp, p.mp + (spec.gain ?? 3));
     const hz = (f.z || 0) + rand(-7, 7), out = dirOf(push.x, push.y);
-    FX.aim(crit ? 'crit' : 'hit', f, out, -4, { z: hz });
-    if (big) FX.play('blunt', f.x, f.y + 1, { z: hz });
+    FX.aim('hit', f, out, -4, { z: hz });
+    if (big && !spec.only && !behind) cutOn(f, 'cross', v); // 크게 맞으면 X 자로 갈라진다
     FX.sparks(f.x - push.x * 4, f.y + 1, 26 + hz, push, big ? 16 : 9, [COLOR.white, COLOR.moon, COLOR.silver, COLOR.crimson], big ? 1.3 : 1);
     FX.light(f.x, f.y, big ? 120 : 84, big ? COLOR.crimson : COLOR.violet, 0.16);
     if (crit) FX.crit(f, dmg); else FX.text(dmg, f.x, f.y, 62 + (f.z || 0), COLOR.white);
@@ -58,46 +58,56 @@ function strike(p, spec) {
   }
   return hits;
 }
-// 적의 몸 위에 v 방향으로 칼자국을 남긴다. 이펙트의 가운데가 몸에 오도록 당겨서 그린다.
-function cutOn(f, name, v) { FX.aim(name, f, v, name === 'cross' ? -54 : -28, { z: f.z || 0 }); }
+// 적의 몸 위에 칼자국을 남긴다. cross 는 X 자, claw 는 v 방향으로 한 줄
+function cutOn(f, name, v) {
+  if (name === 'cross') FX.streak(new Board(f, v, { art: 'cross', way: 'cross', split: 0, size: 0.75, up: 30, grow: 0.07, dur: 0.26 }));
+  else FX.streak(new Ribbon(f, v, { art: 'frost', path: [[-40, -14, 46], [0, 0, 30], [40, 14, 12]], w: 7, dur: 0.26 }));
+}
+// 그 자리에 남는 그림. 기운이 솟거나 연기가 피어오른다
+const leave = (at, v, spec) => FX.streak(new Board({ x: at.x, y: at.y, z: at.z || 0 }, v, spec));
+// 바라보는 쪽에서 터지는 기운. 앞을 볼 때는 캐릭터를 가리지 않게 발밑에 둔다
+const burst = (p, n, size, dur) => leave({ x: p.x + p.look.x * n, y: p.y + Math.min(0, p.look.y * n * DEPTH) }, p.look, { art: 'burst', size, split: 0.86, dur });
+// 바라보는 쪽 허공을 X 자로 가른다
+const rend = (p, n, size, dur) => FX.streak(new Board(p.ahead(n), p.look, { art: 'cross', way: 'cross', split: 0, size, up: 32 - Math.max(0, p.look.y) * 16, grow: 0.09, dur }));
+const smoke = (p, dur = 0.5, size = 1.5) => leave(p, p.look, { art: 'smoke', way: 'drift', size, grow: 0.07, dur });
 
 /* 행동 표. 몸의 움직임은 js/moves.js 의 같은 이름 CLIPS 에 있고, 여기에는 그 위에서 일어나는 일을 적는다.
    cues: [시각, 할 일], chain: 다음 공격으로 이을 수 있는 시각, free: 이동으로 풀 수 있는 시각
    glide: [시작, 끝, 바라보는 쪽으로 나아갈 거리]
-   베기는 js/slash.js 가 매 순간 그린다. 각도는 바라보는 앞이 0, 오른손 쪽이 +. pixelfx.io 이펙트는 바닥, 몸 뒤, 맞은 적에게 쓴다. */
+   베기와 기운은 보내준 이펙트 그림을 js/slash.js 가 방향에 맞춰 그린다. 각도는 바라보는 앞이 0, 오른손 쪽이 +. */
 const kick = (p, n) => FX.dust(p.x - p.look.x * 14, p.y - p.look.y * 9, n);
 const ACTIONS = {
   atk1: {
     dur: 0.4, chain: 0.24, free: 0.3,
     cues: [[0.04, (p) => { p.push(200); Sound.swing(0); }],
-      [0.075, (p) => p.arc({ from: 105, to: -95, r: 52, w: 17, tilt: 16, up: 29 })],
+      [0.075, (p) => p.arc({ from: 110, to: -100, r: 54, w: 24, tilt: 16, up: 29 })],
       [0.115, (p) => p.slash({ mult: 1, x0: -10, x1: 58, w: 18, kb: 70 })]],
   },
   atk2: {
     dur: 0.42, chain: 0.27, free: 0.32,
     cues: [[0.04, (p) => { p.push(190); Sound.swing(1); }],
-      [0.08, (p) => p.arc({ from: -100, to: 100, r: 54, w: 17, tilt: 34, up: 30 })],
+      [0.08, (p) => p.arc({ from: -105, to: 105, r: 55, w: 24, tilt: 34, up: 30 })],
       [0.12, (p) => p.slash({ mult: 1.15, x0: -10, x1: 64, w: 21, kb: 80 })]],
   },
   atk3: {
     dur: 0.46, chain: 0.3, free: 0.35,
     cues: [[0.05, (p) => { p.push(260); Sound.swing(3); kick(p, 2); }],
-      [0.09, (p) => { p.arc({ from: 85, to: -75, r: 56, w: 15, tilt: 52, up: 31, ahead: 6 }); }],
-      [0.12, (p) => { p.arc({ from: -85, to: 75, r: 56, w: 15, tilt: -52, up: 31, ahead: 6 }); p.slash({ mult: 0.7, x0: -10, x1: 66, w: 21, kb: 40, stop: 0.03 }); }],
-      [0.17, (p) => { Sound.swing(1); p.slash({ mult: 0.75, x0: -10, x1: 72, w: 21, kb: 120, stop: 0.045, shake: 3 }); }]],
+      [0.085, (p) => p.ribbon({ art: 'ember', path: [[-18, 44, 60], [18, 38, 50], [40, 4, 30], [26, -44, 8]], w: 7, grow: 0.07, dur: 0.34 })],
+      [0.12, (p) => { p.ribbon({ art: 'frost', path: [[-18, -44, 60], [18, -38, 50], [40, -4, 30], [26, 44, 8]], w: 8, grow: 0.07, dur: 0.32 }); p.slash({ mult: 0.7, x0: -10, x1: 66, w: 21, kb: 40, stop: 0.03 }); }],
+      [0.17, (p) => { Sound.swing(1); rend(p, 40, 0.95, 0.28); p.slash({ mult: 0.75, x0: -10, x1: 72, w: 21, kb: 120, stop: 0.045, shake: 3 }); }]],
   },
   atk4: { // 한 바퀴 돌며 둘레를 벤다
     dur: 0.48, chain: 0.32, free: 0.37,
     cues: [[0.03, (p) => { p.push(200); Sound.swing(2); kick(p, 2); }],
-      [0.085, (p) => { p.arc({ from: 100, to: -235, r: 56, w: 15, tilt: 6, up: 26, grow: 0.17, dur: 0.36 }); p.arc({ from: -80, to: -415, r: 47, w: 9, tilt: 6, up: 22, grow: 0.17, dur: 0.33, tone: 'red' }); }],
+      [0.085, (p) => { p.arc({ from: 100, to: -235, r: 58, w: 23, tilt: 6, up: 26, grow: 0.17, dur: 0.38 }); p.arc({ from: -80, to: -415, r: 48, w: 14, tilt: 6, up: 22, grow: 0.17, dur: 0.34, art: 'ember' }); }],
       [0.13, (p) => p.slash({ r: 58, mult: 0.7, kb: 30, stop: 0.03 })],
       [0.24, (p) => { Sound.swing(0); p.slash({ r: 60, mult: 0.85, kb: 110, stop: 0.045, shake: 3 }); }]],
   },
   atk5: {
     dur: 0.54, chain: 0.4, free: 0.44,
     cues: [[0.03, (p) => { p.push(220); kick(p, 2); }],
-      ...[[0.055, { from: 95, to: -80, tilt: 34 }], [0.155, { from: -95, to: 95, tilt: -18 }], [0.255, { from: 75, to: -75, tilt: 62, r: 60, w: 19 }]].flatMap(([t, a], n) => [
-        [t, (p) => { Sound.swing(n); p.push(150); p.arc({ r: 53, w: 14, up: 30, dur: 0.22, ...a }); }],
+      ...[[0.055, { from: 95, to: -80, tilt: 34 }], [0.155, { from: -95, to: 95, tilt: -18 }], [0.255, { from: 80, to: -75, tilt: 62, r: 62, w: 22, art: 'crescent' }]].flatMap(([t, a], n) => [
+        [t, (p) => { Sound.swing(n); p.push(150); p.arc({ r: 55, w: 15, up: 30, dur: 0.26, art: 'lance', ...a }); if (n === 2) p.ribbon({ art: 'pierce', path: [[14, 0, 27], [78, 0, 27]], w: 17, grow: 0.05, dur: 0.26 }); }],
         [t + 0.035, (p) => p.slash({ mult: 0.6, x0: -10, x1: 66, w: 21, kb: n === 2 ? 110 : 30, stop: 0.028, shake: 2 + (n >> 1) })]])],
   },
   // 마무리: 뛰어올라 내리찍어 둘레를 터뜨리고, 일어서며 앞을 X 자로 가른다.
@@ -105,27 +115,27 @@ const ACTIONS = {
     dur: 0.98, chain: 0.78, free: 0.8,
     cues: [[0.08, (p) => { p.push(300); kick(p, 3); Sound.swing(1); }],
       [0.2, (p) => p.push(220)],
-      [0.325, (p) => { Sound.swing(3); for (const k of [-1, 1]) p.arc({ from: 125, to: -28, r: 58, w: 15, tilt: 90 + k * 12, up: 26, ahead: 12, grow: 0.085, dur: 0.3, tone: k > 0 ? 'white' : 'red' }); }],
+      [0.325, (p) => { Sound.swing(3); for (const k of [-1, 1]) p.arc({ from: 125, to: -28, r: 60, w: 18, tilt: 90 + k * 12, up: 26, ahead: 12, grow: 0.085, dur: 0.3, art: k > 0 ? 'crescent' : 'lance' }); }],
       [0.41, (p) => {
         const at = p.ahead(26);
-        FX.play('ring', at.x, at.y + 2, { layer: 'ground' }); FX.light(p.x, p.y, 190, COLOR.crimson, 0.3, 0.45); Sound.slam();
-        FX.streak(new Spikes(at, p.look, { n: 11, r: 42, h: 34, w: 5 })); FX.debris(at.x, at.y, [COLOR.slate, COLOR.crimson], 10);
+        burst(p, 26, 2, 0.5); FX.light(p.x, p.y, 190, COLOR.violet, 0.3, 0.45); Sound.slam();
+        FX.debris(at.x, at.y, [COLOR.slate, COLOR.crimson], 10);
         strike(p, { r: 74, mult: 1.6, kb: -40, stop: 0.06, shake: 5, big: true });
       }],
-      [0.565, (p) => { Sound.swing(2); p.arc({ from: 70, to: -100, r: 64, w: 18, tilt: -40, up: 28, ahead: 6, dur: 0.32 }); p.arc({ from: -70, to: 100, r: 64, w: 18, tilt: 40, up: 28, ahead: 6, dur: 0.32 }); FX.light(p.x, p.y, 210, COLOR.violet, 0.3, 0.45); }],
+      [0.565, (p) => { Sound.swing(2); p.ribbon({ art: 'ember', path: [[-10, 56, 66], [26, 44, 54], [52, 4, 30], [36, -56, 4]], w: 9, dur: 0.36 }); p.ribbon({ art: 'frost', path: [[-10, -56, 66], [26, -44, 54], [52, -4, 30], [36, 56, 4]], w: 10, dur: 0.36 }); rend(p, 46, 1.45, 0.4); FX.light(p.x, p.y, 210, COLOR.crimson, 0.3, 0.45); }],
       [0.6, (p) => strike(p, { r: 78, mult: 2.6, kb: 240, launch: 130, stop: 0.08, shake: 6, big: true, gain: 6 })]],
   },
   // 월영섬(대쉬 베기). 몸을 낮췄다가 바라보는 쪽으로 꿰뚫고 지나가며 베고, 그 길에서 맞은 적에게 뒤늦게 칼자국이 터진다.
   skill1: {
     dur: 0.98, chain: 0.74, free: 0.78, safe: true, pass: true, glide: [0.16, 0.28, 200],
-    cues: [[0, (p) => { FX.play('blink', p.x, p.y, { layer: 'under' }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.8); }],
-      [0.16, (p) => { FX.play('smoke', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 3); Sound.flash(); FX.shake = 3; }],
+    cues: [[0, (p) => { leave(p, p.look, { art: 'aura', size: 1.15, split: 0.84, grow: 0.12, dur: 0.34 }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.8); }],
+      [0.16, (p) => { smoke(p, 0.6, 1.7); p.ribbon({ art: 'dash', path: [[-84, 0, 27], [-6, 0, 27]], w: 26, grow: 0.05, dur: 0.24 }); FX.dust(p.x, p.y, 3); Sound.flash(); FX.shake = 3; }],
       [0.285, (p) => {
-        const gone = p.gone(); // 벽에 막히면 덜 나아간다
+        const gone = p.gone(), far = p.look.y > 0.5 ? -6 : 66; // 벽에 막히면 덜 나아간다. 앞으로 올 때는 찌르는 빛이 몸을 가리지 않게 등 뒤에서 끝난다
         FX.light(p.x, p.y, 190, COLOR.violet, 0.35, 0.4); Sound.swing(3);
-        FX.streak(new Cut(p, p.look, { a: [-gone - 16, 0, 25], b: [34, 0, 25], w: 5, grow: 0.06, dur: 0.34, follow: false }));
-        FX.streak(new Cut(p, p.look, { a: [-gone * 0.8, 7, 17], b: [22, 7, 19], w: 2.4, grow: 0.09, dur: 0.4, tone: 'red', follow: false }));
-        p.arc({ from: 110, to: -120, r: 60, w: 20, tilt: 12, up: 26, dur: 0.32 }); p.arc({ from: 95, to: -130, r: 47, w: 9, tilt: 12, up: 23, dur: 0.3, tone: 'red' });
+        p.ribbon({ art: 'pierce', path: [[-gone - 16, 0, 26], [far, 0, 26]], w: 20, grow: 0.07, dur: 0.36, follow: false });
+        p.ribbon({ art: 'ember', path: [[-gone * 0.9, 12, 40], [-gone * 0.45, -6, 26], [Math.min(44, far), 4, 18]], w: 7, grow: 0.09, dur: 0.42, follow: false });
+        p.arc({ from: 110, to: -120, r: 62, w: 26, tilt: 12, up: 26, dur: 0.34 });
         const foes = strike(p, { x0: -gone - 8, x1: 40, w: 22, mult: 0.9, kb: 10, stop: 0.05, shake: 4, gain: 0 }), v = p.look;
         if (foes.length) for (let i = 0; i < 4; i++) FX.after(0.13 + i * 0.06, () => {
           for (const f of foes) if (!f.dead) cutOn(f, i & 1 ? 'cross' : 'claw', spun(v, [0, 4, 2, 0][i]));
@@ -139,16 +149,17 @@ const ACTIONS = {
   // 흑야(회전 베기). 두 칼로 몰아치듯 돌며 가까운 적을 끌어들인 뒤, 뛰어올라 바라보는 쪽에 붉은 기운을 꽂아 날린다.
   skill2: {
     dur: 1.62, chain: 1.36, free: 1.4, safe: true,
-    cues: [[0, (p) => { FX.darken(1.3); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.violet, 1.1, 0.3); FX.play('hole', 0, -1, { follow: p, z: -36, layer: 'under', fade: 0.12 }); }],
+    cues: [[0, (p) => { FX.darken(1.3); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.violet, 1.1, 0.3); leave(p, p.look, { art: 'aura', size: 1.3, split: 0.84, dur: 0.4 }); }],
+      [0.12, (p) => FX.streak(new Whirl(p, p.look, { r: 72, up: 15, spin: 13, dur: 0.96 }))],
       ...[0.16, 0.27, 0.38, 0.49, 0.6, 0.71, 0.82].map((t, i) => [t, (p) => {
         Sound.swing(i % 3); FX.light(p.x, p.y, 130, COLOR.crimson, 0.2, 0.3); FX.dust(p.x, p.y);
-        p.sweep('R', -250, { r: 62, w: 15, tilt: i & 1 ? 9 : -7, up: 24 + i * 1.5, grow: 0.14, dur: 0.3 }); p.sweep('L', -230, { r: 52, w: 9, tilt: i & 1 ? 9 : -7, up: 21 + i * 1.5, grow: 0.13, dur: 0.27, tone: 'red' });
+        p.sweep(i & 1 ? 'L' : 'R', -230, { r: 58, w: 15, tilt: i & 1 ? 12 : -10, up: 28 + i * 1.5, grow: 0.13, dur: 0.28, art: i & 1 ? 'frost' : 'ember' });
         strike(p, { r: 68, mult: 0.48, kb: -90, stop: 0.02, shake: 3, gain: 0 });
       }]),
       [0.99, (p) => { kick(p, 3); Sound.jump(); }],
-      [1.1, (p) => { Sound.swing(3); for (const k of [-1, 1]) p.arc({ from: 125, to: -30, r: 58, w: 14, tilt: 90 + k * 10, up: 24, ahead: 8, grow: 0.07, dur: 0.28, tone: 'red' }); }],
+      [1.1, (p) => { Sound.swing(3); for (const k of [-1, 1]) p.arc({ from: 125, to: -30, r: 60, w: 18, tilt: 90 + k * 10, up: 24, ahead: 8, grow: 0.07, dur: 0.28, art: k > 0 ? 'crescent' : 'lance' }); }],
       [1.16, (p) => {
-        FX.play('ring', p.x, p.y + 2, { layer: 'ground' });
+        burst(p, 12, 2.1, 0.5);
         const front = p.look.y > 0.9; // 앞을 볼 때는 캐릭터를 가리지 않게 낮고 멀리 솟는다
         (front ? [58, 82, 106] : [30, 58, 86, 112]).forEach((n, i) => FX.after(i * 0.045, () => p.spike(n, front ? 0.5 + i * 0.12 : 1 - i * 0.06)));
         FX.light(p.x, p.y, 230, COLOR.crimson, 0.5, 0.5); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.wine, COLOR.slate], 20);
@@ -166,42 +177,43 @@ const ACTIONS = {
       FX.light(p.x, p.y, 230, COLOR.crimson, 1.4, 0.5); FX.text('BLOOD MOON', 0, 0, -60, COLOR.ember, 2, 1.4, p);
     }],
     [0.16, (p) => { FX.sprite([Art.moon], 0, -1, { z: 56, follow: p, layer: 'under', dur: 2.1, fade: 0.24 }); }],
-    [0.3, (p) => { FX.play('ring', p.x, p.y + 1, { layer: 'ground', dur: 0.4 }); FX.light(p.x, p.y, 240, COLOR.crimson, 0.4, 0.5); Sound.warn(); FX.streak(new Spikes(p, p.look, { n: 14, r: 40, h: 40, w: 5, tones: ['red'], dur: 0.55 })); }],
-    [0.54, (p) => { FX.play('blink', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 4); Sound.flash(); FX.shake = 4; }],
+    [0.1, (p) => FX.streak(new Board(p, p.look, { art: 'flame', way: 'burn', size: 1.7, grow: 0.25, dur: 0.46 }))],
+    [0.3, (p) => { FX.light(p.x, p.y, 240, COLOR.crimson, 0.4, 0.5); Sound.warn(); leave(p, p.look, { art: 'aura', size: 2, split: 0.84, dur: 0.6 }); }],
+    [0.54, (p) => { smoke(p, 0.6, 1.7); p.ribbon({ art: 'dash', path: [[-84, 0, 27], [-6, 0, 27]], w: 26, grow: 0.05, dur: 0.22 }); FX.dust(p.x, p.y, 4); Sound.flash(); FX.shake = 4; }],
     [0.665, (p) => {
       const gone = p.gone();
-      FX.streak(new Cut(p, p.look, { a: [-gone - 12, 0, 25], b: [30, 0, 25], w: 5, grow: 0.06, dur: 0.34, tone: 'red', follow: false }));
-      p.arc({ from: 90, to: -80, r: 68, w: 19, tilt: 50, up: 31, ahead: 6, dur: 0.34 }); p.arc({ from: -90, to: 80, r: 68, w: 19, tilt: -50, up: 31, ahead: 6, dur: 0.34 });
+      p.ribbon({ art: 'pierce', path: [[-gone - 12, 0, 26], [p.look.y > 0.5 ? -6 : 62, 0, 26]], w: 19, grow: 0.06, dur: 0.36, follow: false });
+      rend(p, 46, 1.8, 0.4);
       FX.light(p.x, p.y, 210, COLOR.crimson, 0.3, 0.5); Sound.slam();
       strike(p, { x0: -gone - 8, x1: 60, w: 26, mult: 1, kb: 20, stop: 0.05, shake: 5, gain: 0 });
     }],
+    [0.82, (p) => FX.streak(new Whirl(p, p.look, { r: 84, up: 14, spin: 14, dur: 0.78 }))],
     ...[0.86, 0.95, 1.04, 1.13, 1.22, 1.31, 1.4].map((t, i) => [t, (p) => {
       FX.light(p.x, p.y, 170, i & 1 ? COLOR.violet : COLOR.crimson, 0.22, 0.4); Sound.swing(i % 4); FX.dust(p.x, p.y);
-      p.sweep('R', -270, { r: 70, w: 17, tilt: i & 1 ? 13 : -10, up: 20 + i * 3, grow: 0.12, dur: 0.3 }); p.sweep('L', -270, { r: 58, w: 12, tilt: i & 1 ? 13 : -10, up: 17 + i * 3, grow: 0.12, dur: 0.3, tone: 'red' });
+      p.sweep(i & 1 ? 'L' : 'R', -260, { r: 66, w: 17, tilt: i & 1 ? 15 : -12, up: 30 + i * 3, grow: 0.12, dur: 0.3, art: i & 1 ? 'frost' : 'ember' });
       strike(p, { r: 78, mult: 0.6, kb: -80, stop: 0.018, shake: 3, gain: 0 });
     }]),
-    [1.56, (p) => { FX.light(p.x, p.y, 220, COLOR.moon, 0.3, 0.5); FX.shake = 4; Sound.just(); FX.play('ring', p.x, p.y + 1, { layer: 'ground' }); FX.streak(new Spikes(p, p.look, { n: 10, r: 26, h: 44, w: 5, tones: ['white', 'violet'], dur: 0.4 })); }],
-    [1.7, (p) => { FX.light(p.x, p.y, 240, COLOR.crimson, 0.3, 0.5); FX.shake = 5; Sound.warn(); FX.streak(new Spikes(p, p.look, { n: 14, r: 38, h: 58, w: 6, tones: ['red'], dur: 0.42 })); }],
+    [1.56, (p) => { FX.light(p.x, p.y, 220, COLOR.moon, 0.3, 0.5); FX.shake = 4; Sound.just(); burst(p, 8, 2, 0.42); }],
+    [1.7, (p) => { FX.light(p.x, p.y, 240, COLOR.crimson, 0.3, 0.5); FX.shake = 5; Sound.warn(); leave(p, p.look, { art: 'aura', size: 2.1, split: 0.84, dur: 0.36 }); }],
     [1.88, (p) => {
       // 폭발: 바라보는 쪽부터 양옆으로 기둥이 차례로 솟는다.
-      FX.flash = 0.4; Sound.slam(); FX.play('slam', p.x, p.y + 1, { layer: 'under' }); FX.play('ring', p.x, p.y + 2, { layer: 'ground' });
-      FX.streak(new Spikes(p, p.look, { n: 26, r: 92, h: 84, w: 9, tones: ['red', 'white', 'red'], dur: 0.7 }));
-      p.arc({ from: 170, to: -190, r: 84, w: 24, tilt: 0, up: 16, ahead: 0, grow: 0.12, dur: 0.42 });
+      FX.flash = 0.4; Sound.slam(); leave(p, p.look, { art: 'erupt', size: 2.9, split: 0.88, grow: 0.16, dur: 0.85 });
+      p.arc({ from: 170, to: -190, r: 88, w: 30, tilt: 0, up: 16, ahead: 0, grow: 0.12, dur: 0.44 });
       [0, 1, 7, 2, 6, 3, 5, 4].forEach((n, i) => {
         const v = spun(p.look, n), x = p.x + v.x * 96, y = p.y + v.y * 96 * DEPTH;
-        FX.after(0.05 + i * 0.04, () => { FX.play(i & 1 ? 'pillar2' : 'pillar', x, y, { layer: v.y > 0 && v.x ? 'over' : 'under' }); FX.light(x, y, 120, i & 1 ? COLOR.violet : COLOR.crimson, 0.4, 0.5); if (!(i & 1)) Sound.slam(); });
+        FX.after(0.05 + i * 0.04, () => { leave({ x, y }, v, { art: i & 1 ? 'aura' : 'erupt', size: 1.5, dur: 0.6 }); FX.light(x, y, 120, i & 1 ? COLOR.violet : COLOR.crimson, 0.4, 0.5); if (!(i & 1)) Sound.slam(); });
       });
       FX.light(p.x, p.y, 300, COLOR.crimson, 0.9, 0.6); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.violet, COLOR.wine, COLOR.slate], 34);
       strike(p, { r: 132, mult: 5, kb: 240, launch: 230, stop: 0.1, shake: 11, big: true, gain: 0 });
     }],
     [2.12, (p) => strike(p, { r: 132, mult: 2, kb: 120, launch: 120, stop: 0.04, shake: 7, big: true, gain: 0 })],
-    [2.32, (p) => { for (const k of [-24, 0, 24]) FX.play('smoke', p.x + k, p.y - 2, { layer: 'under' }); }]],
+    [2.32, (p) => { for (const k of [-26, 26]) leave({ x: p.x + k, y: p.y - 2 }, p.look, { art: 'smoke', way: 'drift', size: 1.6, dur: 0.55 }); }]],
   },
   // 공중 베기: 떨어지는 동안 한 번 쓸 수 있다.
   airAtk: {
     dur: 0.42, chain: 0.42, free: 0.42,
     cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }],
-      [0.075, (p) => { for (const k of [-1, 1]) p.arc({ from: 115, to: -60, r: 54, w: 15, tilt: 90 + k * 14, up: 30, ahead: 6, grow: 0.08, dur: 0.28, tone: k > 0 ? 'white' : 'red' }); }],
+      [0.075, (p) => { for (const k of [-1, 1]) p.arc({ from: 115, to: -60, r: 56, w: 17, tilt: 90 + k * 14, up: 30, ahead: 6, grow: 0.08, dur: 0.28, art: k > 0 ? 'crescent' : 'lance' }); }],
       [0.11, (p) => {
         FX.light(p.x + p.look.x * 20, p.y + p.look.y * 14, 120, COLOR.violet, 0.22, 0.3);
         strike(p, { x0: -16, x1: 64, w: 21, mult: 1.3, kb: 110, launch: 60, stop: 0.045, shake: 3 });
@@ -222,6 +234,7 @@ class Actor {
   }
   // 바라보는 쪽을 앞으로 하는 초승달 베기. 캐릭터를 따라다닌다
   arc(spec) { FX.streak(new Arc(this, this.look, spec)); }
+  ribbon(spec) { FX.streak(new Ribbon(this, this.look, spec)); }
   // 지금 칼이 있는 곳에서 이어서 span 도만큼 쓸고 간다
   sweep(hand, span, spec) {
     const { tip } = this.rig.J[hand], from = (Math.atan2(tip[1], tip[0]) - Math.atan2(this.look.y, this.look.x)) / RAD;
@@ -258,7 +271,7 @@ class Player extends Actor {
   // 바라보는 쪽 바닥에서 붉은 기운이 솟는다.
   spike(ahead, k = 1) {
     const at = this.ahead(ahead);
-    FX.streak(new Spikes(at, this.look, { n: 7, r: 20 * k, h: 52 * k, w: 6 * k, tones: ['red', 'red', 'white'], dur: 0.46, core: 74 * k })); FX.play('crash', at.x, at.y, { layer: 'under' }); FX.light(at.x, at.y, 110, COLOR.crimson, 0.3, 0.4);
+    leave(at, this.look, { art: 'erupt', size: 1.45 * k, split: 0.9, grow: 0.1, dur: 0.55 }); FX.light(at.x, at.y, 110, COLOR.crimson, 0.3, 0.4);
   }
 
   slash(spec) {
@@ -299,7 +312,7 @@ class Player extends Actor {
       const { x, y } = mv.on ? mv : this.look;
       this.start('dodge');
       this.vx = x * 520; this.vy = y * 520 * DEPTH; this.dodgeCd = 0.5; this.safe = 0.26; this.ghostT = 0;
-      FX.play('blink', this.x, this.y, { layer: 'under' }); FX.dust(this.x, this.y, 2);
+      smoke(this, 0.45, 1.35); this.ribbon({ art: 'dash', path: [[-72, 0, 25], [-4, 0, 25]], w: 25, grow: 0.05, dur: 0.26 }); FX.dust(this.x, this.y, 2);
       Sound.dodge();
       return;
     }
@@ -338,6 +351,9 @@ class Player extends Actor {
     this.tryActions(mv);
     if (this.air) this.fly(dt);
     if (this.act) this.runAction(dt, mv); else this.locomotion(dt, mv);
+    if (this.act && !this.act.pass && World.foes.some((f) => { // 칼을 휘두르며 내딛다가 적의 몸에 닿으면 멈춘다. 겹쳐 서지 않는다
+      const gx = f.x - this.x, gy = (f.y - this.y) / DEPTH; return !f.dead && Math.hypot(gx, gy) < 32 && gx * this.vx + (gy * this.vy) / DEPTH > 0;
+    })) this.vx = this.vy = 0;
     this.physics(dt, this.act ? 9 : 0);
 
     // 적은 뚫고 지나갈 수 없다. 겹치면 밀려난다. 돌진과 회피는 지나간다.
@@ -433,7 +449,7 @@ class Dummy extends Actor {
   crumble() {
     this.dead = true; this.back = 2.4;
     FX.debris(this.x, this.y, [COLOR.gold, '#d6c0b4', '#b59d9b', '#6a4c4c', '#4a3440'], 38); FX.dust(this.x, this.y, 5);
-    FX.play('slam', this.x, this.y, { layer: 'under', cut: 0.45 });
+    leave(this, DIRS[0], { art: 'burst', size: 1.8, dur: 0.45 });
     Sound.crumble(); World.player.gainExp(this.exp);
   }
   update(dt) {
@@ -507,7 +523,7 @@ class Shade extends Actor {
         if (this.t < 0.25) face();
         if (this.t > (this.dash ? 0.62 : 0.5)) {
           this.set('swing'); this.hit = false; this.vx = this.dir * (this.dash ? 900 : 230);
-          if (!this.dash) this.arc({ from: 105, to: -95, r: 60, w: 18, tilt: 14, up: 28, tone: 'red' });
+          if (!this.dash) this.arc({ from: 105, to: -95, r: 62, w: 25, tilt: 14, up: 28 });
           FX.light(this.x + this.dir * 40, this.y, 120, COLOR.crimson, 0.25, 0.4); Sound.swing(0);
           if (groundDist(p, this) < (this.dash ? 230 : 120)) p.justDodge();
         }
@@ -515,7 +531,7 @@ class Shade extends Actor {
       case 'swing': {
         if (this.dash) act('skill1', 0.16 + this.t * 0.9, 0.06); else act('atk1', 0.06 + this.t, 0.06);
         if (this.dash && this.t < 0.14 && (this.ghostT = (this.ghostT || 0) - dt) <= 0) { this.ghostT = 0.033; FX.ghost(this, COLOR.crimson, 0.2); }
-        if (this.dash && this.t >= 0.12 && this.t - dt < 0.12) this.arc({ from: 105, to: -110, r: 56, w: 18, tilt: 12, up: 26, tone: 'red' });
+        if (this.dash && this.t >= 0.12 && this.t - dt < 0.12) this.arc({ from: 105, to: -110, r: 58, w: 24, tilt: 12, up: 26 });
         const reach = (p.x - this.x) * this.dir;
         if (!this.hit && this.t < 0.14 && reach > -24 && reach < (this.dash ? 44 : 74) && Math.abs(dy) < 24 && p.z < 20) { this.hit = true; p.hurt(Math.round(this.power * rand(0.9, 1.1)), this.dir); }
         if (this.t > 0.26) { this.set('recover'); this.cd = rand(1, 1.8); this.poise = 0; }

@@ -1,7 +1,7 @@
 'use strict';
-/* 관절이 있는 도트 캐릭터.
-   몸은 관절 자세(POSE)를 받아 도트 하나씩 찍고, 머리는 모션 시트에서 떼어 낸 방향별 그림(js/heads.js)을 얹는다.
-   모든 동작이 같은 몸, 같은 머리, 같은 도트 크기를 쓰므로 동작이 바뀌어도 크기가 달라지지 않는다.
+/* 움직이는 도트 캐릭터.
+   여덟 방향 그림(js/body.js)을 머리, 몸통, 팔, 칼, 다리, 코트 자락으로 나눠 두고, 관절 자세(js/moves.js)에 맞춰 옮기고 돌려 한 장으로 합친다.
+   가만히 서 있으면 원래 그림 그대로이고, 모든 동작이 같은 그림에서 나오므로 크기와 그림체가 바뀌지 않는다.
    좌표: f 바라보는 앞, s 오른손 쪽, u 위. 단위는 도트이고 발밑이 0 이다. */
 
 // 자세를 이루는 값들. 뼈의 길이는 여기에 없으므로 어떤 자세를 넣어도 몸의 비율은 그대로다.
@@ -17,7 +17,7 @@ const CHANNELS = [
 ];
 const CH = Object.fromEntries(CHANNELS.map((c, i) => [c, i]));
 const GROUPS = { hip: ['hf', 'hs', 'hu'], R: ['Rf', 'Rs', 'Ru'], L: ['Lf', 'Ls', 'Lu'], Rd: ['Rx', 'Ry', 'Rz'], Ld: ['Lx', 'Ly', 'Lz'], r: ['rf', 'rs', 'ru', 'rt'], l: ['lf', 'ls', 'lu', 'lt'] };
-const BONE = { spine: 11.5, neck: 6.5, shoulder: 7.6, hip: 3.6, arm: 9, leg: 10.6, foot: 5.5, blade: 17 };
+const BONE = { spine: 11.5, neck: 6.5, shoulder: 8.4, hip: 4, arm: 8, leg: 10.6, foot: 5.5, blade: 16 };
 
 // 자세 쓰기: put(out, { hip: [f, s, u], lean, R: [..], Rd: [..], r: [..] … })
 function put(out, spec) {
@@ -53,35 +53,24 @@ class Clip {
   }
 }
 
-/* 색. 시트의 옷, 장식, 칼에서 뽑았다. 어두운 색부터 밝은 색 */
-const SKINS = {
-  noir: {
-    line: '#060508', cloth: ['#141116', '#1f1b22', '#2a252d', '#38323c'], coat: ['#151217', '#1e1a20', '#272229', '#302b33'], legs: ['#131115', '#1e1c21', '#29262c', '#36333a'], vest: ['#0b090e', '#121016', '#1b1720', '#241e29'],
-    lining: ['#3c0716', '#5e0a24', '#820e32', '#a41c44'], trim: ['#8d86a0', '#cfc8dc', '#ffffff'], glove: ['#100d14', '#1c1822', '#2b2633', '#3d3747'], blade: ['#c9b4cd', '#ecdcee', '#ffffff'], guard: ['#6e0a28', '#b01c3c', '#dc4a62'],
-  },
-  shade: {
-    line: '#e0385c', cloth: ['#1c0812', '#2a0c1a', '#3a1022', '#4a162c'], coat: ['#200914', '#310e1e', '#421328', '#541a33'], legs: ['#1c0812', '#280c19', '#360f20', '#451428'], vest: ['#12050b', '#1a0810', '#240b17', '#2e0f1e'],
-    lining: ['#6e0a28', '#8f1536', '#b01c3c', '#dc2a50'], trim: ['#8f1536', '#dc2a50', '#ff8c7a'], glove: ['#16060e', '#240a16', '#330e1f', '#43132a'], blade: ['#dc2a50', '#ff8c7a', '#ffe3e6'], guard: ['#6e0a28', '#b01c3c', '#ff6a6a'],
-  },
-};
 const packed = (hex, a = 255) => { const n = parseInt(hex.slice(1), 16); return ((a << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; };
-const HEAD_SIDE = ['S', 'D', 'F', 'D', 'S', 'U', 'B', 'U']; // 0도(오른쪽)부터 45도씩 시계 방향. 왼쪽을 볼 때는 좌우로 뒤집는다
 
-// 머리를 기울여도 도트가 깨지지 않도록 네 배로 부드럽게 키워 두고 거기서 다시 찍는다.
-function grown(head) {
-  const { w, h, px } = head, at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : parseInt(px.substr((y * w + x) * 2, 2), 36));
-  let W = w, H = h, cur = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cur[y * w + x] = at(x, y);
+/* 부위 그림. 도트 값은 색 번호에 FILL(가려진 곳을 채운 것), EDGE(바깥 검은 선)를 더한 것이다.
+   기울여도 도트가 깨지지 않도록 네 배로 부드럽게 키워 두고(big) 거기서 다시 찍는다. 기울이지 않을 때는 원래 도트(raw)를 그대로 쓴다. */
+const FILL = 50, EDGE = 100;
+function grown({ x, y, w, h, px }, keepEdge) {
+  const raw = Uint8Array.from({ length: w * h }, (_, i) => parseInt(px.substr(i * 2, 2), 36));
+  let W = w, H = h, cur = raw.map((c) => (c < EDGE || keepEdge ? c : c > EDGE + FILL ? BODY.cloth + FILL : 0));
   for (let k = 0; k < 2; k++) {
-    const src = cur, sw = W, sh = H, get = (x, y) => (x < 0 || y < 0 || x >= sw || y >= sh ? 0 : src[y * sw + x]);
+    const src = cur, sw = W, sh = H, get = (a, b) => (a < 0 || b < 0 || a >= sw || b >= sh ? 0 : src[b * sw + a]);
     W *= 2; H *= 2; cur = new Uint8Array(W * H);
-    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
-      const p = get(x, y), a = get(x, y - 1), b = get(x + 1, y), c = get(x - 1, y), d = get(x, y + 1), i = y * 2 * W + x * 2;
-      cur[i] = c === a && c !== d && a !== b ? a : p; cur[i + 1] = a === b && a !== c && b !== d ? b : p;
-      cur[i + W] = d === c && d !== b && c !== a ? c : p; cur[i + W + 1] = b === d && b !== a && d !== c ? d : p;
+    for (let b = 0; b < sh; b++) for (let a = 0; a < sw; a++) {
+      const p = get(a, b), n = get(a, b - 1), e = get(a + 1, b), q = get(a - 1, b), s = get(a, b + 1), i = b * 2 * W + a * 2;
+      cur[i] = q === n && q !== s && n !== e ? n : p; cur[i + 1] = n === e && n !== q && e !== s ? e : p;
+      cur[i + W] = s === q && s !== e && q !== n ? q : p; cur[i + W + 1] = e === s && e !== n && s !== q ? s : p;
     }
   }
-  return { ...head, px: cur, raw: Uint8Array.from({ length: w * h }, (_, i) => at(i % w, (i / w) | 0)), W, H };
+  return { x, y, w, h, raw, big: cur, W, H };
 }
 
 const RIG = { w: 150, h: 140, ox: 75, oy: 104 }; // 그리는 칸의 크기와 그 안에서 발밑이 놓이는 자리
@@ -89,19 +78,29 @@ const TILT = 0.5; // 몸을 내려다보는 비율. 바닥(DEPTH)보다 덜 눕�
 const STRANDS = 9, NODES = 4, LINK = 6.1; // 코트 자락: 허리를 두르는 가닥 수, 가닥의 마디 수, 마디 길이
 
 class Rig {
-  static heads = null;
+  static views = null;
+  static load() { // 방향마다 부위 그림과, 서 있을 때의 관절 자리
+    Rig.views = BODY.views.map((v) => ({
+      ...v, head: grown(v.head, true), torso: grown(v.torso), arm: { R: v.arm.R.map((p) => grown(p)), L: v.arm.L.map((p) => grown(p)) }, blade: { R: grown(v.blade.R), L: grown(v.blade.L) },
+      leg: { r: v.leg.r.map((p) => grown(p)), l: v.leg.l.map((p) => grown(p)) }, tails: v.tails.map((t) => ({ ...t, ...grown(t) })),
+    }));
+    Rig.views.forEach((v, n) => {
+      const r = new Rig(), a = { x: 0, y: 0, z: 0 }; r.yaw = (n * TAU) / 8;
+      for (let i = 0; i < 240; i++) { r.solve(); r.sway(1 / 60, a); }
+      v.rest = { J: r.J, cloth: r.cloth.map((q) => [q.x, q.y, q.u]) };
+    });
+  }
   constructor(skin = 'noir') {
-    if (!Rig.heads) { Rig.heads = {}; for (const f of ['F', 'D', 'S', 'U', 'B']) Rig.heads[f] = grown(HEADS[f]); }
+    if (!Rig.views) { Rig.views = []; Rig.load(); }
     const n = RIG.w * RIG.h;
-    this.px = new Uint32Array(n); this.z = new Float32Array(n); this.id = new Uint8Array(n);
-    this.skin = {}; for (const [k, v] of Object.entries(SKINS[skin])) this.skin[k] = Array.isArray(v) ? v.map((c) => packed(c)) : packed(v);
-    const dim = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) + ((n >> 8) & 255) + (n & 255) < 42; }; // 머리의 검은 선도 몸과 같은 색으로
-    this.headColors = HEADS.colors.map((c) => (c === 'transparent' ? 0 : dim(c) ? packed(SKINS.noir.line) : packed(skin === 'shade' ? Rig.dye(c) : c)));
+    this.px = new Uint32Array(n); this.own = new Uint8Array(n); this.soft = new Uint8Array(n); this.lay = new Uint8Array(n); this.list = new Int32Array(n); this.count = 0;
+    this.line = packed(skin === 'shade' ? '#3c0a1a' : BODY.line); this.rim = skin === 'shade' ? packed('#e0385c') : 0;
+    this.colors = [0, ...BODY.colors.map((c) => packed(skin === 'shade' ? Rig.dye(c) : c))];
     this.pose = Float32Array.from(STAND); this.goal = Float32Array.from(STAND); this.off = new Float32Array(CHANNELS.length);
-    this.key = null; this.offT = 1; this.offDur = 0.1; this.yaw = 0;
+    this.key = null; this.offT = 1; this.offDur = 0.1; this.yaw = 0; this.view = 0; this.face = 0;
     this.cloth = Array.from({ length: STRANDS * NODES }, () => ({ x: 0, y: 0, u: 0, px: 0, py: 0, pu: 0 })); this.at = null;
   }
-  static dye(hex) { const n = parseInt(hex.slice(1), 16), v = ((n >> 16) * 0.4 + ((n >> 8) & 255) * 0.4 + (n & 255) * 0.2) / 255, h = (a) => Math.min(255, Math.round(a)).toString(16).padStart(2, '0'); return '#' + h(28 + v * 230) + h(8 + v * v * 170) + h(18 + v * v * 170); }
+  static dye(hex) { const n = parseInt(hex.slice(1), 16), v = ((n >> 16) * 0.4 + ((n >> 8) & 255) * 0.4 + (n & 255) * 0.2) / 255, h = (a) => Math.min(255, Math.round(a)).toString(16).padStart(2, '0'); return '#' + h(26 + v * 290) + h(5 + v * v * 200) + h(14 + v * v * 200); }
 
   /* 목표 자세로 움직인다. key 가 바뀌면 지금 자세와 새 자세의 차이를 blend 초 동안 줄여 나가므로 동작이 튀지 않는다.
      yaw: 바라보는 각도, a: 월드에서의 자리 */
@@ -182,129 +181,136 @@ class Rig {
     }
   }
 
-  /* ---------- 도트 찍기 ---------- */
-  cap(a, b, ra, rb, tones, id, bias = 0) { // 굵기가 변하는 원통. 왼쪽 위에서 빛이 온다
-    const { w, h, ox, oy } = RIG, { px, z } = this, ax = ox + a[0], ay = oy + a[1] * TILT - a[2], bx = ox + b[0], by = oy + b[1] * TILT - b[2];
-    const ad = a[1] * 0.75 + a[2] * 0.3 + bias, bd = b[1] * 0.75 + b[2] * 0.3 + bias, ex = bx - ax, ey = by - ay, ll = ex * ex + ey * ey || 1e-6, r = Math.max(ra, rb);
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + r)), y0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by) + r));
+  /* ---------- 부위 붙이기 ---------- */
+  // 지금 붙이는 부위에 도트 하나. 바깥 검은 선은 이미 찍힌 도트를 덮지 않는다
+  plot(x, y, c) {
+    if (x < 0 || y < 0 || x >= RIG.w || y >= RIG.h) return;
+    const i = y * RIG.w + x, o = this.lay[i]; if (!o) this.list[this.count++] = i; else if (c >= EDGE && o < EDGE) return; else if (c > FILL && o <= FILL) return;
+    this.lay[i] = c;
+  }
+  // 원래 도트 그대로 옮겨 찍는다
+  stamp(p, dx, dy) { for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i++) if (p.raw[i]) this.plot(p.x + x + dx, p.y + y + dy, p.raw[i]); }
+  // 그림의 뼈 a-b 를 화면의 A-B 에 맞춘다. turn 을 주면 그 각도로 돌리기만 한다
+  bone(p, a, b, A, B, turn = null) {
+    const ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1, X = B[0] - A[0], Y = B[1] - A[1], L = Math.hypot(X, Y);
+    let ang = turn ?? Math.atan2(Y, X) - Math.atan2(ey, ex); ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    const k = turn === null ? clamp(L / l, 0.3, 1.3) : 1;
+    if (Math.abs(ang) < 0.07 && Math.abs(k - 1) < 0.09) { const u = turn === null ? 0.5 : 0; this.stamp(p, Math.round(A[0] - a[0] + (B[0] - b[0] - A[0] + a[0]) * u), Math.round(A[1] - a[1] + (B[1] - b[1] - A[1] + a[1]) * u)); return false; }
+    ang = Math.round(ang / 0.0873) * 0.0873; // 5도 단위로만 돌려서 도트가 자잘하게 떨리지 않는다
+    const ox = a[0] + Math.round(A[0] - a[0]), oy = a[1] + Math.round(A[1] - a[1]), c = Math.cos(ang), s = Math.sin(ang), tx = ex / l, ty = ey / l, len = l * k;
+    let r = 0; for (const [x, y] of [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]) r = Math.max(r, Math.hypot(x - a[0], y - a[1])); r = Math.ceil(r * Math.max(1, k)) + 1;
+    for (let y = Math.floor(oy - r); y <= oy + r; y++) for (let x = Math.floor(ox - r); x <= ox + r; x++) {
+      const dx = x + 0.5 - ox, dy = y + 0.5 - oy, qx = dx * c + dy * s, qy = -dx * s + dy * c; let t = qx * tx + qy * ty; const n = -qx * ty + qy * tx;
+      t = t < 0 ? t : t > len ? t - len + l : t / k; // 뼈의 길이만 줄이고 양 끝의 둥근 곳은 그대로 둔다
+      const gx = Math.floor((a[0] + t * tx - n * ty - p.x) * 4), gy = Math.floor((a[1] + t * ty + n * tx - p.y) * 4);
+      if (gx < 0 || gy < 0 || gx >= p.W || gy >= p.H) continue;
+      const v = p.big[gy * p.W + gx]; if (v) this.plot(x, y, v);
+    }
+    return true;
+  }
+  // 띠를 휘게 한다. from, to: 마디의 자리 [[x, y], …]
+  ribbon(p, from, to) {
+    let wide = 0; const end = from.length - 1, [ax, ay] = from[0], ex = from[end][0] - ax, ey = from[end][1] - ay, l = Math.hypot(ex, ey), nx = -ey / l, ny = ex / l;
+    for (const [x, y] of [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]) wide = Math.max(wide, Math.abs((x - ax) * nx + (y - ay) * ny)); wide += 1;
+    const side = to.map((_, i) => { const [a, b] = [to[Math.max(0, i - 1)], to[Math.min(end, i + 1)]], x = b[0] - a[0], y = b[1] - a[1], m = Math.hypot(x, y) || 1; return [-y / m, x / m]; });
+    const row = (pts, dir, i, d) => [pts[i][0] + dir[0] * d, pts[i][1] + dir[1] * d], more = [[from[0][0] - (ex / l) * 4, from[0][1] - (ey / l) * 4], [from[end][0] + (ex / l) * 4, from[end][1] + (ey / l) * 4]];
+    const F = [more[0], ...from, more[1]], T = [[to[0][0] + side[0][1] * -4, to[0][1] + side[0][0] * 4], ...to, [to[end][0] + side[end][1] * 4, to[end][1] - side[end][0] * 4]], S = [side[0], ...side, side[end]];
+    for (let i = 0; i < F.length - 1; i++) {
+      const q = [[F, [nx, ny], i, wide], [F, [nx, ny], i, -wide], [F, [nx, ny], i + 1, wide], [F, [nx, ny], i + 1, -wide]].map((v) => row(...v)), r = [[T, S[i], i, wide], [T, S[i], i, -wide], [T, S[i + 1], i + 1, wide], [T, S[i + 1], i + 1, -wide]].map((v) => row(...v));
+      this.patch(p, [q[0], q[1], q[3]], [r[0], r[1], r[3]]); this.patch(p, [q[0], q[3], q[2]], [r[0], r[3], r[2]]);
+    }
+  }
+  patch(p, f, t) {
+    const [a, b, c] = t, area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(area) < 0.05) return;
+    const x0 = Math.floor(Math.min(a[0], b[0], c[0])), x1 = Math.ceil(Math.max(a[0], b[0], c[0])), y0 = Math.floor(Math.min(a[1], b[1], c[1])), y1 = Math.ceil(Math.max(a[1], b[1], c[1]));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const t = clamp(((x + 0.5 - ax) * ex + (y + 0.5 - ay) * ey) / ll, 0, 1), dx = x + 0.5 - ax - ex * t, dy = y + 0.5 - ay - ey * t, R = ra + (rb - ra) * t, q = R * R - dx * dx - dy * dy;
-      if (q < 0) continue;
-      const dz = Math.sqrt(q), d = ad + (bd - ad) * t + dz, i = y * w + x;
-      if (d <= z[i]) continue;
-      const l = (-0.5 * dx - 0.6 * dy + 0.55 * dz) / R;
-      z[i] = d; this.id[i] = id; px[i] = tones[l > 0.8 ? 3 : l > 0.42 ? 2 : l > -0.12 ? 1 : 0];
+      const X = x + 0.5, Y = y + 0.5, u = ((b[0] - X) * (c[1] - Y) - (b[1] - Y) * (c[0] - X)) / area, v = ((c[0] - X) * (a[1] - Y) - (c[1] - Y) * (a[0] - X)) / area, w = 1 - u - v; if (u < -0.001 || v < -0.001 || w < -0.001) continue;
+      const gx = Math.floor((f[0][0] * u + f[1][0] * v + f[2][0] * w - p.x) * 4), gy = Math.floor((f[0][1] * u + f[1][1] * v + f[2][1] * w - p.y) * 4); if (gx < 0 || gy < 0 || gx >= p.W || gy >= p.H) continue;
+      const q = p.big[gy * p.W + gx]; if (q) this.plot(x, y, q);
     }
   }
-  dot(x, y, d, c, id) {
-    x |= 0; y |= 0; if (x < 0 || y < 0 || x >= RIG.w || y >= RIG.h) return;
-    const i = y * RIG.w + x; if (d < this.z[i]) return;
-    this.z[i] = d; this.px[i] = c; if (id) this.id[i] = id;
-  }
-  // 한 도트 굵기의 선. 옷의 장식에 쓴다. bias 만큼 앞에 있는 것으로 보고 가려지는지를 가린다
-  line(a, b, color, bias = 1.5, id = 0, wide = 0) {
-    const { ox, oy } = RIG, ax = ox + a[0], ay = oy + a[1] * TILT - a[2], bx = ox + b[0], by = oy + b[1] * TILT - b[2], n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))) || 1;
-    const ad = a[1] * 0.75 + a[2] * 0.3 + bias, bd = b[1] * 0.75 + b[2] * 0.3 + bias, steep = Math.abs(by - ay) > Math.abs(bx - ax);
-    for (let k = 0; k <= n; k++) {
-      const t = k / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, d = ad + (bd - ad) * t, c = typeof color === 'function' ? color(t) : color;
-      if (!c) continue;
-      this.dot(x, y, d, c, id); if (wide) this.dot(steep ? x + 1 : x, steep ? y : y + 1, d, c, id);
+  /* 찍어 둔 부위를 합친다. moved 면 바깥에 검은 선을 새로 두르고, cross 면 다른 부위 위에도 두른다.
+     keep: 채운 도트가 덮지 않을 부위. joints: [[x, y, r], …] 다른 부위와 이어지는 자리. 여기에는 선을 긋지 않는다 */
+  merge(id, moved, cross, joints = [], keep = []) {
+    const { px, own, soft, lay, list, count, colors, line } = this, W = RIG.w, H = RIG.h;
+    for (let k = 0; k < count; k++) {
+      const i = list[k], c = lay[i], s = c > EDGE + FILL || (c > FILL && c <= EDGE);
+      if (s && own[i] && !soft[i] && keep.includes(own[i])) continue;
+      px[i] = colors[c % 50 || 50]; own[i] = id; soft[i] = s ? 1 : 0;
     }
-  }
-  tri(a, b, c, front, back, id) {
-    const { w, h, ox, oy } = RIG, P = [a, b, c].map((q) => [ox + q.x, oy + q.y * TILT - q.u, q.y * 0.75 + q.u * 0.3]);
-    const area = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]);
-    if (Math.abs(area) < 0.05) return;
-    // 면이 향한 쪽에 따라 밝기를 정한다
-    const nx = (b.y - a.y) * (c.u - a.u) - (b.u - a.u) * (c.y - a.y), nu = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), ny = (b.u - a.u) * (c.x - a.x) - (b.x - a.x) * (c.u - a.u), m = Math.hypot(nx, ny, nu) || 1;
-    const out = area > 0, s = out ? 1 : -1, tones = out ? front : back, l = ((-0.55 * nx + 0.5 * ny + 0.6 * nu) / m) * s, tone = tones[l > 0.72 ? 3 : l > 0.3 ? 2 : l > -0.25 ? 1 : 0];
-    const x0 = Math.max(0, Math.floor(Math.min(P[0][0], P[1][0], P[2][0]))), x1 = Math.min(w - 1, Math.ceil(Math.max(P[0][0], P[1][0], P[2][0]))), y0 = Math.max(0, Math.floor(Math.min(P[0][1], P[1][1], P[2][1]))), y1 = Math.min(h - 1, Math.ceil(Math.max(P[0][1], P[1][1], P[2][1])));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const X = x + 0.5, Y = y + 0.5;
-      const w0 = ((P[1][0] - X) * (P[2][1] - Y) - (P[1][1] - Y) * (P[2][0] - X)) / area, w1 = ((P[2][0] - X) * (P[0][1] - Y) - (P[2][1] - Y) * (P[0][0] - X)) / area, w2 = 1 - w0 - w1;
-      if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
-      const d = P[0][2] * w0 + P[1][2] * w1 + P[2][2] * w2, i = y * w + x;
-      if (d <= this.z[i]) continue;
-      this.z[i] = d; this.px[i] = tone; this.id[i] = id;
-    }
-  }
-  head(J) {
-    const p = this.pose, turn = J.yaw + ((p[CH.hy] + p[CH.cy] * 0.25) * Math.PI) / 180, n = ((Math.round((turn / TAU) * 8) % 8) + 8) % 8, H = Rig.heads[HEAD_SIDE[n]], flip = n === 3 || n === 4 || n === 5;
-    // 화면에서 보이는 만큼만 기울인다
-    const lean = ((p[CH.lean] * 0.55 + p[CH.tilt]) * Math.PI) / 180, roll = ((p[CH.roll] * 0.6) * Math.PI) / 180, tip = Math.cos(J.yaw) * lean - Math.sin(J.yaw) * roll;
-    const ang = Math.round(tip / 0.12) * 0.12; // 7도 단위로만 기울여서 머리 도트가 자잘하게 떨리지 않는다
-    const { w, h, ox, oy } = RIG, cx = Math.round(ox + J.head[0]), cy = Math.round(oy + J.head[1] * TILT - J.head[2] + Math.abs(Math.sin(J.yaw)) * lean * 5), d = J.head[1] * 0.75 + J.head[2] * 0.3 + 7;
-    const c = Math.cos(ang), s = Math.sin(ang), R = 34, w0 = H.w;
-    for (let y = Math.max(0, cy - R); y < Math.min(h, cy + R); y++) for (let x = Math.max(0, cx - R); x < Math.min(w, cx + R); x++) {
-      const ux = x + 0.5 - cx, uy = y + 0.5 - cy;
-      let sx = ux * c + uy * s; const sy = -ux * s + uy * c; if (flip) sx = -sx;
-      const gx = Math.floor((sx + H.ax) * 4), gy = Math.floor((sy + H.ay) * 4);
-      if (gx < 0 || gy < 0 || gx >= H.W || gy >= H.H) continue;
-      const k = ang ? H.px[gy * H.W + gx] : H.raw[(gy >> 2) * w0 + (gx >> 2)], i = y * w + x; if (!k || d < this.z[i]) continue;
-      this.z[i] = d; this.px[i] = this.headColors[k]; this.id[i] = 1;
-    }
-  }
-  weapon(A, id) {
-    const S = this.skin, { wr, bd } = A, q = (l) => [wr[0] + bd[0] * l, wr[1] + bd[1] * l, wr[2] + bd[2] * l];
-    this.line(q(-3), q(1), S.glove[3], 2.4, id);
-    this.line(q(1), q(5), (t) => S.guard[t < 0.5 ? 1 : 2], 2.6, id, 1);
-    this.line(q(4), q(BONE.blade - 5), (t) => S.blade[t < 0.3 ? 0 : 1], 2.6, id, 1);
-    this.line(q(3), q(BONE.blade), S.blade[2], 2.7, id);
-  }
-
-  render() {
-    const S = this.skin, { J, cloth, px, z, id } = this, { w, h } = RIG;
-    px.fill(0); z.fill(-1e9); id.fill(0);
-    const at = (q, f, s, u) => { const v = J.che(f, s, u); return [q[0] + v[0], q[1] + v[1], q[2] + v[2]]; }, mid = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-    // 다리
-    for (const [A, n] of [[J.R, 2], [J.L, 3]]) {
-      this.cap(A.hj, A.kn, 4.1, 3.4, S.legs, n); this.cap(A.kn, A.an, 3.4, 2.7, S.legs, n); this.cap(A.an, A.toe, 2.7, 2.2, S.glove, n);
-    }
-    // 몸통. 두 기둥이라 몸을 돌리면 너비가 저절로 달라진다
-    const low = (k) => { const v = J.pel(0, k * 2.8, 0.6); return [J.hip[0] + v[0], J.hip[1] + v[1], J.hip[2] + v[2]]; };
-    for (const k of [-1, 1]) { this.cap(at(J.chest, 0, k * 4.2, -0.5), low(k), 4.4, 3.9, S.cloth, 4); }
-    this.cap(at(J.chest, 1.4, 0, -0.5), mid(J.hip, J.chest, 0.1), 4.2, 3.6, S.vest, 4, 0.6);
-    this.cap(J.chest, mid(J.chest, J.head, 0.9), 3.6, 3.4, S.vest, 4);
-    // 코트 자락. 바깥은 검고 안감은 붉다
-    const c = (i, j) => cloth[i * NODES + j];
-    for (let i = 1; i < STRANDS; i++) for (let j = 1; j < NODES; j++) {
-      this.tri(c(i - 1, j - 1), c(i, j - 1), c(i, j), S.lining, S.coat, 5); this.tri(c(i - 1, j - 1), c(i, j), c(i - 1, j), S.lining, S.coat, 5);
-    }
-    const v = (q) => [q.x, q.y, q.u];
-    for (const i of [0, STRANDS - 1]) for (let j = 1; j < NODES; j++) this.line(v(c(i, j - 1)), v(c(i, j)), S.trim[j === 1 ? 2 : j === 2 ? 1 : 0], 1);
-    const under = (q) => [q.x, q.y, q.u - 1.2]; // 자락 끝에 붉은 안감이 비친다
-    for (const i of [1, 2, STRANDS - 2, STRANDS - 1]) this.line(under(c(i - 1, 3)), under(c(i, 3)), S.lining[i % 7 === 1 ? 2 : 1], -0.5, 5, 1);
-    const m = STRANDS >> 1; this.line(v(c(m, 1)).map((q, k) => (q + v(c(m, 2))[k]) / 2), v(c(m, 3)), S.line, 0.8); // 뒤트임
-    // 옷깃, 어깨, 허리띠의 은색 장식
-    const chest = J.chest, belt = (f, s) => { const q = J.pel(f, s, 2.2); return [J.hip[0] + q[0] + J.spine[0] * 2, J.hip[1] + q[1] + J.spine[1] * 2, J.hip[2] + q[2]]; };
-    for (const k of [-1, 1]) {
-      const a = at(chest, 1, k * 7.4, 4), b = at(chest, 4.6, k * 4.4, 1.6), d = at(chest, 5, k * 3, -4);
-      this.line(a, b, S.trim[1], 1.4, 0, 1); this.line(at(chest, 1.6, k * 6.6, 4), b, S.trim[2], 1.6); this.line(b, d, S.trim[1], 1.4); this.line(at(chest, 4.8, k * 2.2, 0.6), at(chest, 5, k * 1.8, -5), S.line, 1.2);
-      this.line(at(chest, -3.4, k * 5, 4), at(chest, -1, k * 8.4, 2.4), S.trim[1], 1.4, 0, 1); this.line(at(chest, -3.4, k * 6, 4.6), at(chest, 0.4, k * 8.4, 3.4), S.trim[2], 1.5);
-    }
-    this.line(belt(4.6, -2.4), belt(4.6, 2.4), S.trim[2], 1.6, 0, 1);
-    for (let k = 0; k < 10; k++) { const t0 = (70 + k * 22) * (Math.PI / 180), t1 = t0 + 22 * (Math.PI / 180); this.line(belt(Math.cos(t0) * 4.8, Math.sin(t0) * 6.6), belt(Math.cos(t1) * 4.8, Math.sin(t1) * 6.6), S.vest[0], 1.2); }
-    // 팔과 칼
-    for (const [A, n] of [[J.R, 6], [J.L, 7]]) {
-      this.cap(A.sh, A.el, 3.5, 2.9, S.cloth, n); this.cap(A.el, A.wr, 2.9, 2.3, S.cloth, n);
-      this.cap(A.wr, A.wr, 2.4, 2.4, S.glove, n, 0.4);
-      const cuff = mid(A.el, A.wr, 0.72); const ring = J.body(0, n === 6 ? 2 : -2, 0); this.line([cuff[0] - ring[0], cuff[1] - ring[1], cuff[2]], [cuff[0] + ring[0], cuff[1] + ring[1], cuff[2]], S.trim[1], 2.6);
-      this.weapon(A, n + 2);
-    }
-    this.head(J);
-    // 부위가 겹치는 곳의 뒤쪽에 검은 선, 바깥에 테두리 한 줄
-    const { line } = S, out = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, me = id[i];
+    if (moved) for (let k = 0; k < count; k++) {
+      const i = list[k]; if (lay[i] >= EDGE) continue; const x = i % W, y = (i / W) | 0;
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-        const j = Y * w + X, him = id[j];
-        if (!him) continue;
-        if (!me) { out.push(i, line); break; }
-        if (him !== me && me !== 1 && him !== 1 && z[j] - z[i] > 1.1 && !(me > 7)) { out.push(i, line); break; }
+        const X = x + a, Y = y + b, j = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || lay[j]) continue;
+        if (own[j] && own[j] !== 255 && (!cross || own[j] === 1)) continue;
+        if (joints.some(([p, q, r]) => (X - p) ** 2 + (Y - q) ** 2 < r * r)) continue;
+        px[j] = line; own[j] = own[j] && own[j] !== 255 ? own[j] : 255; soft[j] = 1;
       }
     }
-    for (let k = 0; k < out.length; k += 2) px[out[k]] = out[k + 1];
+    for (let k = 0; k < count; k++) lay[list[k]] = 0; this.count = 0;
+  }
+  // 각도에 맞는 그림의 번호. 경계에서 두 그림을 오가지 않도록 지금 그림을 조금 더 붙든다
+  pick(turn, now) { const q = (((turn / TAU) * 8) % 8 + 8) % 8; let d = Math.abs(q - now); d = Math.min(d, 8 - d); return d < 0.58 ? now : Math.round(q) & 7; }
+
+  render() {
+    const { J, cloth, pose: p } = this, deg = Math.PI / 180;
+    this.px.fill(0); this.own.fill(0); this.soft.fill(0); this.count = 0;
+    const n = (this.view = this.pick(J.yaw + p[CH.cy] * 0.6 * deg, this.view)), f = (this.face = this.pick(J.yaw + (p[CH.hy] + p[CH.cy] * 0.3) * deg, this.face)), V = Rig.views[n], rest = V.rest.J, ox = RIG.ox - V.foot[0], oy = RIG.oy - V.foot[1];
+    const flat = (q) => [q[0], q[1] * TILT - q[2]], less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], plus = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    const put2 = (q) => [q[0] + ox, q[1] + oy], shift = (now, was) => flat(less(now, was));
+    // 그림에서의 자리 + 자세가 움직인 만큼
+    const add = (img, now, was) => put2(plus(img, shift(now, was)));
+    // 뼈 하나. 쉬는 자세에 가까우면 그림의 뼈를 따르고, 멀어질수록 자세의 뼈를 따른다
+    const limb = (from, a, b, now, was) => { const w = clamp(1 - Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]) / (Math.hypot(...was) * 0.8), 0, 1), N = flat(now), R = flat(was); return [from[0] + N[0] + (b[0] - a[0] - R[0]) * w, from[1] + N[1] + (b[1] - a[1] - R[1]) * w]; };
+    const hip = add(V.spine[0], J.hip, rest.hip), chest = add(V.spine[1], J.chest, rest.chest), neck = add(V.neck, J.head, rest.head);
+    // 코트 자락
+    const node = (list, turn, j) => { const s = clamp((turn - 52) / 32, 0, STRANDS - 1), i = Math.min(STRANDS - 2, s | 0), t = s - i, k = Math.min(NODES - 2, j | 0), m = j - k, at = (a, b) => { const q = list[a * NODES + b]; return q.length ? q : [q.x, q.y, q.u]; }, A = at(i, k), B = at(i + 1, k), C = at(i, k + 1), D = at(i + 1, k + 1); return A.map((v, e) => (v * (1 - t) + B[e] * t) * (1 - m) + (C[e] * (1 - t) + D[e] * t) * m); };
+    const hang = shift(J.hip, rest.hip)[0], drag = n & 3 ? 0.25 : 0.8; // 옆모습에서는 뒤로 날리는 것이 더 잘 보이게 한다
+    const tail = (t) => {
+      const [a, b] = t.at, from = [0, 1, 2, 3].map((i) => [a[0] + ((b[0] - a[0]) * i) / 3, a[1] + ((b[1] - a[1]) * i) / 3]), top = V.spine[0][1] - 1, low = Math.max(b[1], top + 14);
+      const move = from.map((q) => { const j = clamp(((q[1] - top) / (low - top)) * 3, 0, 2.99); const d = shift(node(cloth, t.turn, j), node(V.rest.cloth, t.turn, j)); d[0] += (d[0] - hang) * drag; return d; }), mean = [0, 1].map((k) => move.reduce((s, m) => s + m[k], 0) / 4);
+      // 보는 쪽으로 펄럭일 때 그림이 짧게 눌리지 않도록 마디 길이를 지킨다
+      const to = [plus(from[0], move[0])], long = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3;
+      for (let i = 1; i < 4; i++) { const q = plus(from[i], move[i]), o = plus(from[i - 1], move[i - 1]), x = q[0] - o[0] + (b[0] - a[0]) * 0.12, y = q[1] - o[1] + (b[1] - a[1]) * 0.12, l = Math.hypot(x, y) || 1, k = clamp(l, long * 0.86, long * 1.2) / l; to.push([to[i - 1][0] + x * k, to[i - 1][1] + y * k]); }
+      const bent = move.some((m) => Math.hypot(m[0] - mean[0], m[1] - mean[1]) > 1.1);
+      if (bent) this.ribbon(t, from, to.map(put2)); else this.stamp({ ...t, x: t.x }, Math.round(mean[0] + ox), Math.round(mean[1] + oy));
+      this.merge(5, bent, true, [[...put2(plus(a, move[0])), 4.5]], [2, 3, 4, 5]);
+    };
+    // 그림 좌표를 화면 좌표로 옮긴 부위
+    const seg = (part, a, b, A, B, turn) => this.bone({ ...part, x: part.x + ox, y: part.y + oy }, put2(a), put2(b), A, B, turn);
+    // 팔과 칼의 자리를 먼저 정해 앞뒤를 가린다
+    const arms = ['R', 'L'].map((k) => {
+      const A = J[k], O = rest[k], at = V.at[k], bt = V.at[k + 'B'], ghost = V.at[k + 'src'] || V.at[k + 'Bsrc'];
+      const sh = add(at[0], A.sh, O.sh), el = limb(sh, at[0], at[1], less(A.el, A.sh), less(O.el, O.sh)), wr = limb(el, at[1], at[2], less(A.wr, A.el), less(O.wr, O.el));
+      const now = less(A.tip, A.wr), was = less(O.tip, O.wr), near = clamp(1 - Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]) / 12, 0, 1), dir = flat(A.bd), grip = [wr[0] + (bt[0][0] - at[2][0]) * near + dir[0] * 2.4 * (1 - near), wr[1] + (bt[0][1] - at[2][1]) * near + dir[1] * 2.4 * (1 - near)], tip = limb(grip, bt[0], bt[1], now, was);
+      const far = Math.hypot(el[0] - at[1][0] - ox, el[1] - at[1][1] - oy) + Math.hypot(wr[0] - at[2][0] - ox, wr[1] - at[2][1] - oy);
+      return { k, at, bt, ghost, sh, el, wr, grip, tip, far, front: (A.el[1] + A.wr[1]) / 2 - J.chest[1] > -1.6, sword: (A.wr[1] + A.tip[1]) / 2 - J.chest[1] > -1.6, high: A.wr[2] > J.chest[2] + 4 && A.wr[1] > J.chest[1] + 1 };
+    });
+    const sword = (a) => { const s = V.at[a.k + 'Bsrc'] || a.bt; if (V.at[a.k + 'Bsrc'] && a.far < 6) return; const m = seg(V.blade[a.k], s[0], s[1], a.grip, a.tip); this.merge(a.k === 'R' ? 8 : 9, m, true); };
+    const arm = (a) => {
+      const s = V.at[a.k + 'src'] || a.at; if (V.at[a.k + 'src'] && a.far < 6) return;
+      const m = seg(V.arm[a.k][0], s[0], s[1], a.sh, a.el), q = seg(V.arm[a.k][1], s[1], s[2], a.el, a.wr); this.merge(a.k === 'R' ? 6 : 7, m || q, a.far > 5, [[...a.sh, 4.2]], a.far > 5 ? [4] : [1, 2, 3, 4, 5]);
+    };
+    const leg = (k) => {
+      const A = J[k === 'r' ? 'R' : 'L'], O = rest[k === 'r' ? 'R' : 'L'], at = V.at[k], hj = add(at[0], A.hj, O.hj), kn = add(at[1], A.kn, O.kn), an = add(at[2], A.an, O.an), turn = p[CH[k + 't']] * deg * Math.cos(J.yaw);
+      const m = seg(V.leg[k][0], at[0], at[1], hj, kn), q = seg(V.leg[k][1], at[1], at[2], kn, an), r = seg(V.leg[k][2], at[2], at[3], an, plus(an, [at[3][0] - at[2][0], at[3][1] - at[2][1]]), turn);
+      const far = Math.hypot(...shift(A.an, O.an)) + Math.hypot(...shift(A.kn, O.kn)) > 3; this.merge(k === 'r' ? 2 : 3, m || q || r, far, [[...hj, 5]], far ? [] : [2, 3, 5]);
+    };
+    for (const a of arms) if (!a.sword) sword(a);
+    for (const a of arms) if (!a.front) arm(a);
+    for (const t of V.tails) if (!t.over) tail(t);
+    for (const k of J.R.an[1] + J.R.kn[1] < J.L.an[1] + J.L.kn[1] ? ['r', 'l'] : ['l', 'r']) leg(k);
+    this.merge(4, seg(V.torso, V.spine[0], V.spine[1], hip, chest), true, [[...hip, 8.5]], [2, 3, 5]);
+    for (const t of V.tails) if (t.over) tail(t);
+    for (const a of arms) if (a.sword && !a.high) sword(a);
+    for (const a of arms) if (a.front && !a.high) arm(a);
+    // 머리. 화면에서 보이는 만큼만 기울인다
+    const lean = (p[CH.lean] * 0.55 + p[CH.tilt]) * deg, roll = p[CH.roll] * 0.6 * deg, tip = Math.cos(J.yaw) * lean - Math.sin(J.yaw) * roll, F = Rig.views[f], hx = RIG.ox - F.foot[0], hy = RIG.oy - F.foot[1], at = [F.neck[0] + hx, F.neck[1] + hy];
+    neck[1] += Math.abs(Math.sin(J.yaw)) * Math.max(0, lean - 0.1) * 4;
+    this.bone({ ...F.head, x: F.head.x + hx, y: F.head.y + hy }, at, [at[0], at[1] + 1], neck, neck, Math.abs(tip) < 0.09 ? 0 : tip); this.merge(1, false);
+    for (const a of arms) if (a.sword && a.high) sword(a);
+    for (const a of arms) if (a.front && a.high) arm(a);
+    if (this.rim) { const { own, px } = this, W = RIG.w, out = []; for (let i = W; i < own.length - W; i++) if (!own[i] && (own[i - 1] || own[i + 1] || own[i - W] || own[i + W])) out.push(i); for (const i of out) px[i] = this.rim; }
     this.dirty = false;
   }
 

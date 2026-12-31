@@ -1,20 +1,10 @@
 'use strict';
-// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt
+// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-pixelfx.txt
 // n: 프레임 수, faces: 방향별 [시트에서의 y, 너비, 높이, 기준점 x, y, 한 줄에 놓인 수]
 const EFFECTS = {
-  smoke: {"src":"assets/effects/smoke.png","n":16,"fps":28,"faces":{"S":[0,34,47,17,48,16]}},
   claw: {"src":"assets/effects/claw.png","n":12,"fps":36,"faces":{"S":[0,53,41,4,38,12],"D":[41,59,32,16,19,12],"F":[73,39,38,23,23,12],"U":[111,41,43,-5,51,12],"B":[154,39,38,16,55,12]}},
-  crash: {"src":"assets/effects/crash.png","n":15,"fps":34,"faces":{"S":[0,135,50,80,36,14]}},
-  cross: {"src":"assets/effects/cross.png","n":22,"fps":34,"faces":{"S":[0,102,87,-8,82,19],"D":[174,78,79,17,48,22],"F":[253,86,72,41,29,22],"U":[325,111,56,17,81,18],"B":[437,86,72,45,115,22]}},
   hit: {"src":"assets/effects/hit.png","n":14,"fps":36,"faces":{"S":[0,97,57,10,55,14],"D":[57,89,62,15,31,14],"F":[119,57,70,28,33,14],"U":[189,86,64,7,79,14],"B":[253,57,70,29,89,14]}},
-  crit: {"src":"assets/effects/crit.png","n":21,"fps":34,"faces":{"S":[0,154,84,58,75,12],"D":[168,136,100,50,67,14],"F":[368,84,111,39,72,21],"U":[479,138,99,51,92,14],"B":[677,84,111,45,99,21]}},
   blunt: {"src":"assets/effects/blunt.png","n":15,"fps":36,"faces":{"S":[0,87,57,47,50,15]}},
-  slam: {"src":"assets/effects/slam.png","n":19,"fps":28,"faces":{"S":[0,224,125,112,101,8]}},
-  ring: {"src":"assets/effects/ring.png","n":21,"fps":34,"faces":{"S":[0,190,71,94,51,10]}},
-  hole: {"src":"assets/effects/hole.png","n":24,"fps":24,"faces":{"S":[0,164,111,81,110,12]}},
-  pillar: {"src":"assets/effects/pillar.png","n":15,"fps":24,"faces":{"S":[0,168,214,84,198,11]}},
-  pillar2: {"src":"assets/effects/pillar2.png","n":15,"fps":24,"faces":{"S":[0,168,214,84,198,11]}},
-  blink: {"src":"assets/effects/blink.png","n":15,"fps":32,"faces":{"S":[0,113,68,54,61,15]}},
   land: {"src":"assets/effects/land.png","n":16,"fps":30,"faces":{"S":[0,135,40,69,27,14]}},
   clock: {"src":"assets/effects/clock.png","n":25,"fps":26,"faces":{"S":[0,152,108,76,96,13]}},
   portal: {"src":"assets/effects/portal.png","n":26,"fps":28,"faces":{"S":[0,192,103,92,86,10]}},

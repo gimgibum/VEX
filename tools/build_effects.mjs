@@ -1,6 +1,6 @@
 // 이펙트 원본을 게임용 시트로 바꾼다.
-//   node tools/build_effects.mjs <pixelfx 저장소 폴더> [Leira 에서 "게임용 저장 (ZIP)" 으로 내보내 압축을 푼 폴더]
-// pixelfx.io 이펙트는 저장소(https://github.com/patch-gg/pixelfx 를 받은 폴더)의 render.mjs 로 필요한 것만 그려서 쓴다. 넘기지 않은 쪽은 지금 시트를 그대로 둔다.
+//   node tools/build_effects.mjs <pixelfx 저장소 폴더>
+// pixelfx.io 이펙트는 저장소(https://github.com/patch-gg/pixelfx 를 받은 폴더)의 render.mjs 로 필요한 것만 그려서 쓴다. 공격과 스킬의 기운은 여기가 아니라 tools/build_magic.mjs 가 만든다.
 // 프레임을 고르고, 반투명은 디더링으로 바꾸고, 필요하면 게임 색으로 다시 칠하고, 방향이 있는 이펙트는 다섯 방향 프레임을 만든다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,18 +8,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPNG, writePNG } from './png.mjs';
 
-const args = process.argv.slice(2), repo = args.find((d) => fs.existsSync(path.join(d, 'tools/render.mjs'))), leira = args.find((d) => d !== repo);
-if (!args.length) { console.error('사용법: node tools/build_effects.mjs <pixelfx 저장소 폴더> [Leira 내보내기 폴더]'); process.exit(1); }
+const args = process.argv.slice(2), repo = args.find((d) => fs.existsSync(path.join(d, 'tools/render.mjs')));
+if (!repo) { console.error('사용법: node tools/build_effects.mjs <pixelfx 저장소 폴더>'); process.exit(1); }
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 
 const MOON = ['#1a1230', '#40366a', '#6a65a0', '#aeb2dc', '#e6e8ff', '#ffffff'];
 const BLOOD = ['#240813', '#5a0f2a', '#a81c40', '#e63a5e', '#ffb3b8', '#ffffff'];
-const EDGE = ['#2a0a18', '#7a1636', '#dc2a50', '#f3bccb', '#ffffff', '#ffffff']; // 캐릭터 시트의 베기와 같은 색: 흰 날, 붉은 꼬리
-// 기둥은 밝은 곳이 넓어서 단계를 잘게 나눠야 한가운데만 희게 남는다.
-const COLUMN_RED = ['#240813', '#3d0c20', '#5a0f2a', '#7a1636', '#a81c40', '#c8244a', '#e63a5e', '#ff5f7a', '#ff93a2', '#ffe3e6'];
-const COLUMN_VIOLET = ['#160d2b', '#251549', '#3b2170', '#4f2c96', '#6236b0', '#7440c4', '#8b55dc', '#a474f2', '#c4a0fa', '#f0e6ff'];
 const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
-const COLUMN = { id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, min: 0.45 };
 const RED = { palette: ['#1a0508', '#3d0c20', '#7a1636', '#a81c40', '#dc2a50', '#ff6a6a', '#ffb3b8', '#ffffff'] }; // 원본 색 대신 넘기는 붉은 색
 const COMBO = { id: 'ui/combo-counter', from: 1, to: 42, step: 2, fps: 17, min: 0.4 };
 
@@ -28,20 +23,10 @@ const COMBO = { id: 'ui/combo-counter', from: 1, to: 42, step: 2, fps: 17, min: 
 // below: 바닥에서 이 높이까지만 쓴다, at: 기준점을 앞으로 옮길 거리
 // turn: 방향이 있는 이펙트. 발밑에서 본 회전 중심이고, flat 은 원본이 이미 바닥에 누운 만큼의 세로 비율
 const LIST = [
-  { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 }, // Leira PixelFX
-  // 여기부터 pixelfx.io. 공격과 스킬
+  // 맞은 자리, 땅, 등장
   { name: 'claw', id: 'melee/claw-swipe', from: 1, to: 12, fps: 36, ramp: BLOOD, min: 0.35, turn: [0, -20] },
-  { name: 'crash', id: 'melee/heavy-cleave', from: 11, to: 25, fps: 34, ramp: BLOOD, min: 0.4, below: 36, at: 34 }, // 바닥에 꽂히는 순간
-  { name: 'cross', id: 'melee/double-slash', from: 0, to: 21, fps: 34, ramp: EDGE, min: 0.35, turn: [0, -36] },
   { name: 'hit', id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, ramp: MOON, min: 0.35, turn: [0, -26] },
-  { name: 'crit', id: 'impacts/crit-hit', from: 0, to: 20, fps: 34, ramp: BLOOD, min: 0.35, turn: [0, -30] },
   { name: 'blunt', id: 'impacts/blunt-hit', from: 0, to: 14, fps: 36, ramp: BLOOD, min: 0.35, },
-  { name: 'slam', id: 'impacts/ground-slam', from: 2, to: 38, step: 2, fps: 28, ramp: BLOOD, min: 0.4 },
-  { name: 'ring', id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, ramp: BLOOD, min: 0.4 },
-  { name: 'hole', id: 'shadow/black-hole', from: 0, to: 46, step: 2, fps: 24, min: 0.35 },
-  { name: 'pillar', ...COLUMN, ramp: COLUMN_RED },
-  { name: 'pillar2', ...COLUMN, ramp: COLUMN_VIOLET },
-  { name: 'blink', id: 'arcane/blink-out', from: 18, to: 32, fps: 32, min: 0.35 },
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },
   { name: 'clock', id: 'arcane/time-stop', from: 4, to: 100, step: 4, fps: 26, min: 0.35 },
   { name: 'portal', id: 'spawn/spawn-portal', from: 0, to: 100, step: 4, fps: 28, ramp: BLOOD, min: 0.3 },
@@ -65,8 +50,6 @@ const readSheet = (dir) => {
   }
 };
 function load(fx) {
-  if (fx.id.startsWith('pfx-')) return leira && readSheet(path.join(leira, fx.id.split('/')[1]));
-  if (!repo) return null;
   const out = path.join(repo, 'records', 'noir', fx.name);
   if (!fs.existsSync(out)) execFileSync('node', ['tools/render.mjs', fx.id, '--sheet', '--no-actor', '--out', out, ...(fx.opts ? ['--opts', JSON.stringify(fx.opts)] : [])], { cwd: repo });
   return readSheet(out);
@@ -93,14 +76,10 @@ function turned(src, w, h, cx, cy, deg, flat) {
   return { data: Buffer.from(out.buffer), w: R * 2, h: R * 2, ax: R, ay: R };
 }
 
-const meta = {}, saved = fs.existsSync(at('js/effects.js')) ? new Function(fs.readFileSync(at('js/effects.js'), 'utf8') + 'return EFFECTS')() : {};
+const meta = {};
 for (const fx of LIST) {
   const found = load(fx);
-  if (!found) {
-    if (!saved[fx.name]) throw new Error('내보낸 이펙트를 찾지 못했습니다: ' + fx.id);
-    meta[fx.name] = saved[fx.name];
-    continue;
-  }
+  if (!found) throw new Error('이펙트를 그리지 못했습니다: ' + fx.id);
   const { j, img } = found, m = j.meta.pixelfx, [px, py] = m.pivot, [fw, fh] = m.frameSize, ramp = fx.ramp?.map(hex), idx = fx.list ? [...fx.list] : [];
   if (!fx.list) for (let n = fx.from; n <= Math.min(fx.to, m.frames - 1); n += fx.step || 1) idx.push(n);
   const frames = idx.map((n) => {
@@ -138,4 +117,4 @@ for (const fx of LIST) {
   meta[fx.name] = { src, n: idx.length, fps: fx.fps, faces };
   console.log(fx.name.padEnd(9), Object.values(faces).map((f) => f[1] + 'x' + f[2]).join(' '), idx.length + '장', (fs.statSync(at(src)).size / 1024).toFixed(0) + 'KB');
 }
-fs.writeFileSync(at('js/effects.js'), `'use strict';\n// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt\n// n: 프레임 수, faces: 방향별 [시트에서의 y, 너비, 높이, 기준점 x, y, 한 줄에 놓인 수]\nconst EFFECTS = {\n${Object.entries(meta).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n')}\n};\n`);
+fs.writeFileSync(at('js/effects.js'), `'use strict';\n// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-pixelfx.txt\n// n: 프레임 수, faces: 방향별 [시트에서의 y, 너비, 높이, 기준점 x, y, 한 줄에 놓인 수]\nconst EFFECTS = {\n${Object.entries(meta).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n')}\n};\n`);
