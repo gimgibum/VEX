@@ -65,7 +65,7 @@ class Arc extends Streak {
     Object.assign(this, { w: 24, tilt: 20, up: 30, ahead: 4, grow: 0.075, art: 'crescent', seed: Math.random() * 99 }, spec); this.dur = spec.dur || 0.28;
     // 보는 방향에 따라 베는 면이 화면에서 선처럼 얇아지면, 납작하지 않게 보일 때까지만 더 기울인다
     const open = (deg) => Math.abs(DEPTH * Math.cos(deg * RAD) - this.F[0] * Math.sin(deg * RAD));
-    for (let d = 0, t = this.tilt, way = Math.sign(t) || 1; d < 50; d++) { const q = [t + d * way, t - d * way].find((v) => open(v) > 0.34); if (q !== undefined) { this.tilt = q; break; } }
+    for (let d = 0, t = this.tilt, way = Math.sign(t) || 1; d < 60; d++) { const q = [t + d * way, t - d * way].find((v) => open(v) > 0.47); if (q !== undefined) { this.tilt = q; break; } }
   }
   paint() {
     const tex = Streak.art.strips[this.art], k = clamp(this.t / this.grow, 0, 1), out = clamp((this.t - this.grow) / (this.dur - this.grow), 0, 1), span = this.to - this.from;

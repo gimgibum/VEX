@@ -1,6 +1,6 @@
 // 여덟 방향 그림(assets/source/noir_directions.png)을 도트로 읽어 부위로 나누고, 관절 자리와 함께 js/body.js 로 적는다.
 //   node tools/build_body.mjs
-// 가만히 서 있으면 나눈 부위가 다시 합쳐져 원래 그림이 된다. 움직일 때는 js/rig.js 가 부위를 관절에 맞춰 옮기고 돌린다.
+// 가만히 서 있으면 나눈 부위가 다시 합쳐져 원래 그림이 된다. 움직일 때는 js/rig.js 가 원래 도트를 관절에 맞춰 옮기고, 팔과 칼과 신발만 돌린다.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readPNG } from './png.mjs';
