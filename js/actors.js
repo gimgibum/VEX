@@ -27,8 +27,10 @@ function strike(p, spec) {
     const inside = spec.only || (spec.r ? groundDist(f, p) < spec.r + f.r : dx > spec.x0 - f.r && dx < spec.x1 + f.r && Math.abs(f.y - p.y) < spec.dy);
     if (!inside) continue;
     n++;
-    const crit = rand() < p.crit;
+    const behind = f instanceof Shade && !spec.only && !spec.r && f.dir === p.dir; // 등 뒤를 노린 공격은 반드시 치명타
+    const crit = behind || rand() < p.crit;
     const dmg = Math.round(p.atk * spec.mult * rand(0.9, 1.1) * (crit ? 1.7 : 1));
+    if (behind) FX.text('BACKSTAB', f.x, f.y, 88, COLOR.ember);
     const dir = spec.r ? Math.sign(f.x - p.x) || p.dir : p.dir;
     const big = spec.big || crit;
     f.hurt(dmg, dir, spec);
@@ -52,25 +54,28 @@ function strike(p, spec) {
    chain: 다음 공격으로 이을 수 있는 시각, free: 이동으로 풀 수 있는 시각 */
 const ACTIONS = {
   atk1: {
-    dur: 0.36, chain: 0.19, free: 0.27, poses: [[0.05, 'walk0', { lean: -7 }], [0.2, 'run0'], [1, 'walk1']],
+    dur: 0.36, chain: 0.19, free: 0.27, poses: [[0.05, 'walk0', { lean: -7 }], [0.24, 'cut'], [1, 'walk1']],
     cues: [[0.03, (p) => { p.push(200); Sound.swing(0); }],
-      [0.055, (p) => p.slash(Art.cut1, 24, 26, { mult: 1, x0: -8, x1: 80, dy: 28, kb: 70 })]],
+      [0.055, (p) => p.slash('cut1', 14, { mult: 1, x0: -8, x1: 80, dy: 28, kb: 70 })]],
   },
   atk2: {
-    dur: 0.38, chain: 0.2, free: 0.29, poses: [[0.06, 'walk1', { lean: 7 }], [0.27, 'stance', { lean: -3 }], [1, 'idle1']],
-    cues: [[0.03, (p) => { p.push(150); Sound.swing(1); }],
-      [0.065, (p) => p.slash(Art.cut2, 24, 28, { mult: 1.15, x0: -8, x1: 76, dy: 30, kb: 80 })]],
+    dur: 0.38, chain: 0.2, free: 0.29, poses: [[0.05, 'guard', { lean: 5 }], [0.27, 'rise', { lean: 3 }], [1, 'guard']],
+    cues: [[0.03, (p) => { p.push(170); Sound.swing(1); }],
+      [0.06, (p) => p.slash('cut2', 14, { mult: 1.15, x0: -8, x1: 80, dy: 30, kb: 80 })]],
   },
   atk3: {
-    dur: 0.42, chain: 0.25, free: 0.32, poses: [[0.09, 'crouch'], [0.25, 'run1', { lean: 5 }], [1, 'walk1']],
+    dur: 0.44, chain: 0.27, free: 0.33, poses: [[0.09, 'low'], [0.18, 'lunge', { lean: 4 }], [0.34, 'stab'], [1, 'walk1']],
     cues: [[0.085, (p) => { p.push(430); Sound.swing(3); FX.dust(p.x - p.dir * 14, p.y, 2); }],
-      [0.1, (p) => p.slash(Art.thrust, 48, 24, { mult: 1.35, x0: -10, x1: 112, dy: 20, kb: 150, stop: 0.07, shake: 3 })]],
+      [0.1, (p) => {
+        FX.sprite(Art.thrust, p.dir * 56, 1, { z: 28, dir: p.dir, dur: 0.18, follow: p });
+        p.slash('cut3', 22, { mult: 1.35, x0: -10, x1: 104, dy: 24, kb: 150, stop: 0.07, shake: 3 });
+      }]],
   },
   atk4: {
     dur: 0.74, chain: 0.56, free: 0.56, air: [0.1, 0.31, 44],
-    poses: [[0.1, 'crouch', { squash: 0.94 }], [0.22, 'walk1', { lean: -9 }], [0.31, 'run1', { lean: 9 }], [0.6, 'crouch'], [1, 'walk0']],
+    poses: [[0.1, 'low', { squash: 0.94 }], [0.22, 'rise', { lean: -5 }], [0.31, 'lunge', { lean: 9 }], [0.6, 'low'], [1, 'guard']],
     cues: [[0.1, (p) => { p.push(170); Sound.swing(2); FX.dust(p.x, p.y, 2); }],
-      [0.25, (p) => { FX.sprite(Art.drop, p.dir * 20, 0, { z: 16, dir: p.dir, dur: 0.26, follow: p }); }],
+      [0.25, (p) => FX.play('finish', p.x + p.dir * 24, p.y + 1, { dir: p.dir })],
       [0.31, (p) => {
         p.vx *= 0.2;
         const at = { x: p.x + p.dir * 30, y: p.y, dir: p.dir };
@@ -82,43 +87,42 @@ const ACTIONS = {
         strike(p, { mult: 2.3, x0: -26, x1: 100, dy: 42, kb: 230, launch: 150, stop: 0.11, shake: 7, big: true, gain: 6 });
       }]],
   },
-  // 월영섬: 자세를 낮췄다가 달빛처럼 가로지르고, 지나온 자리에 뒤늦게 베기가 터진다.
+  // 월영섬: 자세를 낮췄다가 달빛처럼 가로지르고, 지나온 자리에 뒤늦게 칼자국이 터진다.
   skill1: {
-    dur: 0.72, chain: 0.5, free: 0.56, safe: true, poses: [[0.16, 'crouch'], [0.27, 'run0', { lean: 4 }], [1, 'stance']],
-    cues: [[0, (p) => { FX.sprite(Art.puffRing, p.x, p.y, { dur: 0.25, layer: 'ground' }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.45); }],
+    dur: 0.8, chain: 0.56, free: 0.62, safe: true, poses: [[0.16, 'low'], [0.27, 'lunge', { lean: 4 }], [0.56, 'stab'], [1, 'guard']],
+    cues: [[0, (p) => { FX.sprite(Art.puffRing, p.x, p.y, { dur: 0.25, layer: 'ground' }); FX.play('smoke', p.x, p.y, { layer: 'under' }); FX.light(p.x, p.y, 110, COLOR.violet, 0.3, 0.3); FX.darken(0.6); }],
       [0.16, (p) => {
         const x0 = p.x, foes = World.foes.filter((f) => !f.dead && (f.x - p.x) * p.dir > -14 && (f.x - p.x) * p.dir < 226 && Math.abs(f.y - p.y) < 34);
-        for (let i = 0; i < 7; i++) FX.ghost({ x: x0 + p.dir * i * 30, y: p.y, z: 0, dir: p.dir }, Art.ghost, 'run0', { lean: 4 }, 0.22 + i * 0.05);
+        for (let i = 0; i < 7; i++) FX.ghost({ x: x0 + p.dir * i * 30, y: p.y, z: 0, dir: p.dir }, Art.ghost, 'lunge', { lean: 4 }, 0.22 + i * 0.05);
         p.x += p.dir * 205; Arena.clampInside(p);
         const mid = (x0 + p.x) / 2;
-        FX.sprite(Art.moonline, mid, p.y + 1, { z: 24, dir: p.dir, dur: 0.36 });
+        FX.play('flash', mid, p.y + 1, { z: 27, dir: p.dir });
         FX.light(mid, p.y, 190, COLOR.violet, 0.35, 0.4);
         Sound.flash(); FX.shake = 4; p.vx = p.dir * 60;
         if (!foes.length) return;
         strike(p, { only: foes, mult: 0.7, kb: 10, stop: 0.09, gain: 0 });
-        for (let i = 0; i < 4; i++) FX.after(0.13 + i * 0.065, () => {
-          for (const f of foes) if (!f.dead) FX.sprite(Art.scars[i], f.x, f.y + 2, { z: 26, dir: p.dir, dur: 0.22 });
-          strike(p, { only: foes, mult: i === 3 ? 1.5 : 0.5, kb: i === 3 ? 190 : 10, launch: i === 3 ? 90 : 0, stop: i === 3 ? 0.09 : 0.025, shake: i === 3 ? 6 : 2, big: i === 3, gain: 0 });
-        });
+        FX.after(0.22, () => { FX.play('scars', mid, p.y + 2, { z: 27, dir: p.dir }); FX.light(mid, p.y, 200, COLOR.crimson, 0.5, 0.4); Sound.flash(); });
+        for (let i = 0; i < 5; i++) FX.after(0.24 + i * 0.055, () => strike(p, i === 4
+          ? { only: foes, mult: 1.6, kb: 190, launch: 90, stop: 0.09, shake: 6, big: true, gain: 0 }
+          : { only: foes, mult: 0.45, kb: 10, stop: 0.02, shake: 2, gain: 0 }));
       }]],
   },
-  // 흑야: 주변이 어두워지고 세 번 회전해 벤 뒤, 붉은 가시가 원을 그리며 솟는다.
+  // 흑야: 주변이 어두워지고 칼날 폭풍처럼 회전한 뒤, 핏빛 고리와 가시가 터져 나온다.
   skill2: {
-    dur: 1.34, chain: 1.14, free: 1.2, safe: true, air: [0.72, 0.9, 30],
-    poses: [[0.12, 'crouch'], [0.72, 'stance'], [0.9, 'walk1', { lean: -6 }], [1.2, 'crouch'], [1.4, 'stance']],
-    cues: [[0, (p) => { FX.darken(1.15); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.crimson, 1.2, 0.22); }],
-      ...[0.12, 0.32, 0.52].map((t, i) => [t, (p) => {
-        FX.wrap(i % 2 ? Art.ring2 : Art.ring, p.x, p.y, { z: 20 + i * 5, dir: p.dir, dur: 0.3 });
-        p.dir *= i === 1 ? -1 : 1; Sound.swing(i);
-        FX.light(p.x, p.y, 150, COLOR.violet, 0.2, 0.3);
-        strike(p, { r: 94, mult: 0.85, kb: 20, stop: 0.05, shake: 3, gain: 0 });
+    dur: 1.4, chain: 1.2, free: 1.24, safe: true, air: [0.76, 0.94, 30], spin: [0.12, 0.76],
+    poses: [[0.12, 'low'], [0.76, 'guard'], [0.94, 'rise', { lean: -4 }], [1.24, 'low'], [1.5, 'guard']],
+    cues: [[0, (p) => { FX.darken(1.2); Sound.dark(); FX.light(p.x, p.y, 200, COLOR.crimson, 1.2, 0.22); FX.play('smoke', p.x, p.y, { layer: 'under' }); }],
+      [0.1, (p) => FX.play('cyclone', p.x, p.y + 2, { dir: p.dir })],
+      ...[0.16, 0.29, 0.42, 0.55, 0.68].map((t, i) => [t, (p) => {
+        Sound.swing(i % 3); FX.light(p.x, p.y, 150, COLOR.violet, 0.2, 0.3);
+        strike(p, { r: 90, mult: 0.55, kb: 20, stop: 0.03, shake: 3, gain: 0 });
       }]),
-      [0.9, (p) => {
+      [0.94, (p) => {
         for (let ring = 0; ring < 3; ring++) {
           const n = 7 + ring * 4, r = 34 + ring * 30;
           for (let i = 0; i < n; i++) { const a = ((i + ring * 0.5) / n) * TAU, c = Math.cos(a), s = Math.sin(a); FX.spike(p.x + c * r, p.y + s * r * DEPTH, 22 + ring * 7 + rand(8), 8, c * 13, ring * 0.05, 0.6); }
         }
-        FX.sprite(Art.shock, p.x, p.y, { dur: 0.5, layer: 'ground' });
+        FX.play('nova', p.x, p.y); FX.sprite(Art.shock, p.x, p.y, { dur: 0.5, layer: 'ground' });
         FX.light(p.x, p.y, 240, COLOR.crimson, 0.5, 0.5); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.wine, COLOR.slate], 26);
         FX.flash = 0.5; Sound.slam(); FX.shake = 8;
         strike(p, { r: 116, mult: 2.6, kb: 260, launch: 190, stop: 0.13, shake: 9, big: true, gain: 0 });
@@ -145,7 +149,7 @@ class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     Object.assign(this, { lv: 1, exp: 0, maxHp: 120, hp: 120, maxMp: 100, mp: 60, atk: 14, crit: 0.15 });
-    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, sprint: false, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
+    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, sprint: false, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, face: 'side', cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
   }
   get need() { return 60 + (this.lv - 1) * 45; }
   push(v) { this.vx = this.dir * v; }
@@ -162,13 +166,14 @@ class Player extends Actor {
     }
   }
 
-  slash(frames, ox, z, spec) {
-    FX.sprite(frames, this.dir * ox, 1, { z, dir: this.dir, dur: 0.22, follow: this });
+  slash(name, ox, spec) {
+    FX.play(name, this.dir * ox, 1, { dir: this.dir, follow: this });
     FX.light(this.x + this.dir * 34, this.y, 96, COLOR.violet, 0.18, 0.25);
     strike(this, spec);
   }
 
   start(name) {
+    this.face = 'side';
     this.act = ACTIONS[name]; this.name = name; this.t = 0; this.cue = 0;
   }
 
@@ -194,7 +199,7 @@ class Player extends Actor {
       if (Math.abs(x) > 0.1) this.dir = Math.sign(x);
       this.start('dodge');
       this.vx = x * 520; this.vy = y * 520 * DEPTH; this.dodgeCd = 0.5; this.safe = 0.26; this.ghostT = 0;
-      FX.sprite(Art.puffRing, this.x, this.y, { dur: 0.24, layer: 'ground' }); FX.dust(this.x, this.y, 2);
+      FX.sprite(Art.puffRing, this.x, this.y, { dur: 0.24, layer: 'ground' }); FX.play('smoke', this.x, this.y); // 연막을 남기고 빠진다
       Sound.dodge();
       return;
     }
@@ -246,6 +251,10 @@ class Player extends Actor {
     while (this.cue < a.cues.length && this.t >= a.cues[this.cue][0]) { a.cues[this.cue++][1](this); if (this.act !== a) return; }
     const p = a.poses.find((q) => this.t < q[0]) || a.poses[a.poses.length - 1];
     this.pose = p[1]; this.opt = p[2] || {};
+    if (a.spin && this.t > a.spin[0] && this.t < a.spin[1]) { // 앞모습과 뒷모습을 번갈아 보여 회전시킨다
+      const k = ((this.t - a.spin[0]) / 0.045) | 0;
+      this.pose = k & 1 ? 'back0' : 'guard'; this.opt = {}; this.dir = k & 2 ? -1 : 1;
+    }
     if (a.safe) this.safe = Math.max(this.safe, 0.05);
     this.z = 0;
     if (a.air) { const u = (this.t - a.air[0]) / (a.air[1] - a.air[0]); if (u > 0 && u < 1) this.z = a.air[2] * 4 * u * (1 - u) ** 0.7 * 0.62; }
@@ -262,12 +271,15 @@ class Player extends Actor {
     const k = 1 - Math.exp(-dt * (mv.on ? 14 : 18));
     this.vx = lerp(this.vx, mv.x * speed, k); this.vy = lerp(this.vy, mv.y * speed * DEPTH, k);
     this.opt = {};
-    if (!mv.on) { this.stride = 0; this.pose = World.time % 1.5 < 0.85 ? 'idle0' : 'idle1'; return; }
+    const back = this.face === 'back';
+    if (!mv.on) { this.stride = 0; this.pose = (back ? 'back' : 'idle') + (World.time % 1.5 < 0.85 ? 0 : 1); return; }
+    this.face = Math.abs(mv.x) > 0.5 ? 'side' : mv.y < 0 ? 'back' : 'front';
     if (Math.abs(mv.x) > 0.15) this.dir = Math.sign(mv.x);
     const before = this.stride | 0;
     this.stride += dt * (fast ? 11 : 7.5);
     const i = (this.stride | 0) % 4;
-    if (fast) { this.pose = ['run0', 'run1', 'walk1', 'run1'][i]; this.opt = i === 2 ? { lean: 9 } : {}; }
+    if (this.face !== 'side') this.pose = (this.face === 'back' ? ['backL', 'back0', 'backR', 'back0'] : ['frontL', 'idle0', 'frontR', 'idle0'])[i];
+    else if (fast) { this.pose = ['run0', 'run1', 'walk1', 'run1'][i]; this.opt = i === 2 ? { lean: 9 } : {}; }
     else { this.pose = ['walk0', 'walk1', 'walk0', 'idle1'][i]; this.opt = i === 3 ? { lean: 2 } : {}; }
     this.bob = i & 1;
     if (fast && (this.stride | 0) !== before && i % 2 === 0) FX.dust(this.x - this.dir * 12, this.y);
@@ -382,7 +394,7 @@ class Shade extends Actor {
         break;
       }
       case 'ready':
-        this.pose = 'crouch'; this.vx *= 0.8; this.vy *= 0.8;
+        this.pose = 'low'; this.vx *= 0.8; this.vy *= 0.8;
         if (this.t < 0.25) face();
         if (this.t > (this.dash ? 0.62 : 0.5)) {
           this.set('swing'); this.hit = false; this.vx = this.dir * (this.dash ? 900 : 230);
@@ -392,8 +404,8 @@ class Shade extends Actor {
         }
         break;
       case 'swing': {
-        this.pose = 'run0';
-        if (this.dash && this.t < 0.14) FX.ghost(this, Art.ghostRed, 'run0', {}, 0.2);
+        this.pose = 'lunge';
+        if (this.dash && this.t < 0.14) FX.ghost(this, Art.ghostRed, 'lunge', {}, 0.2);
         const reach = (p.x - this.x) * this.dir;
         if (!this.hit && this.t < 0.14 && reach > -24 && reach < (this.dash ? 44 : 74) && Math.abs(dy) < 24) { this.hit = true; p.hurt(Math.round(this.power * rand(0.9, 1.1)), this.dir); }
         if (this.t > 0.26) { this.set('recover'); this.cd = rand(1, 1.8); this.poise = 0; }

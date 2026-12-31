@@ -2,7 +2,9 @@
 // 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
 
 const FRAME = { w: 80, h: 64, ax: 46, ay: 60 };
-const POSE = { idle0: 0, idle1: 1, walk0: 2, walk1: 3, run0: 4, run1: 5, crouch: 6, stance: 7 };
+// 앞의 8개는 원본 시트, 나머지는 tools/poses.mjs 에서 직접 찍은 포즈. 순서는 build_sprites.mjs 의 출력과 같다.
+const POSE = Object.fromEntries(('idle0 idle1 walk0 walk1 run0 run1 crouch stance back0 back1 backL backR frontL frontR ' +
+  'guard lunge low stab rise cut').split(' ').map((name, i) => [name, i]));
 
 const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
 const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];
@@ -193,47 +195,58 @@ function bakeLogo() {
   return bake(LOGO[0].length, LOGO.length, (x, y) => (LOGO[y][x] !== '#' ? null : x > 49 ? COLOR.crimson : y > 10 && bayer(x, y) < (y - 10) * 0.16 ? COLOR.silver : COLOR.moon));
 }
 
-function loadArt(src) {
+function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onerror = () => reject(new Error('캐릭터 이미지를 읽지 못했습니다: ' + src));
-    img.onload = () => {
-      Art.noir = outlined(img, '#61558f');
-      Art.flash = silhouette(img, COLOR.white);
-      Art.ghost = silhouette(img, '#6d5cc4');
-      Art.ghostRed = silhouette(img, COLOR.crimson);
-      // 대련 상대: 같은 캐릭터를 붉은 그림자로 물들인다.
-      const [shade, g] = makeCanvas(img.width, img.height);
-      g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
-      Art.shade = outlined(shade, '#e0385c');
-
-      Art.cut1 = bakeArc({ rx: 52, ry: 34, a0: -2.5, a1: 0.95, thick: 0.5, tilt: -0.12 });
-      Art.cut2 = bakeArc({ rx: 54, ry: 38, a0: 1.9, a1: -1.75, thick: 0.46, tilt: 0.1 });
-      Art.drop = bakeArc({ rx: 46, ry: 58, a0: -2.3, a1: 1.25, thick: 0.44 });
-      Art.ring = bakeArc({ rx: 92, ry: 42, a0: 2.7, a1: 2.7 - 6.1, thick: 0.34, frames: 8 });
-      Art.ring2 = bakeArc({ rx: 80, ry: 38, a0: 0.4, a1: 0.4 + 6.1, thick: 0.34, tilt: -0.22, frames: 8 });
-      Art.thrust = bakeLine({ len: 150, thick: 13 });
-      Art.moonline = bakeLine({ len: 250, thick: 17, frames: 9 });
-      Art.scars = [-0.7, 0.45, 1.25, -1.2, 0.1].map((angle) => bakeLine({ len: 92, thick: 8, angle }));
-      Art.redcut = bakeArc({ rx: 52, ry: 34, a0: -2.5, a1: 0.95, thick: 0.5, pal: PAL_BLOOD });
-      Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
-      Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
-      Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
-      Art.redBurst = bakeBurst(22, 9, ['#ffe3de', COLOR.ember, COLOR.crimson]);
-      Art.shock = bakeRing(72, 15, [COLOR.white, COLOR.silver, COLOR.crimson]);
-      Art.puffRing = bakeRing(30, 6, [COLOR.silver, COLOR.slate, COLOR.dusk], 6);
-      Art.dust = [0, 1, 2].map(() => bakeDust());
-      Art.dummy = bakeDummy(false);
-      Art.dummyArmor = bakeDummy(true);
-      Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
-      Art.lamp = bakeLamp();
-      Art.logo = bakeLogo();
-      resolve();
-    };
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('이미지를 읽지 못했습니다: ' + src));
     img.src = src;
   });
+}
+
+// Leira PixelFX 시트를 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
+async function loadEffects() {
+  Art.fx = {};
+  await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {
+    const img = await loadImage(e.src);
+    const frames = Array.from({ length: e.n }, (_, i) => {
+      const [c, g] = makeCanvas(e.w, e.h);
+      g.drawImage(img, -(i % e.cols) * e.w, -Math.floor(i / e.cols) * e.h);
+      c.ax = e.ax; c.ay = e.ay;
+      return c;
+    });
+    Art.fx[name] = { frames, dur: e.n / e.fps };
+  }));
+}
+
+async function loadArt(src) {
+  const img = await loadImage(src);
+  await loadEffects();
+  Art.noir = outlined(img, '#61558f');
+  Art.flash = silhouette(img, COLOR.white);
+  Art.ghost = silhouette(img, '#6d5cc4');
+  Art.ghostRed = silhouette(img, COLOR.crimson);
+  // 대련 상대: 같은 캐릭터를 붉은 그림자로 물들인다.
+  const [shade, g] = makeCanvas(img.width, img.height);
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
+  Art.shade = outlined(shade, '#e0385c');
+
+  Art.thrust = bakeLine({ len: 120, thick: 9 });
+  Art.redcut = bakeArc({ rx: 52, ry: 34, a0: -2.5, a1: 0.95, thick: 0.5, pal: PAL_BLOOD });
+  Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
+  Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
+  Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
+  Art.redBurst = bakeBurst(22, 9, ['#ffe3de', COLOR.ember, COLOR.crimson]);
+  Art.shock = bakeRing(72, 15, [COLOR.white, COLOR.silver, COLOR.crimson]);
+  Art.puffRing = bakeRing(30, 6, [COLOR.silver, COLOR.slate, COLOR.dusk], 6);
+  Art.dust = [0, 1, 2].map(() => bakeDust());
+  Art.dummy = bakeDummy(false);
+  Art.dummyArmor = bakeDummy(true);
+  Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
+  Art.lamp = bakeLamp();
+  Art.logo = bakeLogo();
 }
 
 // 캐릭터 한 프레임. lean 은 발을 고정한 채 상체를 기울이는 도트 단위 값이다.

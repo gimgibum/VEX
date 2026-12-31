@@ -10,14 +10,11 @@ const FX = {
     this.shake = this.flash = this.dark = this.darkT = 0;
   },
   after(t, fn) { this.later.push({ t, fn }); },
-  // half: 'back' 은 그림의 위쪽 절반만 캐릭터 뒤에, 'front' 는 아래쪽 절반만 앞에 그린다.
-  sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', half = null, follow = null } = {}) {
-    this.sprites.push({ frames, x, y, z, dir, dur, layer, half, follow, t: 0 });
+  sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', follow = null } = {}) {
+    this.sprites.push({ frames, x, y, z, dir, dur, layer, follow, t: 0 });
   },
-  wrap(frames, x, y, o = {}) {
-    this.sprite(frames, x, y, { ...o, half: 'back', layer: 'under' });
-    this.sprite(frames, x, y, { ...o, half: 'front' });
-  },
+  // Leira PixelFX 이펙트를 원래 속도로 재생한다.
+  play(name, x, y, o = {}) { const e = Art.fx[name]; this.sprite(e.frames, x, y, { dur: e.dur, ...o }); },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
     for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-2, 3), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
@@ -57,11 +54,8 @@ const FX = {
       if (s.layer !== layer) continue;
       const c = s.frames[Math.min(s.frames.length - 1, ((s.t / s.dur) * s.frames.length) | 0)];
       const o = s.follow, x = Math.round((o ? o.x : 0) + s.x - cam.x), y = Math.round((o ? o.y - o.z : 0) + s.y - s.z - cam.y);
-      const w = c.width, h = c.height, m = h >> 1;
       g.save(); g.translate(x, y); if (s.dir < 0) g.scale(-1, 1);
-      if (s.half === 'back') g.drawImage(c, 0, 0, w, m, -(w >> 1), -m, w, m);
-      else if (s.half === 'front') g.drawImage(c, 0, m, w, h - m, -(w >> 1), 0, w, h - m);
-      else g.drawImage(c, -(w >> 1), -m);
+      g.drawImage(c, -(c.ax ?? c.width >> 1), -(c.ay ?? c.height >> 1));
       g.restore();
     }
   },

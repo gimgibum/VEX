@@ -4,6 +4,7 @@
 // 포즈별로 격자 위상을 찾은 뒤 칸마다 대표색 하나를 뽑는다.
 import { fileURLToPath } from 'node:url';
 import { readPNG, writePNG } from './png.mjs';
+import { extraPoses } from './poses.mjs';
 
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 const src = readPNG(at('assets/source/noir_sheet.png'));
@@ -81,5 +82,19 @@ for (let y = 0; y < sheet.h; y++) for (let x = 0; x < sheet.w; x++) {
   if (alpha(x, y) && n < 2) sheet.data[(y * sheet.w + x) * 4 + 3] = 0;
 }
 
-writePNG(at('assets/sprites/noir.png'), sheet);
-console.log('assets/sprites/noir.png', sheet.w + 'x' + sheet.h, POSES.map((p) => p.name).join(' '));
+// 직접 찍은 포즈를 뒤에 이어 붙인다.
+const base = Object.fromEntries(POSES.map((p, n) => {
+  const buf = Buffer.alloc(OUT.w * OUT.h * 4);
+  for (let y = 0; y < OUT.h; y++) sheet.data.copy(buf, y * OUT.w * 4, (y * sheet.w + n * OUT.w) * 4, (y * sheet.w + (n + 1) * OUT.w) * 4);
+  return [p.name, buf];
+}));
+const all = { ...base };
+for (const [name, frame] of Object.entries(extraPoses(base, OUT.w, OUT.h))) all[name] = frame.data;
+const names = Object.keys(all);
+const full = { w: OUT.w * names.length, h: OUT.h, data: Buffer.alloc(OUT.w * names.length * OUT.h * 4) };
+names.forEach((name, n) => {
+  for (let y = 0; y < OUT.h; y++) all[name].copy(full.data, (y * full.w + n * OUT.w) * 4, y * OUT.w * 4, (y + 1) * OUT.w * 4);
+});
+
+writePNG(at('assets/sprites/noir.png'), full);
+console.log('assets/sprites/noir.png', full.w + 'x' + full.h, names.join(' '));
