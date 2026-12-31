@@ -15,12 +15,14 @@
 | 회피 | Q 또는 마우스 오른쪽 버튼. 공격이 나오는 순간에 맞추면 적이 느려지고 마나를 얻습니다 |
 | 달리기 | Shift를 누른 채 이동 |
 | 쌍단검 4연속 공격 | J, Z 또는 마우스 왼쪽 버튼. 누르고 있으면 이어집니다 |
-| 월영섬 (마나 20, 3초). 대쉬 베기. 적을 뚫고 지나가며 베고, 뒤늦게 칼자국이 터집니다 | K 또는 X |
-| 흑야 (마나 40, 9초). 회전 베기. 등 뒤에 검은 구멍을 열어 주위의 적을 끌어들인 뒤 크게 베어 날립니다 | L |
-| 궁극기 혈월, BLOOD MOON (마나 60, 20초). 붉은 달 아래에서 돌진해 거대한 초승달로 회전 베기를 하고, 바닥에서 붉은색과 보라색 기둥을 솟구치게 합니다 | I |
+| 월영섬 (마나 20, 3초). 대쉬 베기. 바라보는 쪽의 적을 뚫고 지나가며 베고, 뒤늦게 칼자국이 터집니다 | K 또는 X |
+| 흑야 (마나 40, 9초). 회전 베기. 등 뒤에 검은 구멍을 열어 주위의 적을 끌어들인 뒤 바라보는 쪽으로 크게 베어 날립니다 | L |
+| 궁극기 혈월, BLOOD MOON (마나 60, 20초). 붉은 달 아래에서 바라보는 쪽으로 돌진해 거대한 초승달로 회전 베기를 하고, 바닥에서 붉은색과 보라색 기둥을 솟구치게 합니다 | I |
 | 대련 상대 켜기/끄기 | T |
 | 훈련장 초기화 / 전체 화면 / 음소거 / 도움말 | R / F / M / H |
 | 설정 | Esc |
+
+공격과 스킬은 여덟 방향으로 나갑니다. 마우스로 공격하면 **커서가 있는 쪽**, 키보드로 공격하거나 스킬을 쓰면 **누르고 있는 이동 방향**, 아무것도 누르지 않으면 **보고 있는 쪽**입니다. 자동으로 적을 노리거나 따라붙지 않으므로, 방향이나 거리가 어긋나면 빗나갑니다.
 
 대련 상대의 등 뒤를 기본 공격으로 치면 **BACKSTAB**이 떠서 반드시 치명타가 됩니다. 상대가 공격하는 순간 회피로 뒤로 빠져나간 다음 노리세요.
 
@@ -49,7 +51,7 @@
 | `assets/effects` | pixelfx.io에서 가져와 게임 색에 맞춘 이펙트 시트. 연기(`smoke`)만 Leira PixelFX입니다 |
 | `tools/build_sprites.mjs` | 원본 시트에서 프레임을 골라 게임용 도트 시트(`assets/sprites/noir.png`)로 변환 |
 | `tools/cut.mjs` | 한 프레임을 잘라 검은 배경을 지우고 도트를 줄입니다 |
-| `tools/build_effects.mjs` | 내보낸 이펙트를 게임용 시트로 변환 |
+| `tools/build_effects.mjs` | pixelfx.io와 Leira 이펙트를 게임용 시트로 변환 |
 
 게임은 외부 라이브러리 없이 HTML5 Canvas와 JavaScript로만 만들었습니다. 시트를 다시 만들 때만 Node.js가 필요합니다.
 
@@ -59,20 +61,15 @@ node tools/build_sprites.mjs
 
 ## 이펙트 바꾸기
 
-[pixelfx.io](https://pixelfx.io/effects/) 이펙트는 명령으로 바로 뽑을 수 있습니다.
+[pixelfx.io](https://pixelfx.io/effects/) 저장소를 받아 두고, `tools/build_effects.mjs`의 `LIST`에 이펙트 이름, 프레임 범위, 속도, 색을 적은 다음 실행합니다. 필요한 이펙트를 그려서 시트까지 한 번에 만듭니다.
 
 ```
 git clone https://github.com/patch-gg/pixelfx
-cd pixelfx
-node tools/render.mjs impacts/hit-spark --sheet
+node tools/build_effects.mjs <pixelfx 폴더> <Leira 압축을 푼 폴더>
 ```
 
-이렇게 하면 `pixelfx/records` 폴더에 시트가 생깁니다. [Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx) 이펙트는 앱에서 "게임용 저장 (ZIP)"으로 내보낸 뒤 압축을 풉니다.
+`turn`을 적은 이펙트는 옆, 앞쪽 대각선, 앞, 뒤쪽 대각선, 뒤의 다섯 방향 프레임이 따로 만들어집니다. 왼쪽은 게임에서 좌우로 뒤집습니다. 한 번 그린 이펙트는 `<pixelfx 폴더>/records/noir`에 남으니, 원본에 넘기는 `opts`를 바꿨다면 그 안의 같은 이름 폴더를 지우고 다시 실행하세요.
 
-그다음 `tools/build_effects.mjs`의 `LIST`에 이펙트, 프레임 범위, 속도, 색을 적고 실행합니다. 폴더에 없는 이펙트는 지금 시트를 그대로 둡니다.
-
-```
-node tools/build_effects.mjs <pixelfx/records 폴더> <Leira 압축을 푼 폴더>
-```
+[Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx) 이펙트는 앱에서 "게임용 저장 (ZIP)"으로 내보낸 뒤 압축을 풉니다. 넘기지 않은 쪽의 이펙트는 지금 시트를 그대로 둡니다.
 
 두 곳의 이펙트 모두 상업용 게임에 쓸 수 있습니다. pixelfx.io는 MIT 라이선스라서 게임을 배포할 때 `assets/effects/LICENSE-pixelfx.txt`를 함께 넣어야 합니다. Leira PixelFX의 조건은 `assets/effects/LICENSE-Leira-PixelFX.txt`에 있습니다.

@@ -10,19 +10,23 @@ const FX = {
     this.shake = this.flash = this.dark = this.darkT = 0;
   },
   after(t, fn) { this.later.push({ t, fn }); },
+  // layer: ground 바닥, under 모두의 뒤, over 모두의 앞. 인물을 주면 그 인물 바로 뒤에 그린다
   sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', follow = null, fade = 0 } = {}) {
     this.sprites.push({ frames, x, y, z, dir, dur, layer, follow, fade, t: 0 });
   },
   // assets/effects 의 이펙트를 원래 속도로 재생한다.
-  play(name, x, y, o = {}) { const e = Art.fx[name]; this.sprite(e.frames, x, y, { dur: e.dur, ...o }); },
+  play(name, x, y, { face = 'S', ...o } = {}) { const e = Art.fx[name]; this.sprite(e.faces[face] || e.faces.S, x, y, { dur: e.dur, ...o }); },
+  // 방향이 있는 이펙트. v: 여덟 방향 중 하나(DIRS), ahead: 그쪽으로 떨어진 거리
+  aim(name, a, v, ahead = 0, o = {}) { this.play(name, a.x + v.x * ahead, a.y + v.y * ahead * DEPTH + 1, { face: v.face, dir: v.dir || a.dir, ...o }); },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
     for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-2, 3), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
   },
-  sparks(x, y, z, dir, n, colors, power = 1) {
+  sparks(x, y, z, d, n, colors, power = 1) { // d: 튀는 방향 { x, y }
+    const base = Math.atan2(d.y, d.x);
     for (let i = 0; i < n; i++) {
-      const a = rand(-0.9, 0.9), v = rand(70, 260) * power;
-      this.parts.push({ x, y, z, vx: Math.cos(a) * v * dir, vy: rand(-26, 26), vz: Math.sin(a) * v * 0.7 + rand(20, 90), g: 420, life: rand(0.2, 0.55), t: 0, color: pick(colors), streak: rand() < 0.55 });
+      const a = base + rand(-0.6, 0.6), v = rand(50, 240) * power;
+      this.parts.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * DEPTH, vz: rand(-0.4, 0.6) * v + rand(20, 80), g: 420, life: rand(0.2, 0.55), t: 0, color: pick(colors), streak: rand() < 0.55 });
     }
   },
   debris(x, y, colors, n) {
@@ -49,16 +53,14 @@ const FX = {
     this.dark = lerp(this.dark, this.darkT > 0 ? 1 : 0, 1 - Math.exp(-dt * 12));
   },
 
-  drawSprites(g, cam, layer) {
-    for (const s of this.sprites) {
-      if (s.layer !== layer) continue;
-      const c = s.frames[Math.min(s.frames.length - 1, ((s.t / s.dur) * s.frames.length) | 0)];
-      const o = s.follow, x = Math.round((o ? o.x : 0) + s.x - cam.x), y = Math.round((o ? o.y - o.z : 0) + s.y - s.z - cam.y);
-      g.save(); g.translate(x, y); if (s.dir < 0) g.scale(-1, 1);
-      if (s.fade) g.globalAlpha = clamp(Math.ceil((Math.min(s.t, s.dur - s.t) / s.fade) * 4) / 4, 0, 1); // 나타나고 사라지는 데 걸리는 시간
-      g.drawImage(c, -(c.ax ?? c.width >> 1), -(c.ay ?? c.height >> 1));
-      g.restore();
-    }
+  drawSprites(g, cam, layer) { for (const s of this.sprites) if (s.layer === layer) this.drawSprite(g, cam, s); },
+  drawSprite(g, cam, s) {
+    const c = s.frames[Math.min(s.frames.length - 1, ((s.t / s.dur) * s.frames.length) | 0)];
+    const o = s.follow, x = Math.round((o ? o.x : 0) + s.x - cam.x), y = Math.round((o ? o.y - o.z : 0) + s.y - s.z - cam.y);
+    g.save(); g.translate(x, y); if (s.dir < 0) g.scale(-1, 1);
+    if (s.fade) g.globalAlpha = clamp(Math.ceil((Math.min(s.t, s.dur - s.t) / s.fade) * 4) / 4, 0, 1); // 나타나고 사라지는 데 걸리는 시간
+    g.drawImage(c, -(c.ax ?? c.width >> 1), -(c.ay ?? c.height >> 1));
+    g.restore();
   },
   drawGhosts(g, cam) {
     for (const s of this.ghosts) drawFrame(g, s.sheet, s.pose, s.x - cam.x, s.y - s.z - cam.y, s.dir, { ...s.opt, alpha: 0.55 * (1 - s.t / s.life) });

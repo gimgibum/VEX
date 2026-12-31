@@ -169,18 +169,21 @@ function loadImage(src) {
   });
 }
 
-// 이펙트 시트를 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
+// 이펙트 시트를 방향별, 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
 async function loadEffects() {
   Art.fx = {};
   await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {
-    const img = await loadImage(e.src);
-    const frames = Array.from({ length: e.n }, (_, i) => {
-      const [c, g] = makeCanvas(e.w, e.h);
-      g.drawImage(img, -(i % e.cols) * e.w, -Math.floor(i / e.cols) * e.h);
-      c.ax = e.ax; c.ay = e.ay;
-      return c;
-    });
-    Art.fx[name] = { frames, dur: e.n / e.fps };
+    const img = await loadImage(e.src), faces = {};
+    for (const face in e.faces) {
+      const [top, w, h, ax, ay, cols] = e.faces[face];
+      faces[face] = Array.from({ length: e.n }, (_, i) => {
+        const [c, g] = makeCanvas(w, h);
+        g.drawImage(img, -(i % cols) * w, -top - Math.floor(i / cols) * h);
+        c.ax = ax; c.ay = ay;
+        return c;
+      });
+    }
+    Art.fx[name] = { faces, dur: e.n / e.fps };
   }));
 }
 

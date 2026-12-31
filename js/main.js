@@ -1,7 +1,7 @@
 'use strict';
 // 화면 크기, 게임 흐름, 그리기 순서
 
-const View = { canvas: null, g: null, w: 480, h: 270, cam: { x: 0, y: 0 }, fx: 0, fy: 0, vignette: null };
+const View = { canvas: null, g: null, w: 480, h: 270, cam: { x: 0, y: 0 }, unit: 1, fx: 0, fy: 0, vignette: null };
 const Game = { mode: 'title', intro: 0, acc: 0, last: 0 };
 const STEP = 1 / 60;
 
@@ -9,7 +9,7 @@ const STEP = 1 / 60;
 function resize() {
   const dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   const scale = Math.max(1, Math.round(Math.min(H / 262, W / 400)));
-  View.w = Math.ceil(W / scale); View.h = Math.ceil(H / scale);
+  View.w = Math.ceil(W / scale); View.h = Math.ceil(H / scale); View.unit = scale / dpr; // 게임 도트 하나의 화면 크기
   const c = View.canvas;
   c.width = View.w; c.height = View.h;
   c.style.width = (View.w * scale) / dpr + 'px'; c.style.height = (View.h * scale) / dpr + 'px';
@@ -27,7 +27,7 @@ function resetArena() {
   World.foes = [new Dummy(96, 0), new Dummy(230, -56), new Dummy(262, 6, true), new Dummy(230, 68), new Dummy(-190, 34)];
   World.sparring = false; World.combo = World.comboDmg = World.best = World.total = 0; World.log.length = 0; World.slow = World.stop = 0;
   const p = World.player;
-  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = false; p.dir = p.turn = 1; p.face = 'side'; p.hp = p.maxHp; p.mp = p.maxMp; for (const k in p.cd) p.cd[k] = 0; p.downT = p.hurtT = 0; }
+  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = false; p.turn = 1; p.turnTo(DIRS[0]); p.hp = p.maxHp; p.mp = p.maxMp; for (const k in p.cd) p.cd[k] = 0; p.downT = p.hurtT = 0; }
 }
 
 let toastTimer = 0;
@@ -76,7 +76,7 @@ function update(dt) {
 function camera(dt) {
   const p = World.player, k = 1 - Math.exp(-dt * 5.5);
   const lx = Arena.hw + 40 - View.w / 2, ly = Arena.hh + 46 - View.h / 2;
-  const tx = clamp(p.x + p.dir * 26, -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - 22, -Math.max(0, ly), Math.max(0, ly));
+  const tx = clamp(p.x + p.look.x * 26, -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - 22 + p.look.y * 12, -Math.max(0, ly), Math.max(0, ly));
   View.fx = lerp(View.fx, tx, k); View.fy = lerp(View.fy, ty, k);
   const s = FX.shake;
   View.cam.x = Math.round(View.fx - View.w / 2 + (s ? rand(-s, s) : 0));
@@ -89,7 +89,7 @@ function render(dt) {
   const { g, w, h, cam } = View, p = World.player, t = World.time;
   g.fillStyle = COLOR.ink; g.fillRect(0, 0, w, h);
 
-  const lights = [{ x: p.x + p.dir * 10, y: p.y, r: 92, color: COLOR.violet, glow: 0.07 }];
+  const lights = [{ x: p.x + p.look.x * 10, y: p.y + p.look.y * 6, r: 92, color: COLOR.violet, glow: 0.07 }];
   for (const l of Arena.lamps) lights.push({ x: l.x, y: l.y, r: 88 + (Math.sin(t * 7 + l.seed) > 0.6 ? 8 : 0), color: COLOR.violet, glow: 0.16 });
   for (const l of FX.lights) { const k = 1 - l.t / l.dur; lights.push({ x: l.x, y: l.y, r: l.r * (0.45 + 0.55 * k), color: l.color, glow: l.glow * k }); }
   Arena.draw(g, cam, lights, t);
@@ -103,7 +103,7 @@ function render(dt) {
   FX.drawGhosts(g, cam);
   FX.drawSprites(g, cam, 'under');
 
-  const items = [p, ...World.foes, ...FX.spikes.map((s) => ({ y: s.y, draw: () => FX.drawSpike(g, cam, s) })), ...Arena.lamps.map((l) => ({ y: l.y, draw: () => Arena.drawLamp(g, l, cam, t) }))];
+  const items = [p, ...World.foes, ...FX.sprites.filter((s) => s.layer instanceof Actor).map((s) => ({ y: s.layer.y - 0.5, draw: () => FX.drawSprite(g, cam, s) })), ...FX.spikes.map((s) => ({ y: s.y, draw: () => FX.drawSpike(g, cam, s) })), ...Arena.lamps.map((l) => ({ y: l.y, draw: () => Arena.drawLamp(g, l, cam, t) }))];
   items.sort((a, b) => a.y - b.y || (a === p) - (b === p)); // 같은 줄이면 플레이어가 앞
   for (const it of items) it.draw(g, cam);
 
