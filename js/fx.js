@@ -13,7 +13,7 @@ const FX = {
   sprite(frames, x, y, { z = 0, dir = 1, dur = 0.24, layer = 'over', follow = null } = {}) {
     this.sprites.push({ frames, x, y, z, dir, dur, layer, follow, t: 0 });
   },
-  // Leira PixelFX 이펙트를 원래 속도로 재생한다.
+  // assets/effects 의 이펙트를 원래 속도로 재생한다.
   play(name, x, y, o = {}) { const e = Art.fx[name]; this.sprite(e.frames, x, y, { dur: e.dur, ...o }); },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {

@@ -57,6 +57,8 @@ const Sound = {
     this.tone('square', big ? 170 : 240, 50, big ? 0.6 : 0.3, big ? 0.2 : 0.09);
   },
   slam() { this.tone('sine', 150, 32, 1.4, 0.42); this.hiss(700, 90, 1.1, 0.36, 0.5); },
+  jump() { this.hiss(700, 1900, 0.28, 0.12, 0.9); this.tone('triangle', 260, 420, 0.18, 0.1); },
+  land() { this.hiss(900, 160, 0.45, 0.12, 0.6); this.tone('sine', 120, 50, 0.4, 0.1); },
   dodge() { this.hiss(500, 2400, 0.4, 0.18, 0.8); },
   just() { this.tone('triangle', 1320, 1980, 0.5, 0.5); this.tone('sine', 660, 640, 0.4, 0.6); },
   flash() { this.hiss(5200, 1200, 0.7, 0.3, 2.5); this.tone('sawtooth', 1800, 220, 0.16, 0.22); },

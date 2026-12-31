@@ -4,7 +4,7 @@
 const FRAME = { w: 80, h: 64, ax: 46, ay: 60 };
 // 앞의 8개는 원본 시트, 나머지는 tools/poses.mjs 에서 직접 찍은 포즈. 순서는 build_sprites.mjs 의 출력과 같다.
 const POSE = Object.fromEntries(('idle0 idle1 walk0 walk1 run0 run1 crouch stance back0 back1 backL backR frontL frontR ' +
-  'guard lunge low stab rise cut').split(' ').map((name, i) => [name, i]));
+  'guard lunge low stab rise cut diagF diagFA diagFB diagB diagBA diagBB leap fall airguard backAir frontAir sneak0 sneak1 squatB squatBL squatBR squatF squatFL squatFR').split(' ').map((name, i) => [name, i]));
 
 const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
 const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];
@@ -204,7 +204,7 @@ function loadImage(src) {
   });
 }
 
-// Leira PixelFX 시트를 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
+// 이펙트 시트를 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
 async function loadEffects() {
   Art.fx = {};
   await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {

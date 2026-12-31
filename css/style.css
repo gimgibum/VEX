@@ -35,6 +35,7 @@ body {
 #stick { left: calc(22px + env(safe-area-inset-left)); width: 124px; height: 124px; border-radius: 50%; background: #1c152cb0; border: 2px solid #6a5d94; touch-action: none; }
 #stick i { position: absolute; inset: 36px; border-radius: 50%; background: #8b78e8; pointer-events: none; }
 #buttons { right: calc(18px + env(safe-area-inset-right)); width: 212px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 10px; }
+#buttons i { flex-basis: 100%; margin-top: -10px; }
 #buttons button { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #6a5d94; background: #1c152cd0; color: #e6e8ff; font: inherit; touch-action: none; }
 #buttons button.main { width: 84px; height: 84px; border-color: #dc2a50; font-size: 16px; }
 #buttons button:active { background: #40366a; }

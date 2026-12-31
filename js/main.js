@@ -26,7 +26,7 @@ function resetArena() {
   World.foes = [new Dummy(96, 0), new Dummy(230, -56), new Dummy(262, 6, true), new Dummy(230, 68), new Dummy(-190, 34)];
   World.sparring = false; World.combo = World.comboDmg = World.best = World.total = 0; World.log.length = 0; World.slow = World.stop = 0;
   const p = World.player;
-  if (p) { p.x = p.y = p.z = p.vx = p.vy = 0; p.act = null; p.dir = 1; p.hp = p.maxHp; p.mp = p.maxMp; p.cd.skill1 = p.cd.skill2 = 0; p.downT = p.hurtT = 0; }
+  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = p.low = false; p.dir = 1; p.hp = p.maxHp; p.mp = p.maxMp; p.cd.skill1 = p.cd.skill2 = 0; p.downT = p.hurtT = 0; }
 }
 
 let toastTimer = 0;
@@ -55,6 +55,7 @@ function update(dt) {
   if (Input.take('help')) document.body.classList.toggle('nohelp');
   if (Input.take('reset')) { resetArena(); toast('훈련장을 초기화했습니다'); }
   if (Input.take('spar')) toggleSpar();
+  if (Input.take('full')) toggleFullscreen().catch(() => toast('이 화면에서는 전체 화면을 쓸 수 없습니다'));
 
   FX.shake = Math.max(0, FX.shake - dt * 22);
   if (World.stop > 0) { World.stop -= dt; return; }

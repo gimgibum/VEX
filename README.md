@@ -10,16 +10,20 @@
 
 | 동작 | 키 |
 | --- | --- |
-| 이동 | WASD 또는 방향키 |
-| 달리기 | Shift (회피 직후 방향키를 유지해도 달립니다) |
+| 이동 (여덟 방향) | WASD |
+| 점프 | Space. 공중에서 공격하면 회전 베기가 나갑니다 |
+| 앉기 | Ctrl 또는 C를 누르는 동안. 앉아서 공격하면 단검을 빠르게 찌릅니다 |
+| 회피 | Shift 또는 마우스 오른쪽 버튼. 공격이 나오는 순간에 맞추면 적이 느려지고 마나를 얻습니다 |
+| 달리기 | Shift를 누른 채 이동 |
 | 쌍단검 4연속 공격 | J, Z 또는 마우스 왼쪽 버튼. 누르고 있으면 이어집니다 |
 | 월영섬 (마나 20). 연막을 남기고 적을 꿰뚫고 지나갑니다 | K 또는 X |
-| 흑야 (마나 45). 회전 베기로 주위를 모두 벱니다 | L 또는 C |
-| 회피 | Space. 공격이 나오는 순간에 맞추면 적이 느려지고 마나를 얻습니다 |
+| 흑야 (마나 45). 회전 베기로 주위를 모두 벱니다 | L |
 | 대련 상대 켜기/끄기 | T |
-| 훈련장 초기화 / 소리 / 도움말 | R / M / H |
+| 훈련장 초기화 / 전체 화면 / 소리 / 도움말 | R / F / M / H |
 
 대련 상대의 등 뒤를 기본 공격으로 치면 **BACKSTAB**이 떠서 반드시 치명타가 됩니다. 상대가 공격하는 순간 회피로 뒤로 빠져나간 다음 노리세요.
+
+앉은 채 W를 누르면 브라우저가 Ctrl+W(탭 닫기)로 받아들입니다. 닫기 전에 확인 창이 뜨며, Chrome과 Edge에서는 F로 전체 화면을 켜면 이 단축키가 게임 안에서만 동작합니다.
 
 터치 기기에서는 화면에 조이스틱과 버튼이 나타납니다. 스킬 이름과 수치는 임시입니다.
 
@@ -37,10 +41,10 @@
 | `js/actors.js` | 플레이어, 허수아비, 대련 상대. 공격 타이밍과 피해량은 `ACTIONS` 표에 있습니다 |
 | `js/hud.js`, `js/main.js` | 화면 정보, 게임 흐름과 그리기 순서 |
 | `assets/source` | 원본 캐릭터 시트 |
-| `assets/effects` | Leira PixelFX에서 내보내 게임 색에 맞춘 이펙트 시트 |
+| `assets/effects` | pixelfx.io와 Leira PixelFX에서 가져와 게임 색에 맞춘 이펙트 시트 |
 | `tools/build_sprites.mjs` | 원본 시트를 게임용 도트 시트(`assets/sprites/noir.png`)로 변환 |
-| `tools/poses.mjs` | 원본 시트에 없는 포즈. 뒷모습, 앞뒤 걸음, 쌍단검 공격을 도트로 찍습니다 |
-| `tools/build_effects.mjs` | Leira PixelFX 내보내기를 게임용 이펙트 시트로 변환 |
+| `tools/poses.mjs` | 원본 시트에 없는 포즈. 뒷모습, 앞뒤와 대각선 걸음, 점프, 앉기, 쌍단검 공격을 도트로 찍습니다 |
+| `tools/build_effects.mjs` | 내보낸 이펙트를 게임용 시트로 변환 |
 
 게임은 외부 라이브러리 없이 HTML5 Canvas와 JavaScript로만 만들었습니다. 시트를 다시 만들 때만 Node.js가 필요합니다.
 
@@ -50,9 +54,20 @@ node tools/build_sprites.mjs
 
 ## 이펙트 바꾸기
 
-1. [Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx)에서 이펙트를 고르고 "게임용 저장 (ZIP)"으로 내보냅니다.
-2. 받은 ZIP들을 한 폴더 안에 각각 풉니다.
-3. `tools/build_effects.mjs`의 `LIST`에서 쓸 이펙트, 프레임 범위, 속도, 색을 정합니다.
-4. `node tools/build_effects.mjs <ZIP을 푼 폴더>`를 실행합니다.
+[pixelfx.io](https://pixelfx.io/effects/) 이펙트는 명령으로 바로 뽑을 수 있습니다.
 
-베기, 회전 베기, 연막 이펙트는 Leira PixelFX로 만들었습니다. 내보낸 이펙트는 상업용 게임에도 쓸 수 있으며, 조건은 `assets/effects/LICENSE-Leira-PixelFX.txt`에 있습니다.
+```
+git clone https://github.com/patch-gg/pixelfx
+cd pixelfx
+node tools/render.mjs melee/spin-slash --sheet
+```
+
+이렇게 하면 `pixelfx/records` 폴더에 시트가 생깁니다. [Leira PixelFX](https://github.com/Leira-Studio/leira-pixelfx) 이펙트는 앱에서 "게임용 저장 (ZIP)"으로 내보낸 뒤 압축을 풉니다.
+
+그다음 `tools/build_effects.mjs`의 `LIST`에 이펙트, 프레임 범위, 속도, 색을 적고 실행합니다. 폴더에 없는 이펙트는 지금 시트를 그대로 둡니다.
+
+```
+node tools/build_effects.mjs <pixelfx/records 폴더> <Leira 압축을 푼 폴더>
+```
+
+두 곳의 이펙트 모두 상업용 게임에 쓸 수 있습니다. pixelfx.io는 MIT 라이선스라서 게임을 배포할 때 `assets/effects/LICENSE-pixelfx.txt`를 함께 넣어야 합니다. Leira PixelFX의 조건은 `assets/effects/LICENSE-Leira-PixelFX.txt`에 있습니다.

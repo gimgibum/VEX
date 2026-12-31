@@ -30,14 +30,15 @@ function strike(p, spec) {
     const behind = f instanceof Shade && !spec.only && !spec.r && f.dir === p.dir; // 등 뒤를 노린 공격은 반드시 치명타
     const crit = behind || rand() < p.crit;
     const dmg = Math.round(p.atk * spec.mult * rand(0.9, 1.1) * (crit ? 1.7 : 1));
-    if (behind) FX.text('BACKSTAB', f.x, f.y, 88, COLOR.ember);
+    if (behind) { FX.text('BACKSTAB', f.x, f.y, 88, COLOR.ember); FX.play('cross', f.x - p.dir * 22, f.y + 2, { dir: p.dir }); }
     const dir = spec.r ? Math.sign(f.x - p.x) || p.dir : p.dir;
     const big = spec.big || crit;
     f.hurt(dmg, dir, spec);
     World.record(dmg);
     p.mp = Math.min(p.maxMp, p.mp + (spec.gain ?? 3));
     const hx = f.x - dir * 4, hz = 26 + (f.z || 0) + rand(-7, 7);
-    FX.sprite(big ? Art.bigBurst : pick(Art.bursts), hx, f.y + 1, { z: hz, dir, dur: big ? 0.2 : 0.15 });
+    FX.sprite(big ? Art.bigBurst : pick(Art.bursts), hx, f.y + 1, { z: hz, dir, dur: big ? 0.2 : 0.12 });
+    FX.play(crit ? 'crit' : 'hit', hx, f.y + 2, { z: hz - 18, dir });
     FX.sparks(hx, f.y + 1, hz, dir, big ? 16 : 9, [COLOR.white, COLOR.moon, COLOR.silver, COLOR.crimson], big ? 1.3 : 1);
     FX.light(f.x, f.y, big ? 120 : 84, big ? COLOR.crimson : COLOR.violet, 0.16);
     FX.text(dmg, f.x, f.y, 52 + (f.z || 0), crit ? COLOR.gold : COLOR.white, crit ? 2 : 1);
@@ -67,7 +68,7 @@ const ACTIONS = {
     dur: 0.44, chain: 0.27, free: 0.33, poses: [[0.09, 'low'], [0.18, 'lunge', { lean: 4 }], [0.34, 'stab'], [1, 'walk1']],
     cues: [[0.085, (p) => { p.push(430); Sound.swing(3); FX.dust(p.x - p.dir * 14, p.y, 2); }],
       [0.1, (p) => {
-        FX.sprite(Art.thrust, p.dir * 56, 1, { z: 28, dir: p.dir, dur: 0.18, follow: p });
+        FX.play('pierce', p.dir * 6, 1, { z: 2, dir: p.dir, follow: p });
         p.slash('cut3', 22, { mult: 1.35, x0: -10, x1: 104, dy: 24, kb: 150, stop: 0.07, shake: 3 });
       }]],
   },
@@ -81,7 +82,7 @@ const ACTIONS = {
         const at = { x: p.x + p.dir * 30, y: p.y, dir: p.dir };
         FX.sprite(Art.shock, at.x, at.y, { dur: 0.42, layer: 'ground' });
         for (let i = 0; i < 7; i++) FX.spike(at.x + p.dir * (i * 11 - 8), at.y + (i % 2 ? 7 : -7) * (0.4 + i * 0.12), 24 + (i % 3) * 9, 8, p.dir * (4 + i * 2), i * 0.022);
-        FX.dust(at.x, at.y, 4); FX.debris(at.x, at.y, [COLOR.slate, COLOR.dusk, COLOR.crimson], 14);
+        FX.play('land', at.x, at.y, { layer: 'under' }); FX.debris(at.x, at.y, [COLOR.slate, COLOR.dusk, COLOR.crimson], 14);
         FX.light(at.x, at.y, 168, COLOR.crimson, 0.4, 0.4);
         Sound.slam(); FX.shake = Math.max(FX.shake, 5);
         strike(p, { mult: 2.3, x0: -26, x1: 100, dy: 42, kb: 230, launch: 150, stop: 0.11, shake: 7, big: true, gain: 6 });
@@ -128,6 +129,21 @@ const ACTIONS = {
         strike(p, { r: 116, mult: 2.6, kb: 260, launch: 190, stop: 0.13, shake: 9, big: true, gain: 0 });
       }]],
   },
+  // 공중 회전 베기: 떨어지는 동안 한 번 쓸 수 있다.
+  airAtk: {
+    dur: 0.4, chain: 0.4, free: 0.4, spin: [0.02, 0.3], spinPoses: ['airguard', 'backAir'], poses: [[0.3, 'airguard'], [1, 'fall']],
+    cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }],
+      [0.05, (p) => {
+        FX.play('spin', 0, 1, { z: 2, dir: p.dir, follow: p }); FX.light(p.x, p.y, 120, COLOR.violet, 0.22, 0.3);
+        strike(p, { r: 74, mult: 1.3, kb: 110, launch: 60, stop: 0.06, shake: 3 });
+      }]],
+  },
+  // 앉아 찌르기: 낮은 자세로 쌍단검을 빠르게 찌른다.
+  lowAtk: {
+    dur: 0.46, chain: 0.34, free: 0.38, poses: [[0.05, 'crouch'], [0.09, 'low', { lean: 6 }], [0.13, 'crouch'], [0.17, 'low', { lean: 6 }], [0.21, 'crouch'], [0.36, 'low', { lean: 9 }], [1, 'crouch']],
+    cues: [[0.03, (p) => FX.play('flurry', p.dir * 14, 6, { dir: p.dir, follow: p })],
+      ...[0.05, 0.13, 0.22].map((t, i) => [t, (p) => { p.push(i === 2 ? 150 : 50); Sound.swing(i === 2 ? 3 : i); strike(p, { mult: i === 2 ? 0.8 : 0.4, x0: -8, x1: 82, dy: 26, kb: i === 2 ? 90 : 10, stop: i === 2 ? 0.06 : 0.025, gain: 1 }); }])],
+  },
   dodge: {
     dur: 0.32, chain: 0.2, free: 0.28, poses: [[0.2, 'run1', { lean: 6 }], [1, 'crouch']],
     cues: [],
@@ -149,7 +165,7 @@ class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     Object.assign(this, { lv: 1, exp: 0, maxHp: 120, hp: 120, maxMp: 100, mp: 60, atk: 14, crit: 0.15 });
-    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, sprint: false, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, face: 'side', cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
+    Object.assign(this, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, sprint: false, stride: 0, dodgeCd: 0, safe: 0, hurtT: 0, downT: 0, ghostT: 0, face: 'side', air: false, airUsed: false, low: false, cd: { skill1: 0, skill2: 0 }, pose: 'idle0', opt: {} });
   }
   get need() { return 60 + (this.lv - 1) * 45; }
   push(v) { this.vx = this.dir * v; }
@@ -194,6 +210,15 @@ class Player extends Actor {
 
   tryActions(mv) {
     const a = this.act, isAtk = a && this.name.startsWith('atk');
+    if (this.air) { // 공중에서는 회전 베기 한 번만
+      if (!a && !this.airUsed && Input.take('attack', 0.2)) { this.airUsed = true; this.aim(mv); this.vy = 0; this.start('airAtk'); }
+      return;
+    }
+    if ((!a || this.t > a.chain) && Input.take('jump')) {
+      this.act = null; this.air = true; this.airUsed = false; this.vz = 290;
+      FX.dust(this.x, this.y, 2); Sound.jump();
+      return;
+    }
     if (this.dodgeCd <= 0 && (!a || isAtk || (this.name !== 'dodge' && this.t > a.chain)) && Input.take('dodge')) {
       const x = mv.on ? mv.x : this.dir, y = mv.on ? mv.y : 0;
       if (Math.abs(x) > 0.1) this.dir = Math.sign(x);
@@ -212,8 +237,9 @@ class Player extends Actor {
       return;
     }
     if ((!a || this.t >= a.chain) && (Input.take('attack', 0.3) || Input.held.has('attack'))) {
-      this.step = (isAtk || this.stepT > 0) && this.step < 4 ? this.step + 1 : 1;
       this.aim(mv);
+      if (Input.held.has('crouch')) { this.step = 0; this.start('lowAtk'); return; }
+      this.step = (isAtk || this.stepT > 0) && this.step < 4 ? this.step + 1 : 1;
       this.start('atk' + this.step);
     }
   }
@@ -235,6 +261,7 @@ class Player extends Actor {
     }
 
     this.tryActions(mv);
+    if (this.air) this.fly(dt);
     if (this.act) this.runAction(dt, mv); else this.locomotion(dt, mv);
     this.physics(dt, this.act ? 9 : 0);
 
@@ -253,32 +280,57 @@ class Player extends Actor {
     this.pose = p[1]; this.opt = p[2] || {};
     if (a.spin && this.t > a.spin[0] && this.t < a.spin[1]) { // 앞모습과 뒷모습을 번갈아 보여 회전시킨다
       const k = ((this.t - a.spin[0]) / 0.045) | 0;
-      this.pose = k & 1 ? 'back0' : 'guard'; this.opt = {}; this.dir = k & 2 ? -1 : 1;
+      this.pose = (a.spinPoses || ['guard', 'back0'])[k & 1]; this.opt = {}; this.dir = k & 2 ? -1 : 1;
     }
     if (a.safe) this.safe = Math.max(this.safe, 0.05);
-    this.z = 0;
+    if (!this.air) this.z = 0;
     if (a.air) { const u = (this.t - a.air[0]) / (a.air[1] - a.air[0]); if (u > 0 && u < 1) this.z = a.air[2] * 4 * u * (1 - u) ** 0.7 * 0.62; }
     if (this.name === 'dodge' && this.t < 0.22 && (this.ghostT -= dt) <= 0) { this.ghostT = 0.035; FX.ghost(this, Art.ghost, this.pose, this.opt); }
     if (this.t >= a.dur || (mv.on && this.t >= a.free)) {
       this.sprint = this.name === 'dodge' && mv.on;
-      this.stepT = 0.3; this.act = null; this.z = 0;
+      this.stepT = 0.3; this.act = null; if (!this.air) this.z = 0;
     }
+  }
+
+  // 점프: 올라갔다가 내려오고, 닿으면 먼지를 일으킨다.
+  fly(dt) {
+    this.vz -= 900 * dt; this.z += this.vz * dt;
+    if (this.z > 0) return;
+    this.z = this.vz = 0; this.air = false;
+    if (this.name === 'airAtk') this.act = null;
+    FX.play('land', this.x, this.y, { layer: 'under' }); Sound.land();
   }
 
   locomotion(dt, mv) {
     if (!mv.on) this.sprint = false;
-    const fast = this.sprint || Input.held.has('sprint'), speed = fast ? 205 : 118;
-    const k = 1 - Math.exp(-dt * (mv.on ? 14 : 18));
+    this.low = !this.air && Input.held.has('crouch');
+    const fast = !this.low && (this.sprint || Input.held.has('dodge')), speed = this.low ? 62 : fast ? 205 : 118;
+    const k = 1 - Math.exp(-dt * (this.air ? 5 : mv.on ? 14 : 18));
     this.vx = lerp(this.vx, mv.x * speed, k); this.vy = lerp(this.vy, mv.y * speed * DEPTH, k);
     this.opt = {};
-    const back = this.face === 'back';
-    if (!mv.on) { this.stride = 0; this.pose = (back ? 'back' : 'idle') + (World.time % 1.5 < 0.85 ? 0 : 1); return; }
-    this.face = Math.abs(mv.x) > 0.5 ? 'side' : mv.y < 0 ? 'back' : 'front';
+    const back = this.face === 'back' || this.face === 'diagB', side = this.face === 'side' || this.face === 'diagF', diag = this.face.startsWith('diag');
+    if (this.air) {
+      if (Math.abs(mv.x) > 0.15) this.dir = Math.sign(mv.x);
+      this.pose = side ? (this.vz > -40 ? 'leap' : 'fall') : back ? 'backAir' : 'frontAir';
+      this.bob = 0;
+      return;
+    }
+    if (this.low && !mv.on) { this.stride = 0; this.pose = back ? 'squatB' : this.face === 'front' ? 'squatF' : 'crouch'; this.opt = World.time % 1.5 < 0.85 ? {} : { squash: 0.97 }; return; }
+    if (!mv.on) { this.stride = 0; this.pose = diag ? this.face : (back ? 'back' : 'idle') + (World.time % 1.5 < 0.85 ? 0 : 1); if (diag && World.time % 1.5 >= 0.85) this.opt = { squash: 0.985 }; return; }
+    // 여덟 방향: 옆, 앞, 뒤, 대각선 앞(diagF), 대각선 뒤(diagB). 왼쪽은 좌우로 뒤집어 그린다.
+    const ax = Math.abs(mv.x), ay = Math.abs(mv.y);
+    this.face = ax > ay * 2.4 ? 'side' : ay > ax * 2.4 ? (mv.y < 0 ? 'back' : 'front') : mv.y < 0 ? 'diagB' : 'diagF';
     if (Math.abs(mv.x) > 0.15) this.dir = Math.sign(mv.x);
     const before = this.stride | 0;
-    this.stride += dt * (fast ? 11 : 7.5);
+    this.stride += dt * (fast ? 11 : this.low ? 6 : 7.5);
     const i = (this.stride | 0) % 4;
-    if (this.face !== 'side') this.pose = (this.face === 'back' ? ['backL', 'back0', 'backR', 'back0'] : ['frontL', 'idle0', 'frontR', 'idle0'])[i];
+    if (this.low) {
+      this.pose = (side ? ['sneak0', 'crouch', 'sneak1', 'crouch'] : back ? ['squatBL', 'squatB', 'squatBR', 'squatB'] : ['squatFL', 'squatF', 'squatFR', 'squatF'])[i];
+      this.bob = 0;
+      return;
+    }
+    if (diag) { this.pose = this.face + ['A', '', 'B', ''][i]; this.opt = fast ? { lean: 5 } : {}; }
+    else if (this.face !== 'side') this.pose = (this.face === 'back' ? ['backL', 'back0', 'backR', 'back0'] : ['frontL', 'idle0', 'frontR', 'idle0'])[i];
     else if (fast) { this.pose = ['run0', 'run1', 'walk1', 'run1'][i]; this.opt = i === 2 ? { lean: 9 } : {}; }
     else { this.pose = ['walk0', 'walk1', 'walk0', 'idle1'][i]; this.opt = i === 3 ? { lean: 2 } : {}; }
     this.bob = i & 1;
@@ -289,7 +341,7 @@ class Player extends Actor {
   justDodge() {
     if (this.name !== 'dodge' || !this.act || World.slow > 0) return;
     World.slow = 0.9; this.mp = Math.min(this.maxMp, this.mp + 20); this.dodgeCd = 0;
-    FX.text('JUST', this.x, this.y, 62, COLOR.moon, 2, 0.9); FX.light(this.x, this.y, 170, COLOR.moon, 0.6, 0.3); FX.darken(0.6);
+    FX.text('JUST', this.x, this.y, 62, COLOR.moon, 2, 0.9); FX.play('clock', this.x, this.y + 14, { layer: 'under' }); FX.light(this.x, this.y, 170, COLOR.moon, 0.6, 0.3); FX.darken(0.6);
     Sound.just();
   }
 
@@ -299,7 +351,7 @@ class Player extends Actor {
       this.justDodge();
       return;
     }
-    this.hp -= dmg; this.act = null; this.z = 0; this.hurtT = 0.28; this.safe = 0.8; this.white = 0.09;
+    this.hp -= dmg; this.act = null; this.z = this.vz = 0; this.air = false; this.hurtT = 0.28; this.safe = 0.8; this.white = 0.09;
     this.vx = dir * 210; World.combo = 0; World.comboDmg = 0;
     FX.text(dmg, this.x, this.y, 56, COLOR.ember, 1); FX.sprite(Art.redBurst, this.x, this.y + 1, { z: 26, dir, dur: 0.18 });
     FX.sparks(this.x, this.y, 26, dir, 10, [COLOR.crimson, COLOR.ember, COLOR.wine]);
@@ -359,14 +411,14 @@ class Shade extends Actor {
     super(x, y);
     Object.assign(this, { hp: 340, max: 340, exp: 55, power: 18, state: 'spawn', t: 0, cd: 1, poise: 0, bar: 0, dead: false, stride: 0, pose: 'crouch', opt: {}, dash: false, hit: false });
     FX.light(x, y, 150, COLOR.crimson, 0.7, 0.5);
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; FX.spike(x + Math.cos(a) * 22, y + Math.sin(a) * 15, 22 + rand(12), 7, Math.cos(a) * 8, i * 0.02); }
+    FX.play('portal', x, y + 2, { layer: 'under' });
   }
   set(s) { this.state = s; this.t = 0; }
   hurt(dmg, dir, spec) {
     this.hp -= dmg; this.white = 0.07; this.bar = 4; this.poise++;
     if (this.hp <= 0) {
       this.dead = true; this.gone = 3;
-      FX.debris(this.x, this.y, [COLOR.crimson, COLOR.wine, COLOR.ember, '#1a0812'], 40); FX.light(this.x, this.y, 190, COLOR.crimson, 0.6, 0.5);
+      FX.debris(this.x, this.y, [COLOR.crimson, COLOR.wine, COLOR.ember, '#1a0812'], 40); FX.light(this.x, this.y, 190, COLOR.crimson, 0.6, 0.5); FX.play('doom', this.x, this.y, { layer: 'under' });
       for (let i = 0; i < 5; i++) FX.ghost({ x: this.x + i * dir * 5, y: this.y, z: i * 5, dir: this.dir }, Art.ghostRed, this.pose, {}, 0.3 + i * 0.09);
       Sound.crumble(); World.player.gainExp(this.exp); return;
     }
@@ -407,7 +459,7 @@ class Shade extends Actor {
         this.pose = 'lunge';
         if (this.dash && this.t < 0.14) FX.ghost(this, Art.ghostRed, 'lunge', {}, 0.2);
         const reach = (p.x - this.x) * this.dir;
-        if (!this.hit && this.t < 0.14 && reach > -24 && reach < (this.dash ? 44 : 74) && Math.abs(dy) < 24) { this.hit = true; p.hurt(Math.round(this.power * rand(0.9, 1.1)), this.dir); }
+        if (!this.hit && this.t < 0.14 && reach > -24 && reach < (this.dash ? 44 : 74) && Math.abs(dy) < 24 && p.z < 20) { this.hit = true; p.hurt(Math.round(this.power * rand(0.9, 1.1)), this.dir); }
         if (this.t > 0.26) { this.set('recover'); this.cd = rand(1, 1.8); this.poise = 0; }
         break;
       }

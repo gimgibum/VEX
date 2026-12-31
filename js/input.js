@@ -4,9 +4,9 @@
 
 const KEYMAP = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'dodge',
-  KeyJ: 'attack', KeyZ: 'attack', KeyK: 'skill1', KeyX: 'skill1', KeyL: 'skill2', KeyC: 'skill2',
-  KeyT: 'spar', KeyR: 'reset', KeyM: 'mute', KeyH: 'help',
+  Space: 'jump', ControlLeft: 'crouch', ControlRight: 'crouch', KeyC: 'crouch', ShiftLeft: 'dodge', ShiftRight: 'dodge',
+  KeyJ: 'attack', KeyZ: 'attack', KeyK: 'skill1', KeyX: 'skill1', KeyL: 'skill2',
+  KeyT: 'spar', KeyR: 'reset', KeyM: 'mute', KeyH: 'help', KeyF: 'full',
 };
 
 const Input = {
@@ -35,8 +35,8 @@ const Input = {
 };
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const action = KEYMAP[e.code];
+  if (e.metaKey || e.altKey) return;
+  const action = KEYMAP[e.code]; // Ctrl 은 앉기 키라서 Ctrl 과 함께 눌러도 게임 입력으로 받는다
   if (action) e.preventDefault();
   if (e.repeat) return;
   if (Input.onAny && Input.onAny()) return;
@@ -44,16 +44,27 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { const a = KEYMAP[e.code]; if (a) Input.release(a); });
 addEventListener('blur', () => Input.clear());
+// 앉은 채 W 를 누르면 브라우저가 Ctrl+W 로 탭을 닫으려 한다. 막을 수 없는 단축키라 닫기 전에 한 번 묻게 한다.
+addEventListener('beforeunload', (e) => { if (Input.held.has('crouch')) e.preventDefault(); });
+
+// 전체 화면에서는 브라우저 단축키까지 게임이 받을 수 있다 (Chrome, Edge).
+async function toggleFullscreen() {
+  if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+  await document.documentElement.requestFullscreen();
+  await navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyT', 'ControlLeft', 'ControlRight']);
+}
 
 function bindPointer(canvas) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
     if (Input.onAny && Input.onAny()) return;
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (e.pointerType !== 'mouse') return;
+    if (e.button === 2) { Input.press('dodge'); Input.release('dodge'); }
+    if (e.button !== 0) return;
     Input.aimX = e.clientX / innerWidth;
     Input.press('attack');
   });
-  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') { Input.release('attack'); Input.aimX = null; } });
+  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { Input.release('attack'); Input.aimX = null; } });
 
   addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
