@@ -1,5 +1,5 @@
 'use strict';
-// 프로스트: 냉기를 쌓아 상대를 얼음덩이로 만들고, 바닥을 얼리고 벽을 세워 싸움터를 바꾼다. 기술 이름과 수치는 임시다.
+// Frost: 냉기를 쌓아 상대를 얼음덩이로 만들고, 바닥을 얼리고 벽을 세워 싸움터를 바꾼다. 기술 이름과 수치는 임시다.
 
 const FROST_COLORS = ['#d4f2ff', '#88d0ff', '#ffffff', '#3c94e4'];
 // 얼음 가시 하나가 바닥에서 솟는다. hold: 솟은 채로 버티는 시간
@@ -11,14 +11,14 @@ function spike(x, y, layer, { dir = 1, hold = 0 } = {}) {
 const iceFloor = (spots, dur) => FX.brush('ground', dur, (g, t) => {
   for (const [x, y, big, at] of spots) { const q = t - at, left = dur - t; if (q < 0) continue; const c = Cam.project(x, y), img = Art.ice[q < 0.06 || left < 0.15 ? 0 : q < 0.12 || left < 0.3 ? 1 : 2 + big]; g.drawImage(img, Math.round(c.x) - (img.width >> 1), Math.round(c.y) - (img.height >> 1)); if (Math.sin(t * 3 + x) > 0.97) { g.fillStyle = '#ffffff'; g.fillRect(Math.round(c.x) + ((x * 7) | 0) % 9, Math.round(c.y) - 2, 3, 1); g.fillRect(Math.round(c.x) + ((x * 7) | 0) % 9 + 1, Math.round(c.y) - 3, 1, 3); } }
 });
-// 얼음 위에서는 프로스트는 빨라지고 상대는 느려진다
+// 얼음 위에서는 Frost는 빨라지고 상대는 느려진다
 const slippery = (p, f, near) => { if (f === p) p.slick = 0.15; else if (f.kit && near) f.chill = Math.max(f.chill, 0.15); };
 castKit({
-  id: 'frost', name: '프로스트', job: '빙결 검사 · 얼음 검', about: '찌를 때마다 냉기가 쌓이고, 네 번 쌓이면 얼어붙습니다. 얼음덩이가 된 상대를 깨뜨리면 크게 아픕니다.',
+  id: 'frost', name: 'Frost', job: '빙결 검사 · 얼음 검', about: '찌를 때마다 냉기가 쌓이고, 네 번 쌓이면 얼어붙습니다. 얼음덩이가 된 상대를 깨뜨리면 크게 아픕니다.',
   edge: '#6f8fc0', ghost: '#3c94e4', glow: '#88d0ff', sparks: FROST_COLORS, cadence: [3.5, 5.3],
   names: { attack: '얼음 검', skill1: '빙판 활주', skill2: '서릿길', skill3: '빙벽', ult: '절대영도', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '미끄러져 나가며 베고, 지나간 자리에 4초 동안 빙판을 남깁니다. 빙판 위에서 프로스트는 빨라지고 상대는 느려집니다.',
+    skill1: '미끄러져 나가며 베고, 지나간 자리에 4초 동안 빙판을 남깁니다. 빙판 위에서 Frost는 빨라지고 상대는 느려집니다.',
     skill2: '앞쪽으로 얼음 가시가 줄지어 솟습니다. 맞은 상대는 높이 뜨고 냉기가 쌓입니다.',
     skill3: '길을 막는 얼음벽을 세웁니다. 상대도 공격도 지나가지 못합니다. 다시 누르거나 4초가 지나면 깨지며 터집니다.',
     ult: '투기장 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨려 큰 피해를 주세요.',

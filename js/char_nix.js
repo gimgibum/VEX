@@ -1,5 +1,5 @@
 'use strict';
-// 닉스: 총과 장비로 자리를 만드는 현상금 사냥꾼. 벽에 튕기는 원반, 세워 두는 포대, 전자기 폭발, 돌려 가며 쓸어 내는 광선. 기술 이름과 수치는 임시다.
+// Nix: 총과 장비로 자리를 만드는 현상금 사냥꾼. 벽에 튕기는 원반, 세워 두는 포대, 전자기 폭발, 돌려 가며 쓸어 내는 광선. 기술 이름과 수치는 임시다.
 
 const NIX_COLORS = ['#ffc4fa', '#ff62f0', '#ffffff', '#b82ce4'], VOLT = ['#dffbff', '#7fdcff', '#ffffff', '#2f7dff'];
 // 총알 한 발. side: 왼손과 오른손, deg: 튼 각도, from: 몸이 아닌 다른 자리에서 쏠 때
@@ -19,7 +19,7 @@ const KICK = [[0, 0, 0, 0, 0], [0.03, 2, 1, 0, 1], [0.07, -6, 0, 0, -4], [0.16, 
 // 광선이 닿는 거리. 기둥과 벽에서 막힌다
 function beamLength(p, v) { let best = 460; for (const q of Arena.solids(p)) { const dx = q.x - p.x, dy = q.y - p.y, a = dx * v.x + dy * v.y, b = Math.abs(dy * v.x - dx * v.y); if (a > 0 && b < q.r) best = Math.min(best, a - Math.sqrt(q.r * q.r - b * b)); } return best; }
 castKit({
-  id: 'nix', name: '닉스', job: '현상금 사냥꾼 · 쌍 블래스터', about: '멀리서 쏘고, 장비로 길을 막습니다. 원반은 벽에 튕길수록 아프고, 포대는 세운 쪽으로 계속 쏩니다.',
+  id: 'nix', name: 'Nix', job: '현상금 사냥꾼 · 쌍 블래스터', about: '멀리서 쏘고, 장비로 길을 막습니다. 원반은 벽에 튕길수록 아프고, 포대는 세운 쪽으로 계속 쏩니다.',
   edge: '#9a7ab4', ghost: '#b82ce4', glow: '#ff62f0', sparks: NIX_COLORS, cadence: [3.6, 5.6],
   names: { attack: '사격', skill1: '도탄 원반', skill2: '자동 포대', skill3: '전자기 폭발', ult: '과부하 광선', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명

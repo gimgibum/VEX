@@ -12,7 +12,7 @@ const png = (p) => { if (!cache.has(p)) cache.set(p, readPNG(at(p))); return cac
 const fx = (name, n, k = 2, x = 21, y = 15, face = 'S') => ({ fx: name, n, k, x, y, face });
 const man = (anim, n, x = 10, y = 53, dir = 0) => ({ man: anim, n, x, y, dir });
 const line = (...pts) => ({ pts });
-const dodge = [fx('smoke', 5, 1, 3, 22), man('dash', 3, 17, 41)];
+const dodge = [fx('smoke', 5, 1, 3, 22), man('dash', 1, 25, 41)];
 // 시트에 없는 그림은 여기서 바로 찍는다. draw(dot) 에서 dot(x, y, 0xrrggbb)
 const art = (draw) => ({ draw });
 // 가운데가 굵고 양 끝이 뾰족한 칼금. bow: 휘는 정도
@@ -36,7 +36,7 @@ const ICONS = {
   alice: [[man('basic', 3, 13, 46), fx('alice_card', 1, 1, 31, 14)], [card('club', 8, 18), card('diamond', 17, 13), card('spade', 26, 13), card('heart', 35, 18)], [fx('alice_poof', 4, 2, 11, 20), fx('alice_poof', 6, 3, 34, 9), card('spade', 23, 14, 13, 19)], [fx('alice_circle', 6, 2, 21, 22), fx('alice_burst', 10, 3, 21, 12), card('diamond', 21, 20, 13, 17)], [card('heart', 7, 15, 13, 23), card('heart', 21, 13, 13, 23), card('heart', 35, 15, 13, 23)], dodge],
   zero: [[man('basic', 3), cut(20, 4, 40, 25, 3, RED)], [man('skill1', 2, 9), fx('zero_parry', 3, 3, 26, 14), cut(16, 26, 36, 3, 3, RED)], [cut(4, 7, 37, 24, 2, RED), cut(3, 20, 39, 9, 3, RED), cut(12, 2, 28, 28, 2, RED), cut(31, 1, 14, 29, 2, RED), cut(22, 3, 36, 27, 2, RED)], [man('skill3', 2, 12), cut(0, 17, 41, 17, 2, RED), cut(27, 7, 39, 27, 2, RED), cut(39, 7, 27, 27, 2, RED)], [night, cut(-8, 27, 50, 3, 3, RED)], dodge],
   eva: [[man('basic', 3, 15, 46), line([14, 19], [20, 21], [27, 18], [33, 12]), fx('eva_crack', 1, 2, 34, 11)], [cut(4, 27, 38, 22, 4, LILY, 0xffffff, -22), fx('eva_crack', 2, 2, 36, 21)], [chain(21, 15, 1, 4), chain(21, 15, 41, 6), chain(21, 15, 4, 28), chain(21, 15, 39, 27), fx('eva_hit', 3, 3, 21, 15)], [fx('eva_void', 10, 4, 31, 8), cut(6, 29, 29, 9, 3, LILY), man('dash', 3, 7, 45)], [fx('eva_void', 10, 3, 21, 11), fx('eva_hands', 9, 3, 8, 21), fx('eva_hands', 11, 3, 34, 21)], dodge],
-  frost: [[man('basic', 3, 16, 41), fx('frost_thrust', 4, 3, 29, 15)], [floor(18, 29), man('dash', 3, 18, 40)], [fx('frost_spike', 7, 3, 7, 20), fx('frost_spike', 7, 2, 18, 15), fx('frost_spike', 7, 2, 34, 15)], [ice(23, 8, 12, 20), ice(12, 9, 12, 20), ice(1, 10, 12, 20)], [floor(17, 30), fx('frost_spike', 7, 2, 5, 14), fx('frost_spike', 7, 2, 37, 14), fx('frost_flakes', 5, 2, 21, 12)], dodge],
+  frost: [[man('basic', 3, 16, 41), fx('frost_thrust', 4, 3, 29, 15)], [floor(18, 29), man('dash', 1, 25, 40)], [fx('frost_spike', 7, 3, 7, 20), fx('frost_spike', 7, 2, 18, 15), fx('frost_spike', 7, 2, 34, 15)], [ice(23, 8, 12, 20), ice(12, 9, 12, 20), ice(1, 10, 12, 20)], [floor(17, 30), fx('frost_spike', 7, 2, 5, 14), fx('frost_spike', 7, 2, 37, 14), fx('frost_flakes', 5, 2, 21, 12)], dodge],
   thorn: [[man('basic', 3, 17, 44), fx('thorn_reap', 5, 2, 27, 16)], [cut(20, 29, 3, 2, 6, VINE, 0xd8fa94, 9), cut(22, 1, 39, 28, 6, VINE, 0xd8fa94, 9), fx('thorn_soul', 6, 2, 21, 15)], [fx('thorn_spin', 5, 2, 21, 22), scythe(19, 17, 0.55)], [fx('thorn_cloud', 6, 3, 21, 26), fx('thorn_spore', 9, 2, 21, 13)], [0, 1, 2, 3, 4].map((i) => fx('thorn_spine', 7, 2, 4 + i * 8.5, [15, 12, 11, 12, 15][i])).concat(cut(-2, 27, 44, 27, 3, 0x14240e, VINE, -3)), dodge],
   noir: [[], [], [], [{ pose: 'idleF', x: 11, y: 53, ghost: 0x4a3c96 }, { pose: 'idleF', x: 30, y: 53 }, cut(2, 27, 40, 17, 3, RED)], [], []], // 나머지 그림은 원본 시트에 있다
 };
@@ -53,7 +53,7 @@ ids.forEach((id, row) => ICONS[id].forEach((layers, col) => {
       const s = png('assets/sprites/noir.png'), [sx, sy, w, h, ax, ay] = SPRITES[l.pose];
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((sy + y) * s.w + sx + x) * 4; if (s.data[i + 3] > 127) { if (l.ghost) dot(l.x - ax + x, l.y - ay + y, l.ghost); else put(l.x - ax + x, l.y - ay + y, s.data[i], s.data[i + 1], s.data[i + 2]); } }
     } else if (l.man) {
-      const s = png(`assets/sprites/${id}.png`), [sx, sy, w, h, ax, ay] = CAST[id][l.man].slice((l.dir * (l.man === 'idle' ? 1 : 8) + l.n) * 6);
+      const s = png(`assets/sprites/${id}.png`), [sx, sy, w, h, ax, ay] = CAST[id][l.man].slice((l.dir * ({ idle: 1, dash: 4 }[l.man] || 8) + l.n) * 6);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((sy + y) * s.w + sx + x) * 4; if (s.data[i + 3] > 127) put(l.x - ax + x, l.y - ay + y, s.data[i], s.data[i + 1], s.data[i + 2]); }
     } else if (l.pts) { // 채찍 줄: 검은 테두리 위에 보라색, 그 위에 흰 심
       for (const [dy, c] of [[-1, 0x150b34], [2, 0x150b34], [1, 0xa274ff], [0, 0xffffff]]) for (let k = 1; k < l.pts.length; k++) {

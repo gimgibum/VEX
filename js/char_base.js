@@ -40,19 +40,19 @@ function castKit(o) {
     const n = l.length / 6, per = anim === 'rot' || anim === 'down' ? 0 : n / 8;
     for (let i = 0; i < n; i++) sprites[anim + (per ? `${(i / per) | 0}${i % per}` : i)] = l.slice(i * 6, i * 6 + 6);
   }
-  const calm = [0, 0, 0, 0], loop = (anim, d, k) => anim + d + ((((k % 1) + 1) % 1 * 8) | 0);
+  const calm = [0, 0, 0, 0], loop = (anim, d, k) => anim + d + ((((k % 1) + 1) % 1 * 8) | 0); // 걷기와 뛰기는 두 걸음이 여덟 장이다
   return CHARS[o.id] = {
-    src: `assets/sprites/${o.id}.png`, sprites, sided: true, icons: Object.keys(CAST).indexOf(o.id), cadence: [3.4, 5.2], face: ['idle20', 0, 38], hit: o.id + '_hit', dash: 'smoke',
+    src: `assets/sprites/${o.id}.png`, sprites, sided: true, icons: Object.keys(CAST).indexOf(o.id), cadence: [4, 5.8], face: ['idle20', 0, 38], hit: o.id + '_hit', dash: 'smoke',
     hitSound: (big) => Sound.hit(big), ...o,
 
     pose(kind, h, k) {
       const d = DIRS.indexOf(h.face), left = h.dir < 0;
       let b = calm, name = 'idle' + d + 0;
       if (kind === 'idle') b = [0, 0.6 - Math.cos(k * 3.4) * 0.6, 0, 0]; // 숨을 쉰다
-      else if (kind === 'walk') { name = loop('walk', d, k / 2); b = [1, 0, 0, 0]; }
-      else if (kind === 'run') { name = loop('run', d, k / 2); b = [3, 0, 0, 0]; }
-      else if (kind === 'rise') { name = 'run' + d + 2; b = [3 - k * 2, 0, 0, 0]; }
-      else if (kind === 'fall') { name = 'run' + d + 6; b = [-2 * k, 0, 0, 0]; }
+      else if (kind === 'walk') name = loop('walk', d, k / 2); // 걷고 뛰는 그림은 몸을 기울이지 않고 그대로 쓴다
+      else if (kind === 'run') name = loop('run', d, k / 2);
+      else if (kind === 'rise') name = 'run' + d + 3;
+      else if (kind === 'fall') name = 'run' + d + 7;
       else if (kind === 'tell') { name = 'basic' + d + (k < 0.5 ? 1 : 2); b = [-6 * k, 4 * k, 0, -2 * k]; }
       else if (kind === 'hurt') { const e = (1 - k) ** 1.4; name = 'basic' + d + 0; b = [-11 * e, 3 * e, 0, -3 * e]; }
       else if (kind === 'tumble') { h.bend = { lean: 0, drop: 0, x: 0, up: -13 * k }; return 'rot' + ((left ? 12 : 0) + 1 + Math.round(k * 2)); }
@@ -78,7 +78,7 @@ function castKit(o) {
   };
 }
 // 회피: 몸을 낮추고 미끄러진다
-const SLIP = { dur: 0.32, chain: 0.2, free: 0.28, pass: true, seq: [[0, 0.24, 'dash', 2, 5], [0.24, 0.32, 'dash', 6, 7]], sway: [[0, 2, 1, 0, 0], [0.08, 7, 3, 0, 0], [0.2, 6, 3, 0, 0], [0.32, 0, 0, 0, 0]], cues: [] };
+const SLIP = { dur: 0.32, chain: 0.2, free: 0.28, pass: true, seq: [[0, 0.25, 'dash', 0, 2], [0.25, 0.32, 'dash', 3, 3]], cues: [] };
 // 이펙트 하나를 그 자리에서 사방으로 놓는다
 const ringOut = (p, n, r, fn, turn = 0) => { for (let i = 0; i < n; i++) { const v = tilted(p.look, ((i + turn) / n) * 360); fn(p.x + v.x * r, p.y + v.y * r, v, i); } };
 const layerAt = (v) => (Cam.toView(v).y < 0 ? 'under' : 'over'); // 몸보다 뒤에 놓이는 것은 뒤에 그린다

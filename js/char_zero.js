@@ -1,5 +1,5 @@
 'use strict';
-// 제로: 한 칼의 때를 노리는 검객. 둥근 검기 대신 아주 얇은 칼금을 긋고, 벤 상대에게 칼금을 쌓아 두었다가 칼을 넣으며 한꺼번에 터뜨린다. 기술 이름과 수치는 임시다.
+// Zero: 한 칼의 때를 노리는 검객. 둥근 검기 대신 아주 얇은 칼금을 긋고, 벤 상대에게 칼금을 쌓아 두었다가 칼을 넣으며 한꺼번에 터뜨린다. 기술 이름과 수치는 임시다.
 
 const ZERO_COLORS = ['#ffa088', '#ff3c3c', '#fff2ea', '#bc1624'], ZERO_EDGE = ['#ff3c3c', '#ffffff'];
 const sees = (v) => { const q = Cam.toView(v); return Math.atan2(q.y * Cam.sp, q.x); }; // 바닥의 방향이 화면에서 보이는 각도
@@ -10,7 +10,7 @@ function slit(p, turn, len, { ahead = 40, up = 25, w = 3, bow = 9, dur = 0.24, w
 }
 const gashed = (f) => f.tags.cut?.n || 0; // 상대에게 쌓인 칼금
 castKit({
-  id: 'zero', name: '제로', job: '검객 · 카타나', about: '벨 때마다 상대에게 칼금이 쌓입니다. 때를 기다렸다가 칼을 넣으며 한꺼번에 터뜨립니다.',
+  id: 'zero', name: 'Zero', job: '검객 · 카타나', about: '벨 때마다 상대에게 칼금이 쌓입니다. 때를 기다렸다가 칼을 넣으며 한꺼번에 터뜨립니다.',
   edge: '#8c4450', ghost: '#bc1624', glow: '#ff3c3c', sparks: ZERO_COLORS, cadence: [3.3, 5.2],
   names: { attack: '카타나', skill1: '받아치기', skill2: '차원참', skill3: '납도', ult: '일도양단', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명

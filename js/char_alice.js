@@ -1,5 +1,5 @@
 'use strict';
-// 앨리스: 운과 속임수로 싸우는 마술사. 네 가지 무늬마다 효과가 다르고, 다음에 나올 무늬가 머리 위에 보인다. 카드 그림은 직접 찍었다. 기술 이름과 수치는 임시다.
+// Alice: 운과 속임수로 싸우는 마술사. 네 가지 무늬마다 효과가 다르고, 다음에 나올 무늬가 머리 위에 보인다. 카드 그림은 직접 찍었다. 기술 이름과 수치는 임시다.
 
 const ALICE_COLORS = ['#ffd8e6', '#ff90be', '#fffaf2', '#e2528e'];
 const card = (p, deg, o = {}, spec = {}) => shoot(p, tilted(p.look, deg), { fx: 'alice_card', speed: 400, life: 0.46, r: 9, up: 23, trail: ALICE_COLORS, end: (s, hit) => FX.play('alice_pop', s.x, s.y, { up: hit ? 6 : -4, dur: hit ? 0.4 : 0.26 }), ...o, spec: { mult: 0.75, kb: 50, gain: 3, ...spec } });
@@ -31,7 +31,7 @@ const boomAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_fire', x, y, { dur
 const boltAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_thunder', x, y); FX.ring(x, y, r, '#7fdcff', { dur: 0.3 }); FX.light(x, y, 230, '#dffbff', 0.3, 0.7); FX.flash = Math.max(FX.flash, 0.16); Sound.crackle(); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 10, stun: 1.1, stop: 0.08, shake: 5, big: true, gain: 0, ...o }); };
 const healUp = (p, n) => { p.heal(n); Sound.just(); for (let i = 0; i < 4; i++) FX.after(i * 0.07, () => FX.play('alice_heart', p.x + rand(-20, 20), p.y + rand(-8, 8), { up: 20 + i * 9 })); };
 castKit({
-  id: 'alice', name: '앨리스', job: '마술사 · 마법 카드', about: '머리 위에 다음에 뽑을 카드가 보입니다. 무늬에 따라 꿰뚫고, 회복하고, 터지고, 번개가 칩니다.',
+  id: 'alice', name: 'Alice', job: '마술사 · 마법 카드', about: '머리 위에 다음에 뽑을 카드가 보입니다. 무늬에 따라 꿰뚫고, 회복하고, 터지고, 번개가 칩니다.',
   edge: '#b07a92', ghost: '#e2528e', glow: '#ff90be', sparks: ALICE_COLORS, cadence: [3.6, 5.4], hit: 'alice_pop',
   names: { attack: '카드', skill1: '카드 뽑기', skill2: '바꿔치기', skill3: '카드 함정', ult: '운명의 세 장', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명

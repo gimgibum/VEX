@@ -413,7 +413,7 @@ function gripped(f, dt) {
   f.grip = null; q.done?.(f); if (f.state === 'held') f.throwOff(0, 0, 0);
 }
 function iceBlock(g, f, p) { const l = Art.fx.frost_block.faces.S; drawPart(g, l[Math.min(4, (f.st * 26) | 0)], snap(p.x), snap(p.y) + 1); }
-// 상대에게 쌓이는 표시. 제로의 칼금, 프로스트의 냉기. 다 사라질 때까지의 시간은 새로 쌓일 때마다 다시 찬다
+// 상대에게 쌓이는 표시. Zero의 칼금, Frost의 냉기. 다 사라질 때까지의 시간은 새로 쌓일 때마다 다시 찬다
 function tag(f, kind, n, max, life, by) { const q = (f.tags[kind] ||= { n: 0 }); q.n = Math.min(max, q.n + n); q.t = life; q.by = by; return q.n; }
 function fadeTags(f, dt) { for (const k in f.tags) if ((f.tags[k].t -= dt) <= 0) delete f.tags[k]; }
 

@@ -118,9 +118,9 @@ function mend(cells, fix) { // 손질 표대로 이펙트를 지우고 몸만 �
   for (const c of Object.values(cells)) { const on = new Uint8Array(c.W * c.H); for (let i = 0; i < on.length; i++) on[i] = c.px[i] >= 0 ? 1 : 0; const [body] = pieces(on, c.W, c.H), keep = new Int32Array(c.px.length).fill(-1); let low = 0; for (const q of body) { keep[q] = c.px[q]; low = Math.max(low, (q / c.W) | 0); } c.px = keep; c.low = low - M; }
   for (const act of ACTS) for (const [k, ops] of Object.entries(fix[act] || {})) if (typeof ops === 'string') { const [, n, other = act] = ops.match(/^same(\d)(?: of (\w+))?$/); cells[act + k] = cells[other + n]; }
 }
-function tint(small, walk) { // 밝기: 새 그림(평타의 선 자세)과 옛 그림의 밝기 분포를 맞추는 곡선
+export function tint(small, walk, keys = ['basic0', 'basic1', 'basic6', 'basic7']) { // 밝기: 새 그림(평타의 선 자세)과 옛 그림의 밝기 분포를 맞추는 곡선
   const marks = (l) => { l.sort((a, b) => a - b); return [0, 0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.97, 0.9999].map((p) => l[Math.floor(p * l.length)]); };
-  const mine = []; for (const k of [0, 1, 6, 7]) { const f = small['basic' + k]; for (let i = 0; i < f.length; i += 4) if (f[i + 3]) mine.push(lum(f[i], f[i + 1], f[i + 2])); }
+  const mine = []; for (const k of keys) { const f = small[k]; for (let i = 0; i < f.length; i += 4) if (f[i + 3]) mine.push(lum(f[i], f[i + 1], f[i + 2])); }
   const A = marks(mine), B = marks(walk.map((c) => lum(...c)));
   const curve = (v) => { let i = 0; while (i < A.length - 2 && v > A[i + 1]) i++; return A[i + 1] > A[i] ? B[i] + ((B[i + 1] - B[i]) * (v - A[i])) / (A[i + 1] - A[i]) : B[i + 1]; };
   const done = {};
