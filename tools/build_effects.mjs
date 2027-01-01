@@ -56,6 +56,7 @@ const LIST = [
   { name: 'pillar', ...COLUMN, ramp: COLUMN_RED },
   { name: 'pillar2', ...COLUMN, ramp: COLUMN_VIOLET },
   { name: 'blink', id: 'arcane/blink-out', from: 18, to: 32, fps: 32, min: 0.35 },
+  { name: 'shade', id: 'shadow/shadow-flames', from: 0, to: 68, step: 4, fps: 18, min: 0.4 },
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },
   { name: 'clock', id: 'arcane/time-stop', from: 4, to: 100, step: 4, fps: 26, min: 0.35 },
   { name: 'portal', id: 'spawn/spawn-portal', from: 0, to: 100, step: 4, fps: 28, ramp: BLOOD, min: 0.3 },
@@ -64,47 +65,67 @@ const LIST = [
   { name: 'drop', id: 'spawn/respawn-beam', list: [6, 8, 10, 12, 14, 16, 18, 20, 22, 46, 48, 50, 53, 56, 60], fps: 24, ramp: MOON, min: 0.3, gain: 1.2 },
   { name: 'doom', id: 'shadow/dark-explosion', from: 0, to: 93, step: 3, fps: 32, ramp: BLOOD, min: 0.3 },
 ];
-// 새 캐릭터의 공격과 스킬. 이름은 '캐릭터_이펙트' 가 된다. own: 원본 색을 그대로 쓴다
-const SLASH = { id: 'melee/sword-slash', from: 1, to: 10, fps: 34, min: 0.35, turn: [0, -28] }, ARC = { id: 'melee/sword-slash', list: [3, 4, 5, 4], fps: 20, min: 0.35, turn: [0, -28] };
-const HIT = { id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, min: 0.5 }, SPIN = { id: 'melee/spin-slash', from: 1, to: 15, fps: 40, min: 0.35 }, RING = { id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, min: 0.4 };
-const CROSS = { id: 'melee/double-slash', from: 0, to: 21, fps: 34, min: 0.5, turn: [0, -36] }, CLEAVE = { id: 'melee/heavy-cleave', list: [8, 9, 10, 10, 10], fps: 34, min: 0.4, turn: [0, -28] };
-const THRUST = { id: 'melee/thrust', from: 1, to: 13, fps: 36, min: 0.35, turn: [0, -20] }, REAP = { id: 'melee/scythe-reap', list: [5, 6, 7, 8, 10, 12, 18, 23, 25, 27, 29, 31], fps: 44, min: 0.35, turn: [0, -22], flat: 0.5 };
-const CIRCLE = { id: 'arcane/rune-circle', from: 0, to: 115, step: 5, fps: 16, min: 0.35 };
+// 일곱 캐릭터의 공격과 스킬. 이름은 '캐릭터_이펙트' 가 된다. own: 원본 색을 그대로 쓴다
+// 캐릭터끼리 같은 이펙트를 색만 바꿔 쓰지 않는다. 누가 쓰는 기술인지 모양만 보고도 알 수 있어야 한다
+const HIT = { id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, min: 0.5 };
 for (const [who, ramp, list] of [
-  ['yuri', PLUM, { hit: HIT, slash: SLASH, arc: ARC, spin: SPIN, ring: RING,
+  ['yuri', PLUM, { hit: HIT,
+    slash: { id: 'melee/sword-slash', from: 1, to: 10, fps: 34, min: 0.35, turn: [0, -28] },
+    spin: { id: 'melee/spin-slash', from: 1, to: 15, fps: 40, min: 0.35 },
     flurry: { id: 'melee/dagger-flurry', from: 1, to: 24, fps: 42, min: 0.55, turn: [0, -26] },
     petals: { id: 'nature/leaf-storm', from: 0, to: 69, step: 3, fps: 22, min: 0.35, gain: 1.5 },
     bloom: { id: 'holy/feather-burst', from: 2, to: 62, step: 3, fps: 26, min: 0.35, gain: 0.8 },
-    twister: { id: 'nature/tornado', from: 0, to: 57, step: 3, fps: 24, min: 0.35, gain: 1.5 } }],
-  ['nix', NEON, { hit: HIT, ring: RING,
+    twister: { id: 'nature/tornado', from: 0, to: 57, step: 3, fps: 24, min: 0.35, gain: 1.5 },
+    butterfly: { id: 'critters/butterfly', from: 0, to: 92, step: 4, fps: 16, min: 0.45, gain: 1.3 } }],
+  ['nix', NEON, {
+    hit: { id: 'impacts/bullet-impact', from: 0, to: 14, fps: 34, min: 0.4, gain: 1.2 },
     bolt: { id: 'projectiles/laser-bolt', from: 0, to: 14, step: 2, fps: 20, min: 0.35, turn: [0, 0] },
     orb: { id: 'projectiles/plasma-shot', from: 0, to: 23, step: 2, fps: 20, min: 0.35, turn: [0, 0] },
     muzzle: { id: 'projectiles/muzzle-pistol', from: 0, to: 7, fps: 36, min: 0.3, gain: 1.4, turn: [0, -28] },
-    shield: { id: 'scifi/force-field', from: 0, to: 70, step: 5, fps: 18, min: 0.35 },
+    disc: { id: 'projectiles/energy-disc', from: 0, to: 14, step: 2, fps: 24, min: 0.5, own: true },
+    core: { id: 'scifi/energy-core', from: 0, to: 70, step: 5, fps: 14, min: 0.45, own: true },
+    emp: { id: 'scifi/emp-blast', from: 6, to: 60, step: 3, fps: 26, min: 0.4, own: true },
+    jam: { id: 'lightning/electrified', from: 0, to: 57, step: 4, fps: 18, min: 0.45, own: true },
+    charge: { id: 'arcane/arcane-orb', from: 0, to: 69, step: 4, fps: 24, min: 0.4 },
     boom: { id: 'explosions/plasma-explosion', from: 1, to: 31, step: 2, fps: 28, min: 0.62 } }],
-  ['alice', ROSE, { hit: HIT, circle: CIRCLE, ring: RING,
+  ['alice', ROSE, {
     pop: { id: 'pickups/collect-burst', from: 0, to: 26, step: 2, fps: 30, min: 0.5 },
+    circle: { id: 'arcane/rune-circle', from: 0, to: 115, step: 5, fps: 16, min: 0.35 },
     burst: { id: 'arcane/mana-burst', from: 8, to: 48, step: 2, fps: 28, min: 0.62 },
-    stars: { id: 'arcane/star-fall', from: 2, to: 68, step: 3, fps: 20, min: 0.5 },
-    light: { id: 'arcane/magic-circle-cast', from: 50, to: 110, step: 3, fps: 24, min: 0.55 } }],
-  ['zero', SCAR, { hit: HIT, slash: SLASH, arc: ARC, cross: CROSS, cleave: CLEAVE, thrust: THRUST, spin: SPIN, ring: RING,
-    crash: { id: 'melee/heavy-cleave', from: 11, to: 25, fps: 34, min: 0.4, below: 36, at: 34 } }],
-  ['eva', HEX, { hit: HIT, spin: SPIN, circle: CIRCLE, ring: RING,
+    poof: { id: 'spawn/poof', from: 1, to: 40, step: 3, fps: 26, min: 0.45, own: true },
+    heart: { id: 'pickups/heart-pickup', from: 0, to: 34, step: 3, fps: 18, min: 0.5, own: true },
+    fire: { id: 'explosions/small-explosion', from: 12, to: 84, step: 4, fps: 26, min: 0.45, own: true },
+    thunder: { id: 'lightning/lightning-strike', from: 18, to: 63, step: 3, fps: 28, min: 0.4, own: true },
+    confetti: { id: 'ui/confetti', from: 8, to: 92, step: 5, fps: 16, min: 0.5, own: true } }],
+  ['zero', SCAR, {
+    hit: { id: 'impacts/parry', from: 0, to: 13, fps: 36, min: 0.45 },
+    parry: { id: 'impacts/parry', from: 0, to: 26, step: 2, fps: 22, min: 0.35, own: true },
+    flame: { id: 'fire/spirit-flame', from: 0, to: 84, step: 6, fps: 14, min: 0.45 },
+    shard: { id: 'spawn/shatter-death', from: 50, to: 86, step: 2, fps: 28, min: 0.4 },
+    frame: { id: 'impacts/impact-frame', list: [0, 1, 3, 4, 5, 6], fps: 18, ramp: ['#100306', '#fff2ea'], min: 0.3 } }],
+  ['eva', HEX, {
+    hit: { id: 'lightning/zap-hit', from: 0, to: 20, step: 2, fps: 30, min: 0.45 },
     crack: { id: 'melee/whip-crack', from: 7, to: 17, fps: 34, min: 0.5, crop: [52, 130, 0], at: 78 },
-    sigil: { id: 'shadow/hex-sigil', from: 4, to: 100, step: 4, fps: 26, min: 0.55 },
-    tendrils: { id: 'shadow/shadow-tendrils', from: 4, to: 88, step: 4, fps: 20, min: 0.35, own: true } }],
-  ['frost', ICE, { hit: HIT, slash: SLASH, cross: CROSS, ring: RING,
+    void: { id: 'shadow/void-orb', from: 0, to: 92, step: 4, fps: 16, min: 0.4, own: true },
+    hands: { id: 'shadow/grasping-hands', from: 6, to: 90, step: 4, fps: 20, min: 0.4, own: true },
+    boom: { id: 'lightning/thunderclap', from: 3, to: 40, step: 2, fps: 28, min: 0.45 } }],
+  ['frost', ICE, { hit: HIT,
+    thrust: { id: 'melee/thrust', from: 1, to: 13, fps: 36, min: 0.35, turn: [0, -20] },
     lance: { id: 'ice/ice-lance', from: 0, to: 22, step: 2, fps: 20, min: 0.35, turn: [0, 0], own: true },
     spike: { id: 'ice/ice-spikes', list: [9, 10, 11, 12, 13, 16, 20, 26, 32, 38, 41, 43, 45, 47, 49, 52, 55, 58], fps: 24, min: 0.4, crop: [95, 127, 0.3], at: 108, own: true },
+    block: { id: 'ice/freeze', list: [20, 24, 28, 32, 36, 50, 82, 84, 86, 88, 90, 93, 96, 100, 104], fps: 24, min: 0.4, own: true },
     nova: { id: 'ice/frost-nova', from: 6, to: 76, step: 3, fps: 24, min: 0.4, own: true },
     flakes: { id: 'ice/snowflake-burst', from: 2, to: 74, step: 4, fps: 24, min: 0.5, own: true },
     shatter: { id: 'ice/ice-shatter', from: 14, to: 50, step: 2, fps: 26, min: 0.4, own: true } }],
-  ['thorn', VENOM, { hit: HIT, reap: REAP, slash: SLASH, cross: CROSS, spin: SPIN, ring: RING,
+  ['thorn', VENOM, {
+    reap: { id: 'melee/scythe-reap', list: [5, 6, 7, 8, 10, 12, 18, 23, 25, 27, 29, 31], fps: 44, min: 0.35, turn: [0, -22], flat: 0.5 },
+    spin: { id: 'melee/spin-slash', from: 1, to: 15, fps: 40, min: 0.35 },
     spine: { id: 'nature/thorns', list: [14, 15, 16, 17, 18, 20, 24, 30, 36, 42, 48, 54, 58, 60, 62, 64], fps: 24, min: 0.4, crop: [101, 132, 0.24], at: 113, own: true },
-    puddle: { id: 'nature/toxic-puddle', from: 0, to: 115, step: 5, fps: 14, min: 0.4, own: true },
     splash: { id: 'nature/acid-splash', from: 8, to: 50, step: 3, fps: 26, min: 0.4, own: true },
-    vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true },
-    snare: { id: 'nature/root-snare', from: 4, to: 64, step: 3, fps: 26, min: 0.4, own: true } }],
+    spore: { id: 'nature/spore-burst', from: 8, to: 92, step: 4, fps: 18, min: 0.4, own: true },
+    cloud: { id: 'nature/poison-cloud', from: 0, to: 114, step: 6, fps: 12, min: 0.3, own: true },
+    soul: { id: 'spawn/soul-rise', from: 12, to: 88, step: 4, fps: 22, min: 0.4 },
+    vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true } }],
 ]) for (const [name, fx] of Object.entries(list)) LIST.push({ name: who + '_' + name, ...(fx.own ? {} : { ramp }), ...fx });
 
 const readSheet = (dir) => {

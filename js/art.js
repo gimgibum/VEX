@@ -155,6 +155,7 @@ async function loadArt() {
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
+  for (const kit of Object.values(CHARS)) kit.art?.(); // 캐릭터가 직접 그려 쓰는 그림
   Art.logo = await loadImage('assets/logo.png'); Art.icons = await loadImage('assets/sprites/icons.png');
 }
 

@@ -2,13 +2,32 @@
 // 이펙트: 타격, 섬광, 먼지, 잔상, 피해 숫자, 빛, 화면 흔들림
 // 자리는 모두 바닥 좌표(x, y)와 높이 z 로 적고, 그릴 때 카메라로 화면 자리를 구한다. up 은 그 자리에서 화면 위쪽으로 올리는 도트 수.
 
+// 도트로 그리는 선. width 는 굵기, 또는 0~1 자리마다의 굵기를 주는 함수. from~to 는 그릴 구간
+function dotLine(g, x0, y0, x1, y1, color, width = 1, from = 0, to = 1) {
+  const dx = x1 - x0, dy = y1 - y0, n = Math.max(1, Math.round(Math.max(Math.abs(dx), Math.abs(dy)))), flat = Math.abs(dx) >= Math.abs(dy), at = typeof width === 'function';
+  g.fillStyle = color;
+  for (let i = Math.ceil(n * from); i <= n * to; i++) {
+    const s = i / n, w = Math.round(at ? width(s) : width); if (w < 1) continue;
+    const x = Math.round(x0 + dx * s), y = Math.round(y0 + dy * s), o = w >> 1;
+    if (flat) g.fillRect(x, y - o, 1, w); else g.fillRect(x - o, y, w, 1);
+  }
+}
+// 점들을 차례로 잇는 도트 선. 점은 [x, y, 굵기]
+function dotPath(g, pts, color, grow = 0) {
+  g.fillStyle = color;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0, w0] = pts[i - 1], [x1, y1, w1] = pts[i], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    for (let j = 0; j < n; j++) { const s = j / n, w = Math.round(lerp(w0, w1, s)) + grow; if (w > 0) g.fillRect(Math.round(x0 + (x1 - x0) * s) - (w >> 1), Math.round(y0 + (y1 - y0) * s) - (w >> 1), w, w); }
+  }
+}
+
 const FX = {
-  sprites: [], parts: [], ghosts: [], texts: [], lights: [], later: [], whips: [],
-  shake: 0, flash: 0, dark: 0, darkT: 0,
+  sprites: [], parts: [], ghosts: [], texts: [], lights: [], later: [], brushes: [],
+  shake: 0, flash: 0, dark: 0, darkT: 0, split: null,
 
   clear() {
-    for (const k of ['sprites', 'parts', 'ghosts', 'texts', 'lights', 'later', 'whips']) this[k].length = 0;
-    this.shake = this.flash = this.dark = this.darkT = 0;
+    for (const k of ['sprites', 'parts', 'ghosts', 'texts', 'lights', 'later', 'brushes']) this[k].length = 0;
+    this.shake = this.flash = this.dark = this.darkT = 0; this.split = null;
   },
   after(t, fn) { this.later.push({ t, fn }); },
   // layer: ground 바닥, under 모두의 뒤, over 모두의 앞. 인물을 주면 그 인물 바로 뒤에 그린다
@@ -20,8 +39,8 @@ const FX = {
   },
   // assets/effects 의 이펙트를 원래 속도로 재생한다.
   play(name, x, y, { face = 'S', ...o } = {}) { const e = Art.fx[name]; return this.sprite(e.faces[face] || e.faces.S, x, y, { dur: e.dur, ...o, loop: o.loop ? e.dur : 0 }); },
-  // 방향이 있는 이펙트. v: 바닥에서의 방향, ahead: 그쪽으로 떨어진 거리. 화면에서 보이는 방향에 맞는 그림을 고른다
-  aim(name, a, v, ahead = 0, o = {}) { const d = dirOf(Cam.toView(v)); return this.play(name, a.x + v.x * ahead, a.y + v.y * ahead, { z: a.z || 0, face: d.face, dir: d.dir || a.dir || 1, ...o }); },
+  // 방향이 있는 이펙트. v: 바닥에서의 방향, ahead: 그쪽으로 떨어진 거리. 화면에서 보이는 방향에 맞는 그림을 고른다. 뒤집어 그릴 때는 위아래가 반대인 그림을 골라야 제 방향이 된다
+  aim(name, a, v, ahead = 0, o = {}) { const d = dirOf(Cam.toView(v)); return this.play(name, a.x + v.x * ahead, a.y + v.y * ahead, { z: a.z || 0, face: o.flip ? { D: 'U', U: 'D', F: 'B', B: 'F' }[d.face] || d.face : d.face, dir: d.dir || a.dir || 1, ...o }); },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
     for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-3, 4), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
@@ -39,6 +58,27 @@ const FX = {
   ghost(a, tone, pose, life = 0.26, shift = 0) { const v = Cam.toWorld(shift, 0); this.ghosts.push({ x: a.x + v.x, y: a.y + v.y, z: a.z, dir: a.dir * (a.turn || 1), kit: a.kit, tone, pose, bend: a.bend, life, t: 0 }); },
   text(str, x, y, up, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x, y, up, color, scale, life, t: 0, off: rand(-7, 7), vx: rand(-12, 12) }); },
   darken(t) { this.darkT = t; },
+  // 게임에서 직접 그리는 이펙트(칼금, 채찍, 사슬, 광선). fn(g, 지난 시간, 0~1 진행). fn 이 false 를 돌려주면 거기서 끝난다. layer 는 sprite 와 같다
+  brush(layer, dur, fn) { const b = { layer, dur, fn, t: 0 }; this.brushes.push(b); return b; },
+  drawBrushes(g, layer) { for (const b of this.brushes) if (b.layer === layer && b.fn(g, b.t, b.t / b.dur) === false) b.t = b.dur; },
+  // 바닥에 퍼져 나가는 고리. r0 에서 r 까지 커지며 가늘어진다
+  ring(x, y, r, color, { r0 = 6, dur = 0.4, w = 5, core = '#ffffff', layer = 'ground' } = {}) {
+    return this.brush(layer, dur, (g, t, k) => {
+      const q = lerp(r0, r, easeOut(k)), N = Math.max(20, Math.round(q / 2.5)), pts = []; for (let i = 0; i <= N; i++) { const a = (i / N) * TAU, c = Cam.project(x + Math.cos(a) * q, y + Math.sin(a) * q); pts.push([c.x, c.y, Math.max(1, w * (1 - k))]); }
+      dotPath(g, pts, color, 1); if (k < 0.7) dotPath(g, pts.map(([a, b, c]) => [a, b, Math.max(1, c * 0.4)]), core, 0);
+    });
+  },
+  // 아주 얇은 칼금. 화면에서 a 각도로 len 만큼 그어졌다가 가늘어지며 사라진다. bow: 휘는 정도, colors: [날, 가운데]
+  cut(x, y, up, a, len, { w = 3, dur = 0.26, bow = 0, colors = ['#dc2a50', '#ffffff'], layer = 'over', z = 0, follow = null, wait = 0 } = {}) {
+    const ux = Math.cos(a), uy = Math.sin(a);
+    return this.brush(layer, dur + wait, (g, t) => {
+      if ((t -= wait) < 0) return;
+      const c = follow ? Cam.project(follow.x + x, follow.y + y, follow.z + z) : Cam.project(x, y, z), k = t / dur, to = Math.min(1, t / 0.045), thin = k < 0.25 ? 1 : 1 - (k - 0.25) / 0.75, N = Math.ceil(len / 6), pts = [];
+      for (let i = 0; i <= N * to; i++) { const s = i / N, q = (s - 0.5) * len, b = bow * (1 - (2 * s - 1) ** 2); pts.push([c.x + ux * q - uy * b, c.y - up + uy * q + ux * b, w * thin * Math.min(1, 2.6 * (1 - Math.abs(2 * s - 1)) ** 0.8)]); }
+      if (k > 0.8 && ((t * 60) | 0) & 1) return;
+      dotPath(g, pts, colors[0], 2); if (thin > 0.25) dotPath(g, pts, colors[1], 0);
+    });
+  },
 
   update(dt) {
     const age = (list) => { for (let i = list.length - 1; i >= 0; i--) if ((list[i].t += dt) >= (list[i].dur ?? list[i].life)) list.splice(i, 1); };
@@ -46,7 +86,8 @@ const FX = {
       const l = this.later[i];
       if ((l.t -= dt) <= 0) { this.later.splice(i, 1); l.fn(); }
     }
-    [this.sprites, this.ghosts, this.texts, this.lights, this.parts, this.whips].forEach(age);
+    [this.sprites, this.ghosts, this.texts, this.lights, this.parts, this.brushes].forEach(age);
+    if (this.split && (this.split.t += dt) > this.split.dur) this.split = null;
     for (const p of this.parts) {
       const was = p.z;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
@@ -67,24 +108,23 @@ const FX = {
     drawPart(g, c, 0, 0);
     g.restore();
   },
-  // 채찍: 손에서 뻗어 나가 휘어지다가 끝이 탁 펴지는 줄. len 만큼 뻗고, bow 는 휘는 쪽과 크기, colors 는 [테두리, 바깥, 가운데]
-  whip(p, v, len, colors, { dur = 0.26, bow = 1, up = 24 } = {}) { this.whips.push({ p, v, len, colors, dur, bow, up, t: 0 }); },
-  drawWhips(g, front) {
-    for (const w of this.whips) {
-      if ((Cam.toView(w.v).y >= -0.1) !== front) continue; // 뒤쪽으로 뻗는 채찍은 캐릭터 뒤에 그린다
-      const k = w.t / w.dur, out = easeOut(Math.min(1, k / 0.42)), back = clamp((k - 0.62) / 0.38, 0, 1), from = back * back * 0.92, N = Math.ceil(w.len * 0.9), px = [];
-      for (let i = Math.floor(N * from); i <= N * out; i++) {
-        const s = i / N, sag = Math.sin(s * Math.PI) * w.bow * 30 * (1 - Math.min(1, k / 0.5)) + Math.sin(s * 9 - w.t * 46) * 4 * s * (1 - clamp(k / 0.6, 0, 1)), d = 8 + s * (w.len - 8);
-        const q = Cam.project(w.p.x + w.v.x * d - w.v.y * sag, w.p.y + w.v.y * d + w.v.x * sag, w.p.z); px.push([Math.round(q.x), Math.round(q.y - w.up + Math.sin(s * Math.PI) * -6 * w.bow * (1 - k)), s]);
-      }
-      const shift = Cam.project(w.p.x, w.p.y, w.p.z), fx = snap(shift.x) - Math.round(shift.x), fy = snap(shift.y) - Math.round(shift.y); // 몸과 같은 만큼 어긋나게 해서 떨리지 않게 한다
-      for (const [c, grow] of [[w.colors[0], 1], [w.colors[1], 0]]) { g.fillStyle = c; for (const [x, y, s] of px) { const r = (s < 0.45 ? 2 : 1) + grow; g.fillRect(x + fx - (r >> 1), y + fy - (r >> 1), r + (grow ? 1 : 0), r + (grow ? 1 : 0)); } }
-      g.fillStyle = w.colors[2]; for (const [x, y, s] of px) if (s > out - 0.3) g.fillRect(x + fx, y + fy, 1, 1);
+  // 화면이 칼에 잘린 것처럼 두 조각으로 어긋난다. split: { x, y, a 화면에서 지나는 점과 각도, t, dur, by 벌어지는 도트 수 }
+  drawSplit(g, scene) {
+    const q = this.split; if (!q) return;
+    const { canvas, scale } = View, [c, k] = makeCanvas(canvas.width, canvas.height), v = q.t / q.dur, open = q.by * (v < 0.75 ? easeOut(v / 0.75) : 1 - ((v - 0.75) / 0.25) ** 2), ux = Math.cos(q.a), uy = Math.sin(q.a), R = 4000;
+    k.drawImage(scene, 0, 0, c.width, c.height); k.drawImage(canvas, 0, 0);
+    g.save(); g.fillStyle = COLOR.ink; g.fillRect(0, 0, View.w, View.h);
+    for (const s of [-1, 1]) {
+      g.save(); g.beginPath(); g.moveTo(q.x - ux * R, q.y - uy * R); g.lineTo(q.x + ux * R, q.y + uy * R); g.lineTo(q.x + ux * R - uy * R * s, q.y + uy * R + ux * R * s); g.lineTo(q.x - ux * R - uy * R * s, q.y - uy * R + ux * R * s); g.closePath(); g.clip();
+      g.drawImage(c, snap(ux * open * s), snap(uy * open * s), c.width / scale, c.height / scale); g.restore();
     }
+    g.restore();
+    dotLine(g, q.x - ux * 900, q.y - uy * 900, q.x + ux * 900, q.y + uy * 900, '#ff3c3c', 3); dotLine(g, q.x - ux * 900, q.y - uy * 900, q.x + ux * 900, q.y + uy * 900, '#ffffff', 1);
   },
   drawGhosts(g) { for (const s of this.ghosts) { const p = Cam.project(s.x, s.y, s.z); drawFrame(g, s.kit, s.tone, s.pose, p.x, p.y, s.dir, { alpha: 0.55 * (1 - s.t / s.life), bend: s.bend }); } },
   drawParts(g) {
     for (const p of this.parts) {
+      if (p.leaf) { const c = Cam.project(p.x, p.y, p.z), l = Art.leaves[p.leaf]; if (p.life - p.t > 0.12 || ((p.t * 40) | 0) & 1) drawPart(g, l[((p.t * 11 + p.x) | 0) & 7], Math.round(c.x), Math.round(c.y)); continue; } // 나부끼는 꽃잎
       if (p.t > p.life * 0.7 && ((p.t * 40) | 0) & 1) continue;
       g.fillStyle = p.color;
       if (p.streak && p.z > 0) {

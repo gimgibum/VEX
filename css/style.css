@@ -84,7 +84,7 @@ body {
   #select h1, #select > p { display: none; }
   #cards { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
   .char canvas { width: 44px; height: 36px; }
-  .char b { font-size: 10px; white-space: nowrap; letter-spacing: -.04em; }
+  .char b { font-size: min(10px, 1.3vw); white-space: nowrap; letter-spacing: -.04em; }
 }
 
 /* 왼쪽 아래: 위에 도움말, 그 아래에 기술 칸을 세로로 놓는다 */
@@ -101,6 +101,9 @@ body {
 .card { position: relative; width: calc(34 * var(--u)); height: calc(26 * var(--u)); overflow: hidden; transform: skewX(-16deg); background: #17111e; border: 1.5px solid #8f8da6; border-bottom-color: #dc2a50; box-shadow: 0 0 0 1px #0b0812; }
 .ult .card { border-color: #dc2a50; }
 .card.off { border-color: #4b4757; }
+.card.again { border-color: #fff; animation: again 0.5s steps(2) infinite; } /* 이어서 한 번 더 누를 수 있다 */
+#buttons button.again { box-shadow: 0 0 0 2px #fff; animation: again 0.5s steps(2) infinite; }
+@keyframes again { 50% { border-color: #dc2a50; filter: brightness(1.5); } }
 .card canvas { position: absolute; left: 50%; top: 50%; width: calc(42 * var(--u)); height: calc(30 * var(--u)); translate: -50% -50%; transform: skewX(16deg); image-rendering: pixelated; }
 .card::before, #buttons button::before { content: ""; position: absolute; inset: auto 0 0; z-index: 1; height: calc(var(--wait, 0) * 100%); background: #0b0812b8; }
 .card::after, #buttons button::after { content: attr(data-count); position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; transform: skewX(16deg); font-size: 20px; font-weight: 700; color: #fff; }

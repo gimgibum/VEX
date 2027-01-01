@@ -49,7 +49,7 @@ const Hud = {
   },
   icon(kit, kind) {
     const { w, h } = SLOT, [c, g] = makeCanvas(w, h);
-    if (Number.isInteger(kit.icons)) { g.drawImage(Art.icons, SLOT.kinds.indexOf(kind) * w, kit.icons * h, w, h, 0, 0, w, h); return c; } // tools/build_icons.mjs 가 만든 그림
+    const row = Number.isInteger(kit.icons) ? kit.icons : kit.icons[kind]; if (Number.isInteger(row)) { g.drawImage(Art.icons, SLOT.kinds.indexOf(kind) * w, row * h, w, h, 0, 0, w, h); return c; } // tools/build_icons.mjs 가 만든 그림
     const [sx, sy, sw, sh] = kit.sprites[kit.icons[kind][0]];
     for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
     g.drawImage(kit.img, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
@@ -59,7 +59,8 @@ const Hud = {
   cooldowns(p) {
     for (const box of this.slots) {
       const kind = box.dataset.slot, def = p.kit.skills[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
-      const v = cd > 0 ? Math.ceil((cd / (def ? def.cd : 0.5)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = def && cd > 0 ? Math.ceil(cd) : '';
+      const again = p.more?.name === kind, v = again ? 0 : p.mute > 0 && def ? 1 : cd > 0 ? Math.ceil((cd / (def ? def.cd : RULES.dodge)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = !again && cd > 0 ? (def ? Math.ceil(cd) : cd.toFixed(1)) : '';
+      box.classList.toggle('again', again); // 이어서 한 번 더 누를 수 있다
       if (box.state === v + ':' + count) continue;
       box.state = v + ':' + count; box.style.setProperty('--wait', v); box.dataset.count = count; box.classList.toggle('off', v > 0);
     }

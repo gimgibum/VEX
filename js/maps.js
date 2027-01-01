@@ -161,9 +161,20 @@ const Arena = {
   shift(o, by) { const [p, q] = this.sector(this.map.rim, o.x, o.y), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); o.x -= (dy / l) * by; o.y += (dx / l) * by; },
   keepIn(o, m = 5) { for (let i = 0; i < 2; i++) { const e = this.edge(o.x, o.y); if (e < m) this.shift(o, m - e); } },
   keepOut(o, m = 9) { const e = this.edge(o.x, o.y); if (e > -m) this.shift(o, -m - e); },
+  // 부딪히는 것: 기둥과, 다른 사람이 세운 벽
+  solids(o) { return World.walls.length ? [...this.map.posts, ...World.walls.filter((w) => w.owner !== o)] : this.map.posts; },
+  // 가장자리에서 안쪽을 가리키는 방향
+  inward(x, y) { const [p, q] = this.sector(this.map.rim, x, y), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return { x: -dy / l, y: dx / l }; },
   // 기둥에 부딪힌다. 날아가던 중이면 튕긴다
   collide(o, bounce = false) {
-    for (const p of this.map.posts) {
+    for (const c of World.cages) { // 가시 우리: 안에 있던 상대는 못 나가고 밖에 있던 상대는 못 들어온다. 세운 쪽은 지나다닌다
+      if (c.owner === o) continue;
+      const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1, inner = c.inside.has(o), k = inner ? d - (c.r - 12) : c.r + 12 - d;
+      if (k <= 0 || (!inner && d < c.r - 30)) continue;
+      const s = inner ? -1 : 1, nx = (dx / d) * s, ny = (dy / d) * s, v = o.vx * nx + o.vy * ny;
+      o.x += nx * k; o.y += ny * k; if (v < 0) { o.vx -= nx * v * 1.3; o.vy -= ny * v * 1.3; } c.touch?.(o);
+    }
+    for (const p of this.solids(o)) {
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1, k = p.r + 9 - d;
       if (k <= 0 || (o.z || 0) > p.h) continue;
       const nx = dx / d, ny = dy / d, v = o.vx * nx + o.vy * ny;

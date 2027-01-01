@@ -23,11 +23,14 @@ class Bot {
     this.cd -= dt;
     if ((this.think -= dt) <= 0 || !this.target || this.target.dead) { this.think = rand(1.6, 3.4); this.side = pick([-1, 1]); this.choose(h); }
     this.mv = { x: 0, y: 0, on: false }; this.run = false;
+    const ice = World.heroes.find((f) => f !== h && f.state === 'frozen' && f.by === h && groundDist(f, h) < 240); if (ice) { this.target = ice; this.cd = Math.min(this.cd, 0); } // 얼려 둔 상대부터 깨뜨린다
     const T = this.target;
     if (h.state !== 'free' || !T) return;
     const dx = T.x - h.x, dy = T.y - h.y, d = Math.hypot(dx, dy) || 1, to = { x: dx / d, y: dy / d };
 
+    const m = h.more; if (m && (!m.use || m.use(h, T, d)) && !(h.mute > 0)) { this.facing = to; this.press(m.name); } // 이어서 누르는 기술
     if (h.act) { // 맞혔으면 이어서 친다
+      if (h.act.steer || h.act.track) { this.facing = to; const k = d > 26 ? 1 : 0, e = Arena.edge(h.x + to.x * 30, h.y + to.y * 30); if (k && e > 16) this.mv = { ...to, on: false }; } // 움직이면서 쓰는 기술은 상대를 따라간다
       if (h.name.startsWith('atk') && h.step < 4 && h.t > h.act.chain - 0.05 && World.time - h.landed < 0.45 && d < (h.kit.range ? 190 : 70)) { this.facing = to; h.turnTo(to); if (rand() < 0.5) this.press('attack'); }
       return;
     }
@@ -35,7 +38,7 @@ class Bot {
     this.facing = to;
     if (this.evade(h)) return;
 
-    const off = this.drift(to, d), ready = this.cd <= 0 && ['free', 'hurt'].includes(T.state) && T.safe < 0.2;
+    const off = this.drift(to, d), ready = this.cd <= 0 && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
     if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
@@ -54,6 +57,16 @@ class Bot {
     if (l > 0.22) { this.mv = { x: go.x / l, y: go.y / l, on: true }; this.run = d > 150 && e > 30; if (d > 110) this.facing = this.mv; }
   }
 
+  // 받아치는 기술이 있으면 공격이 나오려는 순간에 가끔 쓴다
+  parry(h) {
+    for (const s in h.kit.when || {}) {
+      if (h.kit.when[s] !== 'guard' || h.cd[s] > 0 || h.mute > 0 || h.mp < h.kit.skills[s].mp) continue;
+      const f = World.heroes.find((q) => q !== h && q.exposed && groundDist(q, h) < 80 && ((q.tell && q.tell.t > q.tell.dur - 0.12) || (q.act && q.name !== 'dodge' && q.t < 0.05))); if (!f || this.wary === f.from + f.st) continue;
+      this.wary = f.from + f.st; if (rand() > 0.3) continue; this.facing = { x: f.x - h.x, y: f.y - h.y }; h.turnTo(this.facing); this.press(s); return true;
+    }
+    return false;
+  }
+
   // 상대가 여덟 방향 가운데 가장 가까운 쪽에서 옆으로 얼마나 벗어나 있는지. 부호는 돌아야 할 쪽
   drift(to, d) {
     const v = Cam.toView(to), a = Math.atan2(v.y, v.x), q = Math.round(a / (TAU / 8)) * (TAU / 8);
@@ -64,7 +77,7 @@ class Bot {
     if (Math.abs(T.z) > 30) return null;
     for (const [name, near, far, p, dur, wide = 99] of h.kit.ai) {
       const def = h.kit.skills[name];
-      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp)) || rand() > p) continue;
+      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp || h.mute > 0 || (typeof h.kit.when?.[name] === 'function' && !h.kit.when[name](h, T)) || h.more?.name === name)) || rand() > p) continue;
       return { name, dur };
     }
     return null;
@@ -72,6 +85,8 @@ class Bot {
 
   // 자기를 향한 공격이 막 나올 때 가끔 피한다. 벼랑 쪽으로는 피하지 않는다.
   evade(h) {
+    for (const f of World.heroes) { const a = f.act; if (f === h || !a?.leap || h.air) continue; const at = a.leap[0] + groundDist(f, h) / a.leap[1]; if (f.t < at - 0.25 || f.t > at - 0.1 || this.seen === f.from) continue; this.seen = f.from; if (rand() < 0.4) { this.press('jump'); return true; } } // 바닥을 쓸고 오는 공격은 뛰어넘는다
+    if (this.parry(h)) return true;
     if (h.dodgeCd > 0) return false;
     for (const f of World.heroes) {
       if (f === h || !f.act || f.name === 'dodge' || f.t > 0.12) continue;

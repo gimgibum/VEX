@@ -1,68 +1,96 @@
 'use strict';
-// 유리: 부채로 춤추듯 싸우는 무희. 기술 이름과 수치는 임시다.
+// 유리: 바람을 부리며 춤추는 무희. 공격하는 동안에도 걸음이 멈추지 않고, 바람으로 상대를 원하는 곳으로 밀어낸다. 기술 이름과 수치는 임시다.
 
-const YURI_COLORS = ['#f0d8ff', '#cb94f4', '#ffffff', '#9455c8'];
-const petals = (p, n) => FX.sparks(p.x, p.y, 30, p.look, n, YURI_COLORS, 0.5);
+const YURI_COLORS = ['#f0d8ff', '#cb94f4', '#ffffff', '#9455c8'], BLOSSOM = ['#ffd6ee', '#f7a6d6', '#ffffff', '#cb94f4', '#e97fc0'];
+const petals = (p, n) => FX.sparks(p.x, p.y, 30, p.look, n, BLOSSOM, 0.5);
+// 바람에 실려 가는 꽃잎 한 장
+const petal = (x, y, z, v, speed, life) => FX.parts.push({ x, y, z, vx: v.x * speed + rand(-14, 14), vy: v.y * speed + rand(-14, 14), vz: rand(-26, 16), g: 8, life, t: 0, color: pick(BLOSSOM), size: 2, leaf: pick(['small', 'small', 'big', 'pale']) });
+// 나비춤 한 걸음. n: 몇 번째 걸음인지
+function danceStep(n) {
+  const last = n === 3;
+  return {
+    dur: last ? 0.56 : 0.4, chain: last ? 0.42 : 0.26, free: last ? 0.46 : 0.3, safe: true, pass: true, glide: [0.03, 0.2, 104],
+    seq: [[0, 0.22, 'skill3', 3, 5, n & 1 ? 1 : -1], [0.22, last ? 0.56 : 0.4, last ? 'skill1' : 'skill2', last ? 3 : 6, last ? 5 : 7]], sway: [[0, 0, 0, 0, 0], [0.1, 0, 0, 9, 0], [0.22, last ? 9 : 0, 3, 0, last ? 6 : 0], [last ? 0.56 : 0.4, 0, 0, 0, 0]],
+    cues: [[0, (p) => { Sound.sparkle(); Sound.swing(n); FX.play('yuri_butterfly', p.x, p.y, { up: 26 + n * 6, dir: n & 1 ? 1 : -1, fade: 0.2 }); petals(p, 6); }],
+      ...[0.06, 0.15].map((t) => [t, (p) => { FX.play('yuri_spin', 0, 3, { follow: p, dir: n & 1 ? 1 : -1, up: 4 + n * 4 }); petals(p, 5); p.graced = (t < 0.1 ? [] : p.graced || []).concat(strike(p, { r: 46, mult: 0.75, kb: 40, stun: 0.42, soft: true, stop: 0.03, gain: 0, skip: t < 0.1 ? [] : p.graced })); }]),
+      last ? [0.24, (p) => { Sound.swing(3); Sound.sparkle(); FX.play('yuri_bloom', p.x, p.y, { up: 26 }); for (const k of [-1, 1]) FX.play('yuri_butterfly', p.x + k * 34, p.y, { up: 30, dir: k, fade: 0.2 }); FX.light(p.x, p.y, 190, '#cb94f4', 0.4, 0.5); strike(p, { r: 62, mult: 1.7, kb: 180, launch: 140, stop: 0.1, shake: 6, big: true, gain: 0 }); }]
+        : [0.22, (p) => { p.more = { name: 'skill2', t: 1.1, act: 'dance' + (n + 1), use: (h, T, d) => d < 130 }; }]],
+  };
+}
 castKit({
-  id: 'yuri', name: '유리', job: '무희 · 전투 부채', about: '부채 바람과 꽃잎으로 넓게 휘두르고, 춤추며 움직이는 동안에도 공격합니다.',
+  id: 'yuri', name: '유리', job: '무희 · 전투 부채', about: '공격하면서도 계속 걸을 수 있습니다. 바람으로 상대를 띄우고, 실어 나르고, 벼랑 쪽으로 밀어냅니다.',
   edge: '#8a63ad', ghost: '#9455c8', glow: '#b47af0', sparks: YURI_COLORS, cadence: [3.6, 5.4],
-  names: { attack: '부채', skill1: '꽃바람', skill2: '나비춤', skill3: '회전무', ult: '만개', dodge: '회피' },
+  names: { attack: '부채', skill1: '돌개바람', skill2: '나비춤', skill3: '하늘춤', ult: '벚꽃 폭풍', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '부채를 크게 저어 바람 칼날 세 개를 부채꼴로 날립니다. 칼날은 상대를 뚫고 지나갑니다.',
-    skill2: '돌면서 상대 사이를 빠져나가며 베고, 마지막에 크게 휘둘러 띄웁니다.',
-    skill3: '도는 동안 걸어 다닐 수 있습니다. 둘레의 상대를 끌어들이며 베다가 마지막에 날려 보냅니다.',
-    ult: '회오리를 일으켜 둘레의 상대를 끌어모은 다음, 꽃을 한꺼번에 터뜨려 멀리 날립니다.',
+    skill1: '느리게 나아가는 돌개바람을 일으킵니다. 닿은 상대는 바람에 실려 함께 떠내려가다가 떨어집니다.',
+    skill2: '나비처럼 미끄러지며 벱니다. 1초 안에 다시 누르면 세 번까지 이어지고, 걸음마다 방향을 바꿀 수 있습니다.',
+    skill3: '2초 동안 하늘로 떠올라 바닥 공격을 피하며 떠다닙니다. 아래로 꽃잎 칼날이 쏟아지고, 내려앉으며 꽃이 터집니다.',
+    ult: '5초 동안 투기장 전체에 벚꽃 바람이 붑니다. 유리가 바라보는 쪽으로 모두가 밀려나며, 그동안 자유롭게 싸울 수 있습니다.',
   },
-  skills: { skill1: { mp: 20, cd: 4 }, skill2: { mp: 25, cd: 6 }, skill3: { mp: 35, cd: 10 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 58, w: 22 }, skill1: { fan: 30, x1: 170 }, skill2: { x0: 0, x1: 150, w: 26 }, skill3: { r: 62 }, ult: { r: 125 } },
-  ai: [['ult', 0, 90, 0.3, 0.7], ['skill3', 0, 60, 0.35, 0.55], ['skill2', 50, 140, 0.05, 0.55], ['skill1', 60, 165, 0.06, 0.55], ['attack', 0, 54, 1, 0.44]],
+  skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 7 }, skill3: { mp: 30, cd: 11 }, ult: { mp: 60, cd: 20 } },
+  reach: { attack: { x0: 0, x1: 58, w: 22 }, skill1: { x0: 0, x1: 170, w: 26 }, skill2: { x0: 0, x1: 110, w: 30 }, skill3: { r: 44 }, ult: { r: 90 } },
+  ai: [['ult', 0, 220, 0.08, 0.6], ['skill3', 0, 90, 0.08, 0.5], ['skill2', 30, 120, 0.06, 0.45], ['skill1', 50, 160, 0.05, 0.5, 26], ['attack', 0, 54, 1, 0.44]],
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill2', 'skill3'],
+  art() { // 팔랑이며 도는 꽃잎. 여덟 장이 한 바퀴
+    const leaf = (r, [edge, mid, lit]) => Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * TAU, c = Math.cos(t), s = Math.sin(t), thin = 0.35 + 0.65 * Math.abs(Math.cos(t * 1.5)), n = r * 2 + 3, o = r + 1; return bake(n, n, (x, y) => { const u = (x - o) * c + (y - o) * s, v = (-(x - o) * s + (y - o) * c) / thin, d = Math.hypot(u * 0.72, v * (1.25 - u / r * 0.35)); return d > r * 0.74 ? null : u > r * 0.55 && Math.abs(v) < 0.8 ? null : d > r * 0.5 ? edge : u < 0 ? lit : mid; }); });
+    Art.leaves = { small: leaf(3, ['#e97fc0', '#f7a6d6', '#ffd6ee']), big: leaf(5, ['#c760a4', '#f59ad0', '#ffe3f3']), pale: leaf(4, ['#cb94f4', '#f0d8ff', '#ffffff']) };
+  },
   actions: {
-    atk1: { dur: 0.36, chain: 0.19, free: 0.27, ...beat('basic', 0.08, 0.36), cues: [[0.03, (p) => { p.push(200); Sound.swing(0); }], [0.06, (p) => p.fx('yuri_slash', -6)], [0.08, (p) => p.hitFront({ mult: 0.95, x0: -10, x1: 58, w: 21, kb: 65 })]] },
-    atk2: { dur: 0.38, chain: 0.2, free: 0.28, ...beat('skill1', 0.09, 0.38, 'rise'), cues: [[0.03, (p) => { p.push(190); Sound.swing(1); }], [0.06, (p) => p.fx('yuri_slash', -6, { flip: 27 })], [0.09, (p) => p.hitFront({ mult: 1, x0: -10, x1: 58, w: 21, kb: 70 })]] },
+    atk1: { dur: 0.36, chain: 0.19, free: 0.27, steer: [0.02, 0.36, 96], ...beat('basic', 0.08, 0.36), cues: [[0.03, () => Sound.swing(0)], [0.06, (p) => p.fx('yuri_slash', -6)], [0.08, (p) => p.hitFront({ mult: 0.95, x0: -10, x1: 58, w: 21, kb: 55 })]] },
+    atk2: { dur: 0.38, chain: 0.2, free: 0.28, steer: [0.02, 0.38, 96], ...beat('skill1', 0.09, 0.38, 'rise'), cues: [[0.03, () => Sound.swing(1)], [0.06, (p) => p.fx('yuri_slash', -6, { flip: 27 })], [0.09, (p) => p.hitFront({ mult: 1, x0: -10, x1: 58, w: 21, kb: 55 })]] },
     // 한 바퀴 돌며 둘레를 벤다
-    atk3: { dur: 0.46, chain: 0.3, free: 0.36, ...beat('skill3', 0.1, 0.46, 'spin', { turns: 1 }), cues: [[0.04, (p) => { p.push(240); Sound.swing(2); }], [0.08, (p) => { FX.play('yuri_spin', 0, 3, { follow: p, dir: p.dir, up: 6 }); petals(p, 6); }], [0.1, (p) => strike(p, { r: 58, mult: 1.2, kb: 90, stop: 0.06, shake: 3 })]] },
-    // 부채를 빠르게 놀리다가 크게 펼친다
+    atk3: { dur: 0.46, chain: 0.3, free: 0.36, steer: [0.02, 0.46, 110], ...beat('skill3', 0.1, 0.46, 'spin', { turns: 1 }), cues: [[0.04, () => Sound.swing(2)], [0.08, (p) => { FX.play('yuri_spin', 0, 3, { follow: p, dir: p.dir, up: 6 }); petals(p, 6); }], [0.1, (p) => strike(p, { r: 56, mult: 1.2, kb: 80, stop: 0.06, shake: 3 })]] },
+    // 부채를 빠르게 놀리다가 크게 부쳐 밀어낸다
     atk4: {
-      dur: 0.72, chain: 0.56, free: 0.56, seq: [[0, 0.1, 'basic', 1, 2], [0.1, 0.34, 'basic', 3, 5], [0.34, 0.52, 'skill1', 3, 5], [0.52, 0.72, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -4, 2, 0, -2], [0.12, 5, 1, 0, 4], [0.2, 1, 1, 0, 2], [0.27, 5, 2, 0, 5], [0.34, -3, 2, 0, 2], [0.4, 9, 3, 0, 9], [0.54, 7, 3, 0, 8], [0.72, 0, 0, 0, 0]],
-      cues: [[0.06, (p) => { p.push(260); p.fx('yuri_flurry', -4); Sound.swing(3); }], ...[0.1, 0.18, 0.26].map((t, i) => [t, (p) => { Sound.swing(i); p.hitFront({ mult: 0.45, x0: -8, x1: 66, w: 22, kb: 20, soft: true, stop: 0.02, gain: 1 }); }]),
-        [0.4, (p) => { p.push(200); Sound.swing(3); petals(p, 16); p.hitFront({ mult: 1.7, x0: -10, x1: 78, w: 24, kb: 190, launch: 140, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
+      dur: 0.72, chain: 0.56, free: 0.56, steer: [0.02, 0.36, 90], seq: [[0, 0.1, 'basic', 1, 2], [0.1, 0.34, 'basic', 3, 5], [0.34, 0.52, 'skill1', 3, 5], [0.52, 0.72, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -4, 2, 0, -2], [0.12, 5, 1, 0, 4], [0.2, 1, 1, 0, 2], [0.27, 5, 2, 0, 5], [0.34, -3, 2, 0, 2], [0.4, 9, 3, 0, 9], [0.54, 7, 3, 0, 8], [0.72, 0, 0, 0, 0]],
+      cues: [[0.06, (p) => { p.fx('yuri_flurry', -4); Sound.swing(3); }], ...[0.1, 0.18, 0.26].map((t, i) => [t, (p) => { Sound.swing(i); p.hitFront({ mult: 0.45, x0: -8, x1: 66, w: 22, kb: 20, soft: true, stop: 0.02, gain: 1 }); }]),
+        [0.4, (p) => { Sound.swing(3); for (let i = 0; i < 22; i++) { const v = tilted(p.look, rand(-22, 22)); petal(p.x, p.y, rand(8, 44), v, rand(120, 330), rand(0.3, 0.6)); } p.hitFront({ mult: 1.6, x0: -10, x1: 78, w: 24, kb: 260, launch: 110, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
     },
     airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.42, 'skill3', 3, 5, 1.5]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); Sound.swing(2); }], [0.07, (p) => { FX.play('yuri_spin', 0, 1, { follow: p, dir: p.dir, up: -4 }); petals(p, 10); strike(p, { r: 56, mult: 1.25, kb: 110, launch: 60, stop: 0.06, shake: 3 }); }]] },
     dodge: SLIP,
-    // 꽃바람: 부채를 크게 저어 바람 칼날 셋을 부채꼴로 날린다
+
+    // 돌개바람: 천천히 나아가며 닿은 상대를 실어 나른다
     skill1: {
-      dur: 0.56, chain: 0.4, free: 0.44, ...beat('skill1', 0.18, 0.56, 'heavy'),
-      cues: [[0, (p) => { Sound.swing(0); FX.light(p.x, p.y, 110, '#b47af0', 0.3, 0.3); }], [0.16, (p) => { p.push(160); p.fx('yuri_slash', 0); Sound.swing(3); Sound.sparkle(); }],
-        [0.19, (p) => { petals(p, 20); for (const a of [-26, 0, 26]) shoot(p, tilted(p.look, a), { fx: 'yuri_arc', speed: 300, life: 0.48, r: 15, up: 0, ahead: 8, pierce: true, trail: YURI_COLORS, spec: { mult: 1.1, kb: 110, gain: 0 } }); }]],
+      dur: 0.6, chain: 0.42, free: 0.46, ...beat('skill1', 0.2, 0.6, 'heavy'),
+      cues: [[0, (p) => { Sound.hiss(300, 1500, 0.5, 0.5, 0.8); FX.light(p.x, p.y, 110, '#b47af0', 0.3, 0.3); }], [0.2, (p) => {
+        p.fx('yuri_slash', 0); Sound.swing(3); petals(p, 14); const taken = new Set();
+        shoot(p, p.look, { fx: 'yuri_twister', speed: 112, life: 2.3, r: 26, up: 0, ahead: 34, pierce: true,
+          each(s, dt) {
+            if (Arena.edge(s.x, s.y) < 56) s.life = Math.min(s.life, s.t); if (rand() < dt * 26) { const a = rand(TAU); petal(s.x + Math.cos(a) * 16, s.y + Math.sin(a) * 16, rand(0, 70), { x: -Math.sin(a), y: Math.cos(a) }, 90, 0.6); } if (((s.t * 3) | 0) !== (((s.t - dt) * 3) | 0)) Sound.hiss(500, 1400, 0.22, 0.34, 0.8);
+            for (const f of World.targets) {
+              if (f === p || taken.has(f) || !f.exposed || f.z > 40 || groundDist(f, s) > 24 + f.r) continue; taken.add(f); const a0 = Math.atan2(f.y - s.y, f.x - s.x); let n = 0;
+              if (!f.hold(p, Math.max(0.5, Math.min(1.35, s.life - s.t)), (q, k, t) => { const a = a0 + t * 10; q.x = s.x + Math.cos(a) * 13; q.y = s.y + Math.sin(a) * 9; q.z = Math.min(34, t * 80) + Math.sin(t * 8) * 4; if (t > 0.3 * (n + 1)) { n++; p.sting(q, 0.3, '#cb94f4'); } }, (q) => strike(p, { only: [q], dir: s.v, mult: 1.1, kb: 70, launch: 150, stop: 0.05, big: true, gain: 0 }))) continue;
+              Sound.swing(2); FX.light(f.x, f.y, 130, '#b47af0', 0.3, 0.4);
+            }
+          }, end: (s) => { FX.play('yuri_bloom', s.x, s.y, { up: 20, dur: 0.5 }); Sound.swing(1); } });
+      }]],
     },
-    // 나비춤: 두 바퀴 돌며 상대 사이를 지나간다
-    skill2: {
-      dur: 0.78, chain: 0.6, free: 0.64, safe: true, pass: true, glide: [0.12, 0.46, 150], seq: [[0, 0.12, 'skill2', 1, 2], [0.12, 0.5, 'skill3', 3, 5, 2], [0.5, 0.64, 'skill2', 3, 5], [0.64, 0.78, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.1, -3, 5, 0, -2], [0.2, 0, 0, 7, 0], [0.42, 0, 0, 7, 0], [0.5, 8, 3, 0, 5], [0.62, 6, 3, 0, 4], [0.78, 0, 0, 0, 0]],
-      cues: [[0, (p) => { FX.play('blink', p.x, p.y, { layer: 'under' }); Sound.sparkle(); }], [0.12, (p) => { FX.play('yuri_petals', 0, 1, { follow: p, loop: true, dur: 0.44, fade: 0.1 }); FX.dust(p.x, p.y, 3); }],
-        ...[0.16, 0.27, 0.38].map((t, i) => [t, (p) => { Sound.swing(i); FX.play('yuri_spin', 0, 3, { follow: p, dir: i & 1 ? -1 : 1, up: 6 + i * 3 }); petals(p, 5); strike(p, { r: 50, mult: 0.6, kb: 40, soft: true, stop: 0.025, gain: 0 }); }]),
-        [0.52, (p) => { p.fx('yuri_slash', -2); p.fx('yuri_slash', -2, { flip: 27 }); Sound.swing(3); FX.play('yuri_bloom', p.x, p.y, { up: 26, dur: 0.6 }); p.hitFront({ mult: 1.6, x0: -30, x1: 66, w: 28, kb: 170, launch: 130, stop: 0.09, shake: 5, big: true, gain: 0 }); }]],
-    },
-    // 회전무: 도는 동안 걸어 다닐 수 있다
+    // 나비춤: 다시 누르면 세 걸음까지 이어진다
+    skill2: danceStep(1), dance2: danceStep(2), dance3: danceStep(3),
+    // 하늘춤: 떠올라 바닥 공격을 피하며 움직인다
     skill3: {
-      dur: 1.5, chain: 1.3, free: 1.34, safe: true, steer: [0.12, 1.12, 110], seq: [[0, 0.12, 'skill3', 1, 2], [0.12, 1.16, 'skill3', 3, 5, 5], [1.16, 1.5, 'skill3', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.1, 0, 5, 0, 0], [0.2, 0, 0, 3, 0], [1.1, 0, 0, 3, 0], [1.2, 0, 4, 0, 0], [1.5, 0, 0, 0, 0]],
-      cues: [[0, (p) => { FX.play('yuri_ring', p.x, p.y + 1, { layer: 'ground' }); Sound.sparkle(); FX.play('yuri_petals', 0, 1, { follow: p, loop: true, dur: 1.2, fade: 0.14 }); }],
-        ...[0.18, 0.34, 0.5, 0.66, 0.82, 0.98].map((t, i) => [t, (p) => { Sound.swing(i % 3); FX.play('yuri_spin', 0, 4, { follow: p, dir: i & 1 ? -1 : 1, up: (i % 3) * 7 }); FX.light(p.x, p.y, 120, '#b47af0', 0.2, 0.3); petals(p, 3); strike(p, { r: 62, mult: 0.5, kb: -70, stun: 0.3, soft: true, stop: 0.025, shake: 2, gain: 0 }); }]),
-        [1.14, (p) => { FX.play('yuri_bloom', p.x, p.y, { up: 24 }); FX.play('yuri_ring', p.x, p.y + 2, { layer: 'ground' }); Sound.swing(3); FX.light(p.x, p.y, 190, '#cb94f4', 0.4, 0.5); strike(p, { r: 74, mult: 1.9, kb: 200, launch: 150, stop: 0.1, shake: 6, big: true, gain: 0 }); }]],
+      dur: 2.7, chain: 2.5, free: 2.54, pass: true, steer: [0.1, 2.05, 150], seq: [[0, 0.14, 'skill2', 1, 2], [0.14, 2.06, 'skill2', 3, 4, 2], [2.06, 2.24, 'skill3', 3, 5, 1], [2.24, 2.7, 'skill3', 6, 7]], sway: [[0, 0, 5, 0, 0], [0.2, 0, 0, 0, 0], [2.06, 0, 0, 0, 0], [2.26, 0, 7, 0, 0], [2.7, 0, 0, 0, 0]],
+      each(p) { p.z = p.t < 2.06 ? easeOut(clamp((p.t - 0.06) / 0.3, 0, 1)) * 48 + Math.sin(p.t * 5) * 3 : Math.max(0, 48 * (1 - ((p.t - 2.06) / 0.18) ** 2)); Arena.keepIn(p, 6); if (p.t > 0.2 && p.t < 2.1) petal(p.x + rand(-16, 16), p.y + rand(-10, 10), p.z + rand(0, 30), { x: 0, y: 0 }, 0, 0.7); },
+      cues: [[0, (p) => { Sound.jump(); Sound.sparkle(); FX.ring(p.x, p.y, 46, '#cb94f4'); FX.play('yuri_bloom', p.x, p.y, { up: 6, layer: 'under', dur: 0.5 }); FX.play('yuri_petals', 0, 1, { follow: p, loop: true, dur: 2, fade: 0.2 }); }],
+        ...Array.from({ length: 8 }, (_, i) => [0.38 + i * 0.21, (p) => { Sound.swing(i % 3); const at = { x: p.x, y: p.y, z: 0 }; FX.play('yuri_spin', at.x, at.y + 2, { dir: i & 1 ? -1 : 1, up: -14, layer: 'under' }); FX.ring(at.x, at.y, 42, '#9455c8', { dur: 0.22, r0: 24, w: 3 }); strike(p, { at, r: 40, mult: 0.42, kb: 30, soft: true, stop: 0.02, shake: 1, gain: 0 }); }]),
+        [2.24, (p) => { p.z = 0; Sound.slam(); Sound.sparkle(); FX.play('yuri_bloom', p.x, p.y, { up: 20 }); FX.ring(p.x, p.y, 76, '#cb94f4'); FX.light(p.x, p.y, 200, '#cb94f4', 0.4, 0.5); petals(p, 16); strike(p, { r: 62, mult: 1.6, kb: 180, launch: 140, stop: 0.1, shake: 6, big: true, gain: 0 }); }]],
     },
-    // 궁극기 만개: 회오리를 일으켜 둘레를 끌어들이고, 꽃이 한꺼번에 터진다
+    // 궁극기 벚꽃 폭풍: 투기장 전체에 바람이 분다. 바라보는 쪽을 바꾸면 바람도 따라 돈다
     ult: {
-      dur: 2.5, chain: 2.24, free: 2.3, safe: true, seq: [[0, 0.3, 'ult', 1, 2], [0.3, 1.86, 'ult', 3, 5, 8], [1.86, 2.2, 'skill1', 3, 5], [2.2, 2.5, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.26, 0, 7, 0, 0], [0.5, 0, 0, 14, 0], [1.6, 0, 0, 16, 0], [1.82, -4, 0, 20, 0], [1.9, 9, 5, 0, 0], [2.2, 5, 4, 0, 0], [2.5, 0, 0, 0, 0]],
-      cues: [[0, (p) => { FX.darken(2); Sound.dark(); Sound.charge(0.3); FX.play('yuri_ring', p.x, p.y + 1, { layer: 'ground' }); FX.light(p.x, p.y, 240, '#b47af0', 2, 0.5); FX.text('FULL BLOOM', p.x, p.y, -60, '#f0d8ff', 2, 1.4); }],
-        [0.3, (p) => { FX.play('yuri_twister', 0, -2, { follow: { x: p.x, y: p.y, z: 0 }, layer: 'under', loop: true, dur: 1.56, fade: 0.2 }); FX.play('yuri_petals', 0, -1, { follow: p, layer: 'under', loop: true, dur: 1.56, fade: 0.14, up: 14 }); Sound.sparkle(); }],
-        ...Array.from({ length: 9 }, (_, i) => [0.4 + i * 0.16, (p) => {
-          Sound.swing(i % 4); FX.play('yuri_spin', p.x, p.y + 4, { dir: i & 1 ? -1 : 1, up: (i % 4) * 9 }); const v = tilted(p.look, i * 135); FX.aim('yuri_slash', p, v, 34, { layer: layerAt(v) });
-          FX.light(p.x, p.y, 190, '#b47af0', 0.22, 0.35); petals(p, 6); strike(p, { r: 118, mult: 0.5, kb: -150, stun: 0.34, soft: true, stop: 0.02, shake: 2, gain: 0 });
-        }]),
-        [1.9, (p) => {
-          FX.flash = 0.35; Sound.slam(); Sound.sparkle(); FX.play('yuri_bloom', p.x, p.y, { up: 26 }); FX.play('yuri_ring', p.x, p.y + 2, { layer: 'ground' });
-          ringOut(p, 6, 78, (x, y, v, i) => FX.after(i * 0.035, () => FX.play('yuri_bloom', x, y, { up: 22, layer: layerAt(v) })));
-          FX.light(p.x, p.y, 300, '#cb94f4', 0.8, 0.6); strike(p, { r: 130, mult: 5, kb: 240, launch: 230, stop: 0.16, shake: 11, big: true, gain: 0 });
+      dur: 0.96, chain: 0.74, free: 0.78, safe: true, seq: [[0, 0.3, 'ult', 1, 2], [0.3, 0.72, 'ult', 3, 5, 1], [0.72, 0.96, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.26, 0, 7, 0, 0], [0.5, 0, 0, 10, 0], [0.74, 0, 3, 0, 0], [0.96, 0, 0, 0, 0]],
+      cues: [[0, (p) => { FX.darken(0.9); Sound.dark(); Sound.sparkle(); FX.text('CHERRY STORM', p.x, p.y, -60, '#ffd6ee', 2, 1.4); FX.light(p.x, p.y, 240, '#f7a6d6', 1, 0.5); FX.play('yuri_petals', p.x, p.y, { loop: true, dur: 0.9, fade: 0.14 }); }],
+        [0.5, (p) => {
+          FX.flash = 0.25; Sound.slam(); FX.ring(p.x, p.y, 230, '#f7a6d6', { dur: 0.7, w: 9 }); FX.play('yuri_bloom', p.x, p.y, { up: 26 }); const w = { ...p.look };
+          lay(p, { x: p.x, y: p.y, r: 1, life: 5.4, every: 0.45, wait: 0.3,
+            each(z, dt) {
+              if (p.dead) return false; const k = 1 - Math.exp(-dt * 4); w.x = lerp(w.x, p.look.x, k); w.y = lerp(w.y, p.look.y, k);
+              for (const f of World.targets) if (f !== p && f.exposed && !(f.safe > 0)) { f.x += w.x * 74 * dt; f.y += w.y * 74 * dt; f.rest = 0; }
+              for (let i = 0; i < 5; i++) { const a = rand(TAU), r = Math.sqrt(rand()) * 230; petal(Math.cos(a) * r - w.x * 70, Math.sin(a) * r - w.y * 70, rand(4, 110), w, rand(190, 340), rand(0.6, 1.1)); }
+              if ((z.tint = (z.tint || 0) - dt) <= 0) { z.tint = 0.5; FX.light(0, 0, 420, '#e97fc0', 0.8, 0.22); }
+              if (rand() < dt * 14) { const a = rand(TAU), r = rand(0, 190), x = Math.cos(a) * r, y = Math.sin(a) * r, h = rand(10, 90), v = { ...w }, n = rand(50, 110); FX.brush('over', 0.34, (g, t, q) => { const s = q * 130, A = Cam.project(x + v.x * s, y + v.y * s, h), B = Cam.project(x + v.x * (s + n), y + v.y * (s + n), h); dotLine(g, A.x, A.y, B.x, B.y, q < 0.5 ? '#ffe9f6' : '#cb94f4', 1, q * 0.6, 1); }); } // 바람결
+            },
+            tick(z) { Sound.hiss(400, 1500, 0.3, 0.5, 0.7); for (const f of World.targets) if (f !== p && f.exposed && f.z < 60) { p.sting(f, 0.42, '#f7a6d6'); FX.sparks(f.x, f.y, 28, w, 5, BLOSSOM, 0.7); } },
+            end() { Sound.slam(); Sound.swing(3); FX.shake = Math.max(FX.shake, 7); for (const f of strike(p, { at: { x: 0, y: 0, z: 0 }, r: 330, dir: { ...w }, mult: 2.4, kb: 250, launch: 150, stop: 0.1, shake: 8, big: true, gain: 0, near: 0 })) FX.play('yuri_bloom', f.x, f.y, { up: 24 }); } });
         }]],
     },
   },

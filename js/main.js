@@ -11,12 +11,12 @@ const Game = {
     document.body.classList.toggle('training', World.training);
     Input.buffer.clear();
   },
-  select() { FX.clear(); World.heroes = []; World.shots = []; World.zones = []; World.dummies = []; World.player = null; World.training = false; World.slow = World.stop = 0; this.end = null; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); },
+  select() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); },
 
   start(training) {
     const map = Arena.map, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
     Sound.quiet = false; Sound.unlock(); Sound.just(); FX.clear();
-    Object.assign(World, { training, heroes: [], dummies: [], shots: [], zones: [], slow: 0, stop: 0, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
+    World.clear(); Object.assign(World, { training, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
     Cam.yaw = Cam.yawTo = 0; Cam.refresh();
     World.player = new Hero(mine, 0, new Human(), training ? [-70, 20] : map.spawns[0]); World.heroes.push(World.player);
     if (training) World.dummies = [new Dummy(40, 20), new Dummy(96, -58), new Dummy(120, 40, true), new Dummy(20, -110), new Dummy(-20, 120)];
@@ -103,7 +103,7 @@ function camera(dt) {
   }
   if (Game.mode === 'select') { // 시범을 보이는 캐릭터를 메뉴에 가리지 않는 자리에 비춘다
     const h = World.heroes[0], side = View.w > View.h * 1.5 && innerHeight < 560, at = side ? Cam.toWorld(View.w * 0.25, 0) : { x: 0, y: 0 }, q = 1 - Math.exp(-dt * 4);
-    Game.mx = lerp(Game.mx ?? 0, h.x, q); Game.my = lerp(Game.my ?? 0, h.y, q);
+    Game.mx = lerp(Game.mx ?? 0, h.x * 0.6, q); Game.my = lerp(Game.my ?? 0, h.y * 0.6, q);
     Object.assign(Cam, { pitch: 0.5, zoom: 1, x: Game.mx + at.x, y: Game.my + at.y, z: 24, lift: View.h * (side ? 0.08 : View.h > View.w ? -0.25 : -0.2) });
     Cam.refresh(); return;
   }
@@ -119,6 +119,7 @@ function camera(dt) {
 
 // 봇이 때릴 자리. 다 차면 공격이 나온다
 function drawTell(g, h) {
+  if (!h.tell.reach) return; // 범위가 없는 기술
   const { reach: r, t, dur } = h.tell, k = clamp(t / dur, 0, 1), v = h.look, o = h.ahead(r.at || 0), at = (a, b) => Cam.project(h.x + v.x * a - v.y * b, h.y + v.y * a + v.x * b);
   const shape = (q) => {
     const pts = [];
@@ -137,6 +138,15 @@ function shadow(g, o) {
   const p = Cam.project(o.x, o.y), r = 13 - Math.min(6, o.z / 14);
   g.fillStyle = '#0a061288'; g.beginPath(); g.ellipse(p.x, p.y, r, r * 0.5, 0, 0, TAU); g.fill();
   if (o.slot) { g.strokeStyle = SLOTS[o.slot] + 'b0'; g.lineWidth = 1; g.stroke(); }
+}
+
+// 쌓인 표시: 칼금은 비스듬한 붉은 선, 냉기는 얼음 조각
+function drawTags(g, f) {
+  if (f.dead || f.state === 'drop') return;
+  const { cut, cold } = f.tags, over = f.kit?.over, p = cut || cold || over ? Cam.project(f.x, f.y, f.z) : null; if (!p) return;
+  const x = Math.round(p.x), y = Math.round(p.y) - (f.kit ? 62 : 72); if (over) f.kit.over(g, f, x, y);
+  if (cut) for (let i = 0; i < cut.n; i++) { const q = x - (cut.n - 1) * 3 + i * 6; dotLine(g, q - 3, y + 4, q + 4, y - 3, COLOR.ink, 4); dotLine(g, q - 2, y + 3, q + 3, y - 2, '#ff3c3c', 2); dotLine(g, q - 1, y + 2, q + 2, y - 1, '#ffffff', 1); }
+  if (cold) for (let i = 0; i < cold.n; i++) { const q = x - (cold.n - 1) * 4 + i * 8, v = y - (cut ? 10 : 0); for (const [c, r] of [[COLOR.ink, 4], ['#88d0ff', 3], ['#ffffff', 1]]) { g.fillStyle = c; for (let j = -r; j <= r; j++) { const w = r - Math.abs(j); g.fillRect(q - w, v + j, w * 2 + 1, 1); } } }
 }
 
 const embers = Array.from({ length: 64 }, () => { const a = rand(TAU), r = rand(60, 340); return { x: Math.cos(a) * r, y: Math.sin(a) * r, h: rand(440), v: rand(14, 40), s: rand(TAU), hot: rand() < 0.6 }; });
@@ -165,10 +175,10 @@ function render() {
   for (const o of heroes) if (o.exposed || ['down', 'getup', 'win'].includes(o.state) || (o.state === 'drop' && o.st > 0.25)) shadow(low, o);
   for (const o of World.dummies) if (!o.dead) shadow(low, o);
   low.restore(); g.drawImage(View.low, 0, 0);
-  g.save(); Arena.clipFloor(g); FX.drawSprites(g, 'ground'); g.restore();
+  g.save(); Arena.clipFloor(g); FX.drawBrushes(g, 'ground'); FX.drawSprites(g, 'ground'); g.restore();
   FX.drawGhosts(g);
   FX.drawSprites(g, 'under');
-  FX.drawWhips(g, false);
+  FX.drawBrushes(g, 'under');
 
   const items = [], add = (x, y, draw, back = 0, mask = true) => { const at = Cam.project(x, y); items.push({ d: at.d + back, at, draw, mask }); };
   for (const o of [...heroes, ...World.dummies]) if (!behind.includes(o)) add(o.x, o.y, () => o.draw(g));
@@ -179,12 +189,14 @@ function render() {
   items.sort((a, b) => b.d - a.d); // 먼 것부터
   for (const it of items) { const cut = it.mask && Arena.hide(g, it.at); it.draw(); if (cut) g.restore(); }
 
-  FX.drawWhips(g, true);
+  FX.drawBrushes(g, 'over');
   FX.drawSprites(g, 'over');
   FX.drawParts(g);
+  for (const f of World.targets) drawTags(g, f);
   drawEmbers(g, t);
   g.drawImage(View.vignette, 0, 0);
   if (FX.flash > 0) { g.globalAlpha = FX.flash * 0.5; g.fillStyle = COLOR.moon; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+  FX.drawBrushes(g, 'top'); FX.drawSplit(g, GL.canvas);
   FX.drawTexts(g);
 
   if (Game.mode === 'play') {

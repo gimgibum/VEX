@@ -113,6 +113,30 @@ const NOIR_ACTIONS = {
         strike(p, { x0: 0, x1: 128, w: 34, ...last, skip: near }); // 바라보는 쪽은 더 멀리
       }]],
   },
+  // 그림자 밟기: 그림자를 남기고 앞으로 빠져나간다. 다시 누르면 그림자가 있던 자리로 돌아가며, 두 자리를 함께 벤다.
+  skill3: {
+    dur: 0.46, chain: 0.28, free: 0.32, safe: true, pass: true, glide: [0.04, 0.16, 96],
+    poses: [[0.05, 'rush1'], [0.17, 'dash8'], [0.3, 'dash7'], [1, 'slash1']],
+    alt: { D: ['rush1', 'runD4', 'runD1', 'slash1'], F: ['hit3', 'runF2', 'runF5', 'idleF'], U: ['runU0', 'runU3', 'runU2', 'idleU'], B: ['runB1', 'runB3', 'runB0', 'idleB'] },
+    cues: [[0.03, (p) => {
+      const at = new Actor(p.x, p.y), pose = p.pose, dir = p.dir; Sound.dark(); Sound.flash(); FX.play('blink', p.x, p.y, { layer: 'under' }); FX.light(p.x, p.y, 120, COLOR.violet, 0.4, 0.4);
+      const s = p.shade = { x: p.x, y: p.y, art: FX.play('shade', at.x, at.y, { layer: at, loop: true, dur: 3.5, fade: 0.1 }) };
+      FX.brush('under', 3.5, (g, t) => { if (p.shade !== s) return false; const c = Cam.project(at.x, at.y); if (t > 2.9 && ((t * 16) | 0) & 1) return; drawFrame(g, p.kit, 'ghost', pose, c.x, c.y, dir, { alpha: 0.6 + Math.sin(t * 5) * 0.15 }); });
+      p.more = { name: 'skill3', t: 3.5, act: 'swap', end: (q) => { q.shade = null; FX.play('smoke', at.x, at.y); }, use: (h, T) => groundDist(T, at) < 50 || h.hp < 60 };
+    }], [0.17, (p) => { FX.play('smoke', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 2); }]],
+  },
+  swap: {
+    dur: 0.56, chain: 0.34, free: 0.4, safe: true, pass: true, spin: [0.06, 0.24, 0.05, ['spin3', 'spin4', 'spin7', 'spin8', 'spin9']], poses: [[0.07, 'spin1'], [0.24, 'spin4'], [0.4, 'spin6'], [1, 'slash1']],
+    alt: { D: ['spin1', 'spin4', 'slash9', 'slash1'], F: ['spin1', 'spin4', 'spin6', 'idleF'], U: ['idleU', 'spin4', 'runU2', 'idleU'], B: ['idleB', 'spin4', 'runB0', 'idleB'] },
+    cues: [[0, (p) => {
+      const s = p.shade, old = { x: p.x, y: p.y, z: 0 }; p.shade = null; if (!s) return; s.art.t = s.art.dur; Sound.flash(); Sound.swing(3); FX.darken(0.3);
+      for (const q of [old, s]) { FX.play('blink', q.x, q.y); FX.light(q.x, q.y, 150, COLOR.crimson, 0.3, 0.4); }
+      const d = Math.hypot(s.x - old.x, s.y - old.y), a = Cam.project(old.x, old.y, 26), b = Cam.project(s.x, s.y, 26); if (d > 8) FX.brush('over', 0.22, (g, t, k) => { dotLine(g, a.x, a.y, b.x, b.y, '#6d5cc4', 5 * (1 - k), k * 0.7, 1); dotLine(g, a.x, a.y, b.x, b.y, '#ffffff', 2 * (1 - k), k * 0.7, 1); });
+      p.x = s.x; p.y = s.y; p.z = 0; p.vx = p.vy = 0; p.calm = World.time + 0.3;
+      const cut = (at, mult) => { FX.play('spin', at.x, at.y + 4, { dir: p.dir }); for (let i = 0; i < 3; i++) FX.aim('slash', at, tilted(p.look, i * 120), -2, { up: 4, layer: layerAt(tilted(p.look, i * 120)) }); strike(p, { at: { x: at.x, y: at.y, z: 0 }, r: 58, mult, kb: 120, launch: 90, stop: 0.08, shake: 5, big: true, gain: 0 }); };
+      cut(p, 2); FX.after(0.07, () => { if (!p.dead) cut(old, 1.5); });
+    }]],
+  },
   /* 궁극기 혈월(BLOOD MOON). 원본 그림과 설명을 따른 다섯 단계다.
      발동: 붉은 잔상, 돌진: 검붉은 잔상과 함께 바라보는 쪽으로 순간 이동, 회전: 붉고 흰 거대한 초승달, 폭발: 보랏빛과 붉은 기둥, 마무리: 연기가 걷히고 기본 자세 */
   ult: {
@@ -201,17 +225,18 @@ const NOIR_MOVES = {
 CHARS.noir = {
   id: 'noir', name: 'Noir', job: '쌍단검 암살자', about: '빠르게 파고들어 베고, 등 뒤를 노리면 반드시 치명타가 됩니다.',
   src: 'assets/sprites/noir.png', sprites: SPRITES, edge: '#61558f', ghost: '#6d5cc4',
-  names: { attack: '쌍단검', skill1: '월영섬', skill2: '흑야', ult: '혈월', dodge: '회피' },
+  names: { attack: '쌍단검', skill1: '월영섬', skill2: '흑야', skill3: '그림자 밟기', ult: '혈월', dodge: '회피' },
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '앞으로 순식간에 파고들며 지나온 길을 벱니다. 맞은 상대에게는 칼자국이 네 번 더 터집니다.',
     skill2: '빠르게 돌며 둘레의 상대를 끌어들이고, 마지막에 바라보는 쪽으로 크게 베어 날립니다.',
+    skill3: '그림자를 남기고 앞으로 빠져나갑니다. 3.5초 안에 다시 누르면 그림자 자리로 돌아가며, 떠난 자리와 돌아간 자리를 함께 벱니다.',
     ult: '앞으로 파고들어 둘레를 몰아치듯 벤 다음, 붉은 기둥을 터뜨려 모두 날려 보냅니다.',
   },
-  icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], ult: ['icon_ult'], dodge: ['icon_dodge'] },
-  skills: { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 62, w: 20 }, skill1: { x0: 0, x1: 222, w: 22 }, skill2: { r: 78 }, ult: { r: 140 } },
-  ai: [['ult', 0, 74, 0.3, 0.7], ['skill2', 0, 64, 0.45, 0.6], ['skill1', 62, 165, 0.06, 0.62], ['attack', 0, 52, 1, 0.44]],
-  show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill2'],
+  icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], skill3: 7, ult: ['icon_ult'], dodge: ['icon_dodge'] },
+  skills: { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, skill3: { mp: 20, cd: 9 }, ult: { mp: 60, cd: 20 } },
+  reach: { attack: { x0: 0, x1: 62, w: 20 }, skill1: { x0: 0, x1: 222, w: 22 }, skill2: { r: 78 }, skill3: { x0: 0, x1: 110, w: 20 }, ult: { r: 140 } },
+  ai: [['ult', 0, 74, 0.3, 0.7], ['skill2', 0, 64, 0.45, 0.6], ['skill1', 62, 165, 0.06, 0.62], ['skill3', 0, 110, 0.05, 0.35], ['attack', 0, 52, 1, 0.44]],
+  show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill3', 'skill2'],
   actions: NOIR_ACTIONS, cadence: [3.4, 3.8], backstab: true, face: ['idleF', 0, 37],
   hit: 'hit', dash: 'blink', sparks: [COLOR.white, COLOR.moon, COLOR.silver, COLOR.crimson],
   trail: (act) => (act === 'ult' ? 'ghostRed' : 'ghost'),

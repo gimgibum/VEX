@@ -1,21 +1,32 @@
 'use strict';
 // 캐릭터 선택 화면과 결과 화면
 
-// 고른 캐릭터가 투기장 한가운데에서 공격과 스킬을 차례로 보여 준다. only: 누른 스킬 하나만 되풀이한다
+// 고른 캐릭터가 허수아비를 상대로 공격과 스킬을 차례로 보여 준다. only: 누른 스킬 하나만 되풀이한다(kit.demo 에 적힌 준비 동작이 있으면 함께)
 class Demo {
-  constructor(list, only) { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, only, list: only ? [only] : [...list, 'skill3', 'ult'].filter((a, i, l) => l.indexOf(a) === i), n: 0, wait: only ? 0.3 : 0.9, want: null }); }
-  get facing() { return null; }
+  constructor(kit, only) { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, only, list: only ? kit.demo?.[only] || [only] : [...kit.show, 'skill1', 'skill2', 'skill3', 'ult'].filter((a, i, l) => l.indexOf(a) === i && kit.actions[a]), n: 0, wait: only ? 0.3 : 0.9, want: null, walk: 0 }); }
+  get facing() { return this.mv.on ? this.mv : null; }
   aim() { return null; }
   held() { return false; }
   take(a) { if (this.want !== a) return false; this.want = null; return true; }
   update(dt, h) {
-    if (h.act || h.state !== 'free' || (this.only && World.shots.length + World.zones.length) || (this.wait -= dt) > 0) return; // 하나만 보일 때는 남은 것이 사라진 뒤에 다시 쓴다
-    const a = this.list[this.n++ % this.list.length], side = Cam.toView(h).x; this.wait = this.only ? 1.2 : a.startsWith('atk') && a !== 'atk4' ? 0 : 0.7;
-    if (!h.kit.actions[a]) return;
-    if (!a.startsWith('atk') || a === 'atk1') h.turnTo(Cam.toWorld((side > 24 ? -1 : side < -24 ? 1 : h.dir) * (h.kit.actions[a].back && Math.abs(side) > 24 ? -1 : 1), 0)); // 가운데로 돌아오는 쪽을 본다. back: 쓰면 뒤로 물러나는 기술
-    h.mp = RULES.mp; for (const k in h.cd) h.cd[k] = 0;
+    this.mv = { x: 0, y: 0, on: false }; const d = World.dummies[0];
+    if (h.act?.steer) { const s = Math.sin(World.time * 2.6); this.mv = { ...Cam.toWorld(s, 0), on: true }; return; } // 움직이며 쓰는 기술
+    if (h.more && h.state === 'free' && (!h.act || h.t > h.act.chain)) { if ((this.hold = (this.hold ?? 0.45) - dt) < 0) { this.hold = undefined; this.face(h, d); this.want = h.more.name; } return; } // 이어서 한 번 더 누르는 기술
+    if (h.act || h.state !== 'free' || (this.wait -= dt) > 0) return;
+    const a = this.list[this.n % this.list.length], first = a !== this.list[(this.n + this.list.length - 1) % this.list.length] && !(/^atk[234]$/.test(a)); this.walk += dt;
+    if (this.only && !this.n === false && a === this.list[0] && World.shots.length + World.zones.length && this.walk < 6) return; // 하나만 보일 때는 남은 것이 사라진 뒤에 다시 쓴다
+    if (first && this.walk < 8) { // 기술에 알맞은 거리까지 걸어간다
+      if (d.state !== 'free' || d.z > 0 || Math.hypot(d.x - d.home[0], d.y - d.home[1]) > 10) return;
+      const r = h.kit.reach[a.startsWith('atk') ? 'attack' : a], gap = h.kit.gap?.[a] ?? (!r ? 70 : r.at ? r.at : r.r ? Math.min(62, r.r * 0.7) : clamp(r.x1 * 0.6, 40, 96)), side = Cam.toView({ x: h.x - d.x, y: h.y - d.y }).x < 0 ? -1 : 1, at = Cam.toWorld(side * gap, 0), dx = d.x + at.x - h.x, dy = d.y + at.y - h.y, far = Math.hypot(dx, dy);
+      if (far > 9) { this.mv = { x: dx / far, y: dy / far, on: true }; return; }
+    }
+    this.n++; this.walk = 0; this.wait = this.only && this.n % this.list.length === 0 ? 1.2 : a.startsWith('atk') && a !== 'atk4' ? 0 : 0.7;
+    if (!a.startsWith('atk') || a === 'atk1') this.face(h, d);
+    h.mp = RULES.mp; h.hp = RULES.hp * 0.6; h.dodgeCd = 0; for (const k in h.cd) h.cd[k] = 0;
     if (a.startsWith('atk')) { h.step = a.slice(-1) - 1; h.stepT = 1; this.want = 'attack'; } else this.want = a;
+    if (h.kit.actions[a].parry) FX.after(0.45, () => { if (h.act?.parry) h.hurt(0, { x: 1, y: 0 }, {}, d); }); // 받아치는 기술은 맞아야 보인다
   }
+  face(h, d) { h.turnTo({ x: d.x - h.x, y: d.y - h.y }); }
 }
 
 const Menu = {
@@ -60,8 +71,8 @@ const Menu = {
     if (Game.mode === 'select') this.stage();
   },
   stage() {
-    FX.clear(); const kit = this.cards[this.pick].kit, h = new Hero(kit, 0, new Demo(kit.show, this.tip), [0, 0]);
-    Object.assign(World, { heroes: [h], shots: [], zones: [] }); h.turnTo(Cam.toWorld(1, 0)); prepare([h]);
+    FX.clear(); const kit = this.cards[this.pick].kit, a = Cam.toWorld(-44, 0), b = Cam.toWorld(44, 0), h = new Hero(kit, 0, new Demo(kit, this.tip), [a.x, a.y]), d = new Dummy(b.x, b.y); d.hp = d.max = 1e9;
+    World.clear(); World.heroes = [h]; World.dummies = [d]; h.turnTo(Cam.toWorld(1, 0)); prepare([h]);
   },
   step(n) { const ids = Object.keys(this.cards); this.choose(ids[(ids.indexOf(this.pick) + n + ids.length) % ids.length]); },
   row() { const all = Object.values(this.cards).map((c) => c.b.offsetTop); return all.filter((y) => y === all[0]).length; }, // 한 줄에 놓인 수
