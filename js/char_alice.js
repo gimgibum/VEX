@@ -17,7 +17,7 @@ castKit({
     atk2: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('skill1', 0.08, 0.32, 'throw'), cues: [[0.07, (p) => { Sound.card(); card(p, 0, { side: 4 }); }]] },
     atk3: { dur: 0.38, chain: 0.25, free: 0.3, ...beat('basic', 0.09, 0.38, 'throw'), cues: [[0.08, (p) => { Sound.card(); card(p, -7, {}, { mult: 0.6 }); card(p, 7, {}, { mult: 0.6 }); }]] },
     // 한 바퀴 돌며 다섯 장을 펼쳐 던진다
-    atk4: { dur: 0.64, chain: 0.5, free: 0.5, ...beat('skill3', 0.22, 0.64, 'throw', { turns: 1 }), cues: [[0.04, () => Sound.sparkle()], [0.24, (p) => { p.push(150); Sound.card(); Sound.swing(2); FX.play('alice_pop', p.ahead(18).x, p.ahead(18).y, { up: 4 }); for (const d of [-24, -12, 0, 12, 24]) card(p, d, {}, { mult: 0.8, kb: 190, launch: 110, big: true, stop: 0.04, gain: 2 }); }]] },
+    atk4: { dur: 0.64, chain: 0.5, free: 0.5, ...beat('skill3', 0.22, 0.64, 'throw', { turns: 1 }), cues: [[0.04, () => Sound.sparkle()], [0.24, (p) => { p.push(150); Sound.card(); Sound.swing(2); FX.play('alice_pop', p.ahead(18).x, p.ahead(18).y, { up: 4 }); for (const d of [-24, -12, 0, 12, 24]) card(p, d, {}, { mult: 0.65, kb: 190, launch: 110, big: true, stop: 0.04, gain: 2 }); }]] },
     airAtk: { dur: 0.42, chain: 0.42, free: 0.42, ...beat('skill1', 0.1, 0.42, 'throw'), cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], [0.1, (p) => { Sound.card(); for (const d of [-16, 0, 16]) card(p, d, { life: 0.36 }, { mult: 0.6 }); }]] },
     dodge: SLIP,
     // 돌아오는 카드: 뚫고 지나갔다가 손으로 돌아오며 한 번 더 벤다

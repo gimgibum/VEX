@@ -4,7 +4,9 @@
 
 ## 실행
 
-설치할 것이 없습니다. 저장소를 받아 `index.html`을 브라우저로 열면 바로 시작합니다. 맵은 WebGL2로 그리므로 최신 Chrome, Edge, Firefox, Safari가 필요합니다. WebGL2를 쓸 수 없으면 바닥만 간단히 보여 줍니다.
+**바로 하기: https://gimgibum.github.io/VEX/**
+
+main에 올리면 이 주소에도 1~2분 뒤 반영됩니다. 내 컴퓨터에서 열 때도 설치할 것이 없습니다. 저장소를 받아 `index.html`을 브라우저로 열면 바로 시작합니다. 맵은 WebGL2로 그리므로 최신 Chrome, Edge, Firefox, Safari가 필요합니다. WebGL2를 쓸 수 없으면 바닥만 간단히 보여 줍니다.
 
 ## 규칙
 

@@ -63,7 +63,7 @@ function strike(p, spec) {
   for (const f of World.targets) {
     if (f === p || !f.exposed || (spec.only && !spec.only.includes(f)) || spec.skip?.includes(f)) continue;
     const gx = f.x - o.x, gy = f.y - o.y, dist = Math.hypot(gx, gy), along = gx * v.x + gy * v.y, across = Math.abs(gy * v.x - gx * v.y);
-    const inside = spec.only || (Math.abs(f.z - o.z) < 40 && (spec.r ? dist < spec.r + f.r : along > spec.x0 - f.r && along < spec.x1 + f.r && across < spec.w + f.r));
+    const inside = spec.only || (Math.abs(f.z - (o.z || 0)) < 40 && (spec.r ? dist < spec.r + f.r : along > spec.x0 - f.r && along < spec.x1 + f.r && across < spec.w + f.r));
     if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : RULES.botPower) * spec.mult * rand(0.9, 1.1) * (crit ? 1.6 : 1));
