@@ -62,18 +62,18 @@ function spinTop(p, f) {
     q.speed *= Math.exp(-1.15 * dt); q.a += lerp(31, 13, tired) * dt;
     f.x += q.v.x * q.speed * dt; f.y += q.v.y * q.speed * dt;
     for (const s of Arena.solids(p)) { const d = Math.hypot(f.x - s.x, f.y - s.y) || 1, nx = (f.x - s.x) / d, ny = (f.y - s.y) / d, hit = q.v.x * nx + q.v.y * ny; if (d < s.r + 11) { f.x = s.x + nx * (s.r + 11); f.y = s.y + ny * (s.r + 11); if (hit < 0) { q.v = { x: q.v.x - 2 * hit * nx, y: q.v.y - 2 * hit * ny }; Sound.punch(false); FX.sparks(f.x, f.y, 20, q.v, 8, EVA_COLORS, 0.7); } } } // 기둥과 벽에서는 튕긴다
-    if (Arena.edge(f.x, f.y) < 7) Arena.keepIn(f, 7); // 벼랑 끝에서는 멈춰서 돌다가, 쓰러지며 떨어진다
+    if (Arena.edge(f.x, f.y) < -4) f.grip.dur = q.end = t; // 벼랑을 넘으면 돌던 채로 떨어진다
     f.turnTo?.(Cam.toWorld(Math.cos(q.a), Math.sin(q.a))); f.show?.('idle', 0); if (f.kit) f.bend = { lean: Math.sin(t * 15) * (2 + tired * 7), drop: 0, x: 0, up: 0 }; else f.sway = Math.sin(q.a) * 12;
     q.path.push([f.x, f.y, t]); while (t - q.path[0][2] > 0.5) q.path.shift();
     if ((q.tick += dt) > 0.3) { q.tick = 0; p.sting(f, 0.25, '#a274ff'); FX.dust(f.x, f.y); }
     for (const o of World.targets) { // 부딪힌 상대
       if (o === f || o === p || !o.exposed || Math.abs(o.z) > 30 || groundDist(o, f) > 34 || t < (q.bump.get(o) || 0)) continue;
       q.bump.set(o, t + 0.7); const d = groundDist(o, f) || 1, n = { x: (o.x - f.x) / d + q.v.x, y: (o.y - f.y) / d + q.v.y }, l = Math.hypot(n.x, n.y) || 1;
-      if (strike(p, { only: [o], dir: { x: n.x / l, y: n.y / l }, mult: 1, kb: 170, launch: 110, stop: 0.07, shake: 5, big: true, gain: 0 }).length) { q.speed *= 0.8; FX.play('eva_crack', (o.x + f.x) / 2, (o.y + f.y) / 2, { up: 6 }); }
+      if (strike(p, { only: [o], dir: { x: n.x / l, y: n.y / l }, mult: 1, kb: 240, launch: 120, stop: 0.07, shake: 5, big: true, gain: 0 }).length) { q.speed *= 0.8; FX.play('eva_crack', (o.x + f.x) / 2, (o.y + f.y) / 2, { up: 6 }); }
     }
   }, () => { // 쓰러진다
     q.over = true; if (q.pool) q.pool.dur = q.pool.t + 0.12; if (p.more?.act === 'whipTop') p.more = null;
-    strike(p, { only: [f], dir: q.v, mult: 0.9, kb: 60, launch: 110, stop: 0.1, shake: 6, big: true, gain: 0 });
+    strike(p, { only: [f], dir: q.v, mult: 0.9, kb: 100, launch: 110, stop: 0.1, shake: 6, big: true, gain: 0 });
     FX.play('eva_boom', f.x, f.y, { up: 6, dur: 0.5 }); FX.play('eva_daze', 0, 1, { follow: f, up: -24, loop: true, dur: 1.5, fade: 0.1 }); Sound.slam();
   });
   if (!ok) return false;
@@ -109,10 +109,11 @@ castKit({
   edge: '#7f6aa8', ghost: '#6d3cea', glow: '#a274ff', sparks: EVA_COLORS, cadence: [3.6, 5.4],
   names: { attack: '채찍', skill1: '팽이치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 손아귀', dodge: '회피' },
   shout: '심연이|널 부른다!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
+  cutTone: ['#0e0630', '#6a2cff', '#b892ff', '#e08cff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '채찍으로 앞의 상대를 감아 잡아채 팽이처럼 돌립니다. 부딪힌 상대는 날아갑니다. 도는 동안 다시 누르면 바라보는 쪽으로 두 번까지 더 칠 수 있습니다.',
+    skill1: '채찍으로 앞의 상대를 감아 잡아채 팽이처럼 돌립니다. 벼랑을 넘으면 그대로 떨어지고, 부딪힌 상대는 날아갑니다. 도는 동안 다시 누르면 바라보는 쪽으로 두 번까지 더 칠 수 있습니다.',
     skill2: '둘레의 상대에게 사슬을 겁니다. 4초 동안 느려지고 체력을 빼앗기며, Eva는 그만큼 회복합니다. 멀리 벗어나면 끊어집니다.',
-    skill3: '채찍을 걸고 앞쪽 먼 곳까지 그네처럼 날아가 내려찍습니다.',
+    skill3: '채찍을 걸고 앞쪽 먼 곳까지 그네처럼 날아가 내려찍습니다. 내려설 자리에 바닥이 있는지 살피세요.',
     ult: '심연을 열어 둘레의 상대를 모두 공중으로 들어 올린 다음, 그때 바라보는 쪽으로 한꺼번에 내던집니다.',
   },
   skills: { skill1: { mp: 25, cd: 8 }, skill2: { mp: 30, cd: 11 }, skill3: { mp: 20, cd: 7 }, ult: { mp: 60, cd: 20 } },
@@ -166,15 +167,15 @@ castKit({
 
     // 그네 도약: 허공에 채찍을 걸고 크게 날아가 내려찍는다
     skill3: {
-      dur: 0.94, chain: 0.74, free: 0.78, pass: true, seq: [[0, 0.14, 'skill3', 0, 2], [0.14, 0.6, 'skill3', 3, 5], [0.6, 0.78, 'skill3', 6, 6], [0.78, 0.94, 'skill3', 7, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -6, 5, 0, -3], [0.2, 9, 0, 0, 3], [0.5, -5, 0, 0, 0], [0.62, 12, 8, 0, 5], [0.78, 8, 6, 0, 4], [0.94, 0, 0, 0, 0]],
+      goes: 150, dur: 0.94, chain: 0.74, free: 0.78, pass: true, seq: [[0, 0.14, 'skill3', 0, 2], [0.14, 0.6, 'skill3', 3, 5], [0.6, 0.78, 'skill3', 6, 6], [0.78, 0.94, 'skill3', 7, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -6, 5, 0, -3], [0.2, 9, 0, 0, 3], [0.5, -5, 0, 0, 0], [0.62, 12, 8, 0, 5], [0.78, 8, 6, 0, 4], [0.94, 0, 0, 0, 0]],
       each(p, dt) { if (p.t < 0.14 || p.t > 0.62 || !p.swing) return; const q = p.swing, k = clamp((p.t - 0.14) / 0.46, 0, 1); p.safe = 0.05; p.x = lerp(q.x, q.to.x, k); p.y = lerp(q.y, q.to.y, k); p.z = Math.sin(k * Math.PI) * 62; if ((p.ghostT -= dt) <= 0) { p.ghostT = 0.04; FX.ghost(p, 'ghost', p.pose, 0.22); } },
       cues: [[0.06, (p) => {
-        const to = p.ahead(150); Arena.keepIn(to, 10); p.swing = { x: p.x, y: p.y, to }; Sound.whip(); const act = p.act, hook = { x: (p.x + to.x) / 2, y: (p.y + to.y) / 2 };
+        const to = p.ahead(150); p.swing = { x: p.x, y: p.y, to }; Sound.whip(); const act = p.act, hook = { x: (p.x + to.x) / 2, y: (p.y + to.y) / 2 };
         FX.brush('over', 0.52, (g, t) => { if (p.act !== act) return false; const [hx, hy] = handOf(p), c = Cam.project(hook.x, hook.y, 128), e = Math.min(1, t / 0.08), pts = []; for (let i = 0; i <= 10; i++) { const s = i / 10; pts.push([lerp(hx, lerp(hx, c.x, e), s), lerp(hy, lerp(hy, c.y, e), s) + Math.sin(s * Math.PI) * 7]); } drawWhip(g, pts, 1, 5); });
         FX.after(0.08, () => FX.play('eva_void', hook.x, hook.y, { z: 104, up: -36, dur: 0.5, fade: 0.1 }));
       }], [0.14, (p) => { Sound.jump(); FX.dust(p.x, p.y, 3); }], [0.61, (p) => {
-        p.z = 0; p.swing = null; Sound.slam(); p.jolt(6); FX.play('eva_boom', p.x, p.y, { layer: 'under' }); FX.ring(p.x, p.y, 62, '#a274ff'); FX.light(p.x, p.y, 190, '#a274ff', 0.35, 0.5); FX.debris(p.x, p.y, ['#9c8fa3', '#61566d'], 10);
-        strike(p, { r: 50, mult: 2.1, kb: 150, launch: 130, stop: 0.1, shake: 6, big: true, gain: 0 });
+        p.z = 0; p.swing = null; if (Arena.edge(p.x, p.y) < -3) return; Sound.slam(); p.jolt(6); FX.play('eva_boom', p.x, p.y, { layer: 'under' }); FX.ring(p.x, p.y, 62, '#a274ff'); FX.light(p.x, p.y, 190, '#a274ff', 0.35, 0.5); FX.debris(p.x, p.y, ['#9c8fa3', '#61566d'], 10);
+        strike(p, { r: 50, mult: 2.1, kb: 245, launch: 135, stop: 0.1, shake: 6, big: true, gain: 0 });
       }]],
     },
 
@@ -198,8 +199,8 @@ castKit({
       ...[0.8, 1.1, 1.4, 1.7].map((t) => [t, (p) => { for (const f of p.caught) { if (f.state !== 'held') continue; p.heal(p.sting(f, 0.5, '#a274ff')); FX.sparks(f.x, f.y, f.z + 26, { x: p.x - f.x, y: p.y - f.y }, 8, EVA_COLORS, 0.6); Sound.crackle(); } }]),
       [2.1, (p) => {
         FX.flash = 0.35; Sound.slam(); Sound.whip(); p.jolt(11); lash(p, p.look, 150, { thick: 9, dur: 0.4, sweep: 110 }); FX.light(p.x, p.y, 300, '#a274ff', 0.7, 0.6);
-        for (const f of p.caught) if (f.state === 'held') { f.grip = null; f.x = p.x + p.look.x * 26 + rand(-8, 8); f.y = p.y + p.look.y * 26 + rand(-8, 8); f.state = 'hurt'; f.z = Math.min(f.z, 34); strike(p, { only: [f], dir: p.look, mult: 4.6, kb: 250, launch: 170, stop: 0.16, shake: 11, big: true, gain: 0 }); FX.play('eva_boom', f.x, f.y, { up: 24 }); if (!f.kit) f.throwOff(p.look.x * 220, p.look.y * 220, 150); }
-        strike(p, { skip: p.caught, x0: 0, x1: 150, w: 26, mult: 2.6, kb: 240, launch: 160, big: true, gain: 0 }); // 끌려오지 않은 상대도 채찍에 맞는다
+        for (const f of p.caught) if (f.state === 'held') { f.grip = null; f.x = p.x + p.look.x * 26 + rand(-8, 8); f.y = p.y + p.look.y * 26 + rand(-8, 8); f.state = 'hurt'; f.z = Math.min(f.z, 34); strike(p, { only: [f], dir: p.look, mult: 4.6, kb: 290, launch: 170, stop: 0.16, shake: 11, big: true, gain: 0 }); FX.play('eva_boom', f.x, f.y, { up: 24 }); if (!f.kit) f.throwOff(p.look.x * 220, p.look.y * 220, 150); }
+        strike(p, { skip: p.caught, x0: 0, x1: 150, w: 26, mult: 2.6, kb: 270, launch: 160, big: true, gain: 0 }); // 끌려오지 않은 상대도 채찍에 맞는다
       }]],
     },
   },

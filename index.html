@@ -9,6 +9,8 @@
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
 <canvas id="game" aria-label="VEX 게임 화면"></canvas>
+<canvas id="beam" aria-hidden="true"></canvas>
+<canvas id="cut" aria-hidden="true"></canvas>
 
 <p id="prompt">아무 키나 화면을 누르면 시작합니다</p>
 <p id="toast" role="status"></p>
@@ -20,7 +22,7 @@
     <ul id="pick-skills"></ul>
   </div>
   <div id="cards"></div>
-  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 낭떠러지로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다.</p>
+  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 낭떠러지로 떨어지면 목숨을 하나 잃고(걷다가, 회피하다가, 스킬을 쓰다가도 떨어집니다), 세 개를 모두 잃으면 탈락합니다.</p>
   <div class="go"><button id="go-brawl" type="button" class="main">난투 시작 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
 </section>
 

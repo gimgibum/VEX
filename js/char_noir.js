@@ -82,7 +82,7 @@ const NOIR_ACTIONS = {
           for (const f of foes) if (!f.dead) cutOn(f, ['claw', 'cross', 'claw', 'cross'][i], spun(v, [0, 4, 2, 0][i]));
           if (i === 3) FX.light(foes[0].x, foes[0].y, 190, COLOR.crimson, 0.45, 0.4);
           strike(p, i === 3
-            ? { only: foes, mult: 1.7, kb: 150, launch: 100, stop: 0.09, shake: 6, big: true, gain: 0 }
+            ? { only: foes, mult: 2, kb: 270, launch: 130, stop: 0.09, shake: 6, big: true, gain: 0 }
             : { only: foes, mult: 0.5, kb: 10, stop: 0.02, shake: 2, gain: 0 });
         });
       }]],
@@ -109,7 +109,7 @@ const NOIR_ACTIONS = {
         p.fx('cleave', 8); p.burst('thrust', 0); p.burst('crash', 56);
         FX.light(p.x, p.y, 230, COLOR.crimson, 0.5, 0.5); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.wine, COLOR.slate], 20);
         FX.flash = 0.35; Sound.slam();
-        const last = { mult: 2.8, kb: 220, launch: 160, stop: 0.13, shake: 8, big: true, gain: 0 }, near = strike(p, { r: 76, ...last }); // 둘레
+        const last = { mult: 2.8, kb: 280, launch: 160, stop: 0.13, shake: 8, big: true, gain: 0 }, near = strike(p, { r: 76, ...last }); // 둘레
         strike(p, { x0: 0, x1: 128, w: 34, ...last, skip: near }); // 바라보는 쪽은 더 멀리
       }]],
   },
@@ -133,7 +133,7 @@ const NOIR_ACTIONS = {
       for (const q of [old, s]) { FX.play('blink', q.x, q.y); FX.light(q.x, q.y, 150, COLOR.crimson, 0.3, 0.4); }
       const d = Math.hypot(s.x - old.x, s.y - old.y), a = Cam.project(old.x, old.y, 26), b = Cam.project(s.x, s.y, 26); if (d > 8) FX.brush('over', 0.22, (g, t, k) => { dotLine(g, a.x, a.y, b.x, b.y, '#6d5cc4', 5 * (1 - k), k * 0.7, 1); dotLine(g, a.x, a.y, b.x, b.y, '#ffffff', 2 * (1 - k), k * 0.7, 1); });
       p.x = s.x; p.y = s.y; p.z = 0; p.vx = p.vy = 0; p.calm = World.time + 0.3;
-      const cut = (at, mult) => { FX.play('spin', at.x, at.y + 4, { dir: p.dir }); for (let i = 0; i < 3; i++) FX.aim('slash', at, tilted(p.look, i * 120), -2, { up: 4, layer: layerAt(tilted(p.look, i * 120)) }); strike(p, { at: { x: at.x, y: at.y, z: 0 }, r: 58, mult, kb: 120, launch: 90, stop: 0.08, shake: 5, big: true, gain: 0 }); };
+      const cut = (at, mult) => { FX.play('spin', at.x, at.y + 4, { dir: p.dir }); for (let i = 0; i < 3; i++) FX.aim('slash', at, tilted(p.look, i * 120), -2, { up: 4, layer: layerAt(tilted(p.look, i * 120)) }); strike(p, { at: { x: at.x, y: at.y, z: 0 }, r: 58, mult, kb: 240, launch: 125, stop: 0.08, shake: 5, big: true, gain: 0 }); };
       cut(p, 2); FX.after(0.07, () => { if (!p.dead) cut(old, 1.5); });
     }]],
   },
@@ -178,9 +178,9 @@ const NOIR_ACTIONS = {
         FX.after(0.05 + i * 0.045, () => { FX.play(i & 1 ? 'pillar2' : 'pillar', x, y, { layer: k < 0 ? 'under' : 'over' }); FX.light(x, y, 120, i & 1 ? COLOR.violet : COLOR.crimson, 0.4, 0.5); if (!(i & 1)) Sound.slam(); });
       }
       FX.light(p.x, p.y, 300, COLOR.crimson, 0.9, 0.6); FX.debris(p.x, p.y, [COLOR.crimson, COLOR.violet, COLOR.wine, COLOR.slate], 34);
-      strike(p, { r: 140, mult: 5, kb: 190, launch: 230, stop: 0.16, shake: 11, big: true, gain: 0 });
+      strike(p, { r: 140, mult: 5, kb: 270, launch: 230, stop: 0.16, shake: 11, big: true, gain: 0 });
     }],
-    [1.86, (p) => strike(p, { r: 140, mult: 2, kb: 120, launch: 120, stop: 0.06, shake: 7, big: true, gain: 0 })],
+    [1.86, (p) => strike(p, { r: 140, mult: 2, kb: 270, launch: 130, stop: 0.06, shake: 7, big: true, gain: 0 })],
     [2.18, (p) => { for (const k of [-24, 0, 24]) FX.play('smoke', p.x + k, p.y - 2, { layer: 'under' }); }]],
   },
   // 공중 베기: 떨어지는 동안 한 번 쓸 수 있다.
@@ -227,7 +227,7 @@ CHARS.noir = {
   src: 'assets/sprites/noir.png', sprites: SPRITES, edge: '#61558f', ghost: '#6d5cc4',
   names: { attack: '쌍단검', skill1: '월영섬', skill2: '흑야', skill3: '그림자 밟기', ult: '혈월', dodge: '회피' },
   shout: '붉은 달 아래|스러져라!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
-  cutTone: ['#3d0c20', '#b01c3c', '#ff4c64', '#ffd6da'],
+  cutTone: ['#1c0410', '#d01236', '#ff6478', '#ff9a8a'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '앞으로 순식간에 파고들며 지나온 길을 벱니다. 맞은 상대에게는 칼자국이 네 번 더 터집니다.',
     skill2: '빠르게 돌며 둘레의 상대를 끌어들이고, 마지막에 바라보는 쪽으로 크게 베어 날립니다.',

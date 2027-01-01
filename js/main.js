@@ -201,7 +201,7 @@ function render() {
   FX.drawTexts(g);
 
   if (Game.mode === 'play') {
-    Hud.draw(g, w, h); Cutin.draw(g, w, h);
+    Hud.draw(g, w, h); Cutin.draw();
     if (Game.intro < 1) {
       const k = Game.intro, go = k > 0.55, s = go ? 6 : 4;
       if (!go || k < 0.8 || ((t * 30) | 0) & 1) drawText(g, go ? 'FIGHT!' : 'READY', w / 2, h * 0.3, go ? COLOR.ember : COLOR.white, { scale: s, align: 0.5 });

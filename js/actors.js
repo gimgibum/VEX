@@ -10,7 +10,7 @@ const DIRS = [['S', 1, 0], ['D', 1, 1], ['F', 0, 1], ['D', -1, 1], ['S', -1, 0],
 const dirOf = (v) => DIRS[(Math.round((Math.atan2(v.y, v.x) / TAU) * 8) + 8) % 8];
 const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU / 8); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 45도씩 n번 돈 방향
 
-const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8, dodge: 2.5 }; // dodge: 회피를 다시 쓸 때까지의 시간(초)
+const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8, dodge: 1.5 }; // dodge: 회피를 다시 쓸 때까지의 시간(초)
 const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d']; // 자리마다 다른 색. 0번이 플레이어
 const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 캐릭터도 있다
 
@@ -37,13 +37,13 @@ const World = {
     if ((this.comboT -= dt) <= 0) this.combo = this.comboDmg = 0;
     if (this.still && (this.still.t -= dt) <= 0) this.still = null;
     const slowed = this.slow > 0 ? dt * 0.22 : dt, pace = (o) => (this.still && this.still.by !== o ? 0 : o.human ? dt : slowed);
-    for (const h of this.heroes) { const k = pace(h); if (!k) continue; Sound.near = h.human ? 1 : 0.4; h.update(k); }
+    for (const h of this.heroes) { h.was = [h.x, h.y]; const k = pace(h); if (!k) continue; Sound.near = h.human ? 1 : 0.4; h.update(k); }
     Sound.near = 1;
     for (const d of this.dummies) { const k = pace(d); if (k) d.update(k); }
     for (const list of [this.shots, this.zones]) for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; Sound.near = s.owner.human ? 1 : 0.4; const k = pace(s.owner); if (k && s.update(k)) list.splice(list.indexOf(s), 1); }
     Sound.near = 1;
     this.separate();
-    for (const h of this.heroes) h.edge();
+    for (const h of this.heroes) h.edge(dt);
   },
   // 서로 겹치면 밀려난다. 돌진과 회피는 지나간다.
   separate() {
@@ -297,7 +297,7 @@ class Hero extends Actor {
     this.hp = Math.max(0, this.hp - dmg); this.white = 0.07; this.bar = 3; this.by = from; this.byT = 5;
     this.stopAct(); this.tell = this.grip = null; this.step = 0; this.air = false;
     if (spec.gain === undefined || spec.gain) this.juggle++;
-    const k = spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';
+    const k = ice && !(spec.kb < 0) ? Math.max(200, (spec.kb || 0) * 1.4) : spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';
     this.vx = v.x * k; this.vy = v.y * k;
     if (k > 0) this.turnTo({ x: -v.x, y: -v.y }); // 때린 쪽을 보며 뒤로 밀린다
     if (launched) { this.vz = Math.max(spec.launch || 0, this.hp <= 0 ? 170 : 90); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
@@ -354,16 +354,21 @@ class Hero extends Actor {
   }
 
   /* ---- 낭떠러지 ---- */
-  // 걷거나 공격할 때는 가장자리에서 멈춘다. 달리거나 회피하거나 뛰거나 맞아서 밀리면 넘어간다. 봇은 제 발로는 떨어지지 않는다.
-  get careful() { return this.state === 'getup' || (this.state === 'free' && !this.air && (!this.human || (this.act ? this.name !== 'dodge' : !this.running))); }
-  edge() {
+  // 걷기, 달리기, 회피, 점프, 스킬 모두 가장자리를 넘으면 떨어진다. 평타를 칠 때만 가장자리에서 멈춘다.
+  // 봇은 걷다가 떨어지지는 않지만, 스킬을 잘못 쓰거나 바람에 밀리면(blown) 떨어진다
+  get careful() { return this.state === 'getup' || this.state === 'win' || (this.state === 'free' && !this.air && (this.act ? this.name.startsWith('atk') : !this.human && !(this.blown > World.time))); }
+  edge(dt) {
     if (this.z > 0 || ['fall', 'gone', 'out', 'drop', 'held'].includes(this.state)) return;
     const e = Arena.edge(this.x, this.y);
-    if (this.careful) { if (e < 4) Arena.keepIn(this, 4); } else if (e < -3) this.fallOff();
+    if (this.careful) { if (e < 4) Arena.keepIn(this, 4); return; }
+    if (e >= -3) return;
+    const [x, y] = this.was || [this.x, this.y], go = Math.hypot(this.x - x, this.y - y) / dt; // 돌진하던 기세는 떨어질 때도 이어진다
+    if (go > Math.hypot(this.vx, this.vy)) { this.vx = (this.x - x) / dt; this.vy = (this.y - y) / dt; }
+    this.fallOff();
   }
   fallOff() {
     this.stopAct(); this.tell = null; this.air = false; this.to('fall'); this.vz = Math.min(this.vz, -30);
-    const k = Math.min(1, 150 / (Math.hypot(this.vx, this.vy) || 1)); this.vx *= k; this.vy *= k;
+    const k = Math.min(1, 170 / (Math.hypot(this.vx, this.vy) || 1)); this.vx *= k; this.vy *= k;
     Arena.keepOut(this, 9);
     FX.text('RING OUT', this.x, this.y, 30, this.slot ? SLOTS[this.slot] : COLOR.ember, 2, 1.2);
     Sound.near = this.human ? 1 : 0.7; Sound.fall();

@@ -2,7 +2,7 @@
 // Alice: 운과 속임수로 싸우는 마술사. 네 가지 무늬마다 효과가 다르고, 다음에 나올 무늬가 머리 위에 보인다. 카드 그림은 직접 찍었다. 기술 이름과 수치는 임시다.
 
 const ALICE_COLORS = ['#ffd8e6', '#ff90be', '#fffaf2', '#e2528e'];
-const card = (p, deg, o = {}, spec = {}) => shoot(p, tilted(p.look, deg), { fx: 'alice_card', speed: 400, life: 0.46, r: 9, up: 23, trail: ALICE_COLORS, end: (s, hit) => FX.play('alice_pop', s.x, s.y, { up: hit ? 6 : -4, dur: hit ? 0.4 : 0.26 }), ...o, spec: { mult: 0.75, kb: 50, gain: 3, ...spec } });
+const card = (p, deg, o = {}, spec = {}) => shoot(p, tilted(p.look, deg), { fx: 'alice_card', speed: 400, life: 0.46, r: 9, up: 23, trail: ALICE_COLORS, end: (s, hit) => FX.play('alice_pop', s.x, s.y, { up: hit ? 6 : -4, dur: hit ? 0.4 : 0.26 }), ...o, spec: { mult: 0.82, kb: 50, gain: 3, ...spec } });
 
 /* 무늬: spade 꿰뚫기, heart 회복, diamond 폭발, club 번개 */
 const SUITS = ['spade', 'heart', 'diamond', 'club'], SUIT_INK = { spade: '#3a2a4e', heart: '#e0305c', diamond: '#e0305c', club: '#3a2a4e' };
@@ -27,17 +27,18 @@ const suitCard = (kind, w, h) => bake(w, h, (x, y) => {
 const nextSuit = (p) => { if (!p.deck?.length) p.deck = shuffled(SUITS); return p.deck[0]; }; // 네 장을 섞어 차례로 쓴다
 const spot = (x, y) => ({ x, y, z: 0 });
 // 무늬마다의 효과. 스킬 1은 카드가 닿은 자리에서, 궁극기는 몸 둘레에서 나온다
-const boomAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_fire', x, y, { dur: 0.8 }); FX.ring(x, y, r + 10, '#ff9a4a'); FX.light(x, y, 210, '#ff9a4a', 0.4, 0.6); FX.debris(x, y, ['#ff9a4a', '#ffd8a0', '#6a4c4c'], 12); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 170, launch: 150, stop: 0.1, shake: 6, big: true, gain: 0, ...o }); };
-const boltAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_thunder', x, y); FX.ring(x, y, r, '#7fdcff', { dur: 0.3 }); FX.light(x, y, 230, '#dffbff', 0.3, 0.7); FX.flash = Math.max(FX.flash, 0.16); Sound.crackle(); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 10, stun: 1.1, stop: 0.08, shake: 5, big: true, gain: 0, ...o }); };
+const boomAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_fire', x, y, { dur: 0.8 }); FX.ring(x, y, r + 10, '#ff9a4a'); FX.light(x, y, 210, '#ff9a4a', 0.4, 0.6); FX.debris(x, y, ['#ff9a4a', '#ffd8a0', '#6a4c4c'], 12); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 240, launch: 150, stop: 0.1, shake: 6, big: true, gain: 0, ...o }); };
+const boltAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_thunder', x, y); FX.ring(x, y, r, '#7fdcff', { dur: 0.3 }); FX.light(x, y, 230, '#dffbff', 0.3, 0.7); FX.flash = Math.max(FX.flash, 0.16); Sound.crackle(); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 150, stun: 1.1, stop: 0.08, shake: 5, big: true, gain: 0, ...o }); };
 const healUp = (p, n) => { p.heal(n); Sound.just(); for (let i = 0; i < 4; i++) FX.after(i * 0.07, () => FX.play('alice_heart', p.x + rand(-20, 20), p.y + rand(-8, 8), { up: 20 + i * 9 })); };
 castKit({
   id: 'alice', name: 'Alice', job: '마술사 · 마법 카드', about: '머리 위에 다음에 뽑을 카드가 보입니다. 무늬에 따라 꿰뚫고, 회복하고, 터지고, 번개가 칩니다.',
   edge: '#b07a92', ghost: '#e2528e', glow: '#ff90be', sparks: ALICE_COLORS, cadence: [3.6, 5.4], hit: 'alice_pop',
   names: { attack: '카드', skill1: '카드 뽑기', skill2: '바꿔치기', skill3: '카드 함정', ult: '운명의 세 장', dodge: '회피' },
   shout: '자, 운명을|뽑아 볼까?', // 궁극기를 쓸 때 화면에 크게 뜨는 말
+  cutTone: ['#2a0620', '#f03a98', '#ffa2d0', '#ffd98a'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '머리 위에 보이는 카드를 던집니다. 스페이드는 꿰뚫고, 하트는 체력을 채우고, 다이아는 폭발하고, 클로버는 번개를 부릅니다.',
-    skill2: '카드를 던지고 그 자리로 순간 이동합니다. 원래 있던 자리에는 곧 터지는 가짜 카드가 남습니다.',
+    skill2: '카드를 던지고 그 자리로 순간 이동합니다. 카드가 벼랑 밖으로 나가면 함께 떨어집니다. 원래 있던 자리에는 곧 터지는 가짜 카드가 남습니다.',
     skill3: '앞쪽 바닥에 카드를 숨겨 둡니다. 상대가 밟으면 솟구쳐 높이 띄웁니다. 세 장까지 깔 수 있습니다.',
     ult: '커다란 카드 세 장을 뽑아 나온 무늬의 효과를 모두 일으킵니다. 세 장이 같으면 대박이 터집니다.',
   },
@@ -69,23 +70,23 @@ castKit({
       cues: [[0, (p) => { const kind = nextSuit(p); p.deck.shift(); p.drawn = kind; Sound.sparkle(); const c = p.kit.cards[kind].big; FX.brush('over', 0.42, (g, t, k) => { const q = Cam.project(p.x, p.y, p.z), up = 84 + easeOut(k) * 10; if (k > 0.8 && ((t * 50) | 0) & 1) return; const w = Math.max(1, Math.round(c.width * Math.abs(Math.cos(Math.min(1, k * 2.4) * Math.PI * 1)))); g.drawImage(c, Math.round(q.x) - (w >> 1), Math.round(q.y - up) - (c.height >> 1), w, c.height); }); }],
         [0.18, (p) => {
           const kind = p.drawn, face = { fx: 'alice_of_' + kind }; Sound.card(); Sound.swing(3); p.push(-60);
-          if (kind === 'spade') for (let i = 0; i < 3; i++) FX.after(i * 0.07, () => { Sound.card(); card(p, (i - 1) * 4, { ...face, speed: 620, life: 0.42, pierce: true, r: 11, trail: ['#3a2a4e', '#8b78e8', '#ffffff'] }, { mult: 1, kb: 90, gain: 0 }); });
-          else if (kind === 'heart') card(p, 0, { ...face, speed: 360, life: 0.5, r: 12, trail: ['#ff6a8a', '#ffd8e6'], end: (s, hit) => { FX.play('alice_heart', s.x, s.y, { up: 14 }); healUp(p, hit ? 24 : 10); } }, { mult: 1.2, kb: 60, gain: 0 });
+          if (kind === 'spade') for (let i = 0; i < 3; i++) FX.after(i * 0.07, () => { Sound.card(); card(p, (i - 1) * 4, { ...face, speed: 620, life: 0.42, pierce: true, r: 11, trail: ['#3a2a4e', '#8b78e8', '#ffffff'] }, { mult: 1, kb: 150, launch: i === 2 ? 120 : 0, gain: 0 }); });
+          else if (kind === 'heart') card(p, 0, { ...face, speed: 360, life: 0.5, r: 12, trail: ['#ff6a8a', '#ffd8e6'], end: (s, hit) => { FX.play('alice_heart', s.x, s.y, { up: 14 }); healUp(p, hit ? 24 : 10); } }, { mult: 1.2, kb: 240, launch: 120, gain: 0 });
           else if (kind === 'diamond') card(p, 0, { ...face, speed: 360, life: 0.42, r: 12, trail: ['#ff9a4a', '#ffd8a0'], end: (s) => boomAt(p, s.x, s.y, 50, 2.3, { near: 70 }) }, { mult: 0.3, kb: 10, gain: 0 });
           else card(p, 0, { ...face, speed: 400, life: 0.3, r: 12, trail: ['#7fdcff', '#dffbff'], end: (s) => { const { x, y } = s; FX.ring(x, y, 40, '#7fdcff', { dur: 0.26, r0: 44, w: 3 }); FX.after(0.22, () => { if (!p.dead) boltAt(p, x, y, 44, 1.7, { near: 64 }); }); } }, { mult: 0.3, kb: 0, stun: 0.34, gain: 0 });
         }]],
     },
     // 바꿔치기: 던진 카드가 있는 자리로 옮겨 가고, 있던 자리에는 터지는 가짜가 남는다
     skill2: {
-      dur: 0.74, chain: 0.56, free: 0.6, ...beat('skill2', 0.12, 0.74, 'throw', { cut: [1, 1, 2, 4, 5, 7] }),
+      goes: 177, dur: 0.74, chain: 0.56, free: 0.6, ...beat('skill2', 0.12, 0.74, 'throw', { cut: [1, 1, 2, 4, 5, 7] }),
       cues: [[0.1, (p) => {
         Sound.card(); const old = { x: p.x, y: p.y }, act = p.act;
         card(p, 0, { fx: 'alice_joker', speed: 480, life: 0.34, r: 12, end: (s, hit) => {
-          if (p.act !== act) return; const to = { x: s.x + (hit ? s.v.x * 26 : 0), y: s.y + (hit ? s.v.y * 26 : 0) }; Arena.keepIn(to, 12);
+          if (p.act !== act) return; const to = { x: s.x + (hit ? s.v.x * 26 : 0), y: s.y + (hit ? s.v.y * 26 : 0) }; if (hit) Arena.keepIn(to, 6);
           FX.play('alice_poof', p.x, p.y); p.x = to.x; p.y = to.y; p.vx = p.vy = 0; p.safe = 0.4; p.calm = World.time + 0.5; FX.play('alice_poof', p.x, p.y); Sound.just(); if (hit) p.turnTo({ x: -s.v.x, y: -s.v.y });
           const c = p.kit.cards[''].big, doll = new Actor(old.x, old.y); let gone = false; // 가짜 카드가 빙글 돌다가 터진다
           FX.brush('over', 0.62, (g, t, k) => { if (gone) return false; const q = Cam.project(doll.x, doll.y), w = Math.max(1, Math.round(c.width * Math.abs(Math.cos(t * 13)))), y = Math.round(q.y - 48 - Math.sin(k * Math.PI) * 6); if (k > 0.6 && ((t * 24) | 0) & 1) { g.fillStyle = '#ffffff'; g.fillRect(Math.round(q.x) - (w >> 1), y, w, c.height); } else g.drawImage(c, Math.round(q.x) - (w >> 1), y, w, c.height); });
-          FX.after(0.6, () => { gone = true; if (p.dead) return; Sound.card(); FX.play('alice_burst', doll.x, doll.y, { up: -4 }); FX.ring(doll.x, doll.y, 64, '#ff90be'); FX.light(doll.x, doll.y, 200, '#ffd8e6', 0.4, 0.5); Sound.slam(); strike(p, { at: spot(doll.x, doll.y), r: 52, mult: 2.2, kb: 170, launch: 160, stop: 0.1, shake: 6, big: true, gain: 0, near: 70 }); });
+          FX.after(0.6, () => { gone = true; if (p.dead) return; Sound.card(); FX.play('alice_burst', doll.x, doll.y, { up: -4 }); FX.ring(doll.x, doll.y, 64, '#ff90be'); FX.light(doll.x, doll.y, 200, '#ffd8e6', 0.4, 0.5); Sound.slam(); strike(p, { at: spot(doll.x, doll.y), r: 52, mult: 2.2, kb: 240, launch: 160, stop: 0.1, shake: 6, big: true, gain: 0, near: 70 }); });
         } }, { mult: 0.8, kb: 0, stun: 0.5, gain: 0 });
       }]],
     },
@@ -98,7 +99,7 @@ castKit({
           if (p.dead && q.t > 1) return false; if (q.t < 0.45) return; if (!World.targets.some((f) => f !== p && f.exposed && f.z < 14 && groundDist(f, q) < 20 + f.r)) return;
           Sound.slam(); Sound.card(); FX.play('alice_circle', q.x, q.y, { layer: 'ground', dur: 0.5, fade: 0.1 }); FX.play('alice_burst', q.x, q.y, { up: -4 }); FX.ring(q.x, q.y, 60, '#ff90be'); FX.light(q.x, q.y, 200, '#ffd8e6', 0.4, 0.5);
           for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; FX.parts.push({ x: q.x, y: q.y, z: 4, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, vz: rand(190, 260), g: 420, life: 1, t: 0, color: pick(['#fffaf2', '#ff90be']), size: 4 }); }
-          strike(p, { at: spot(q.x, q.y), r: 44, mult: 2.4, kb: 60, launch: 250, stop: 0.1, shake: 6, big: true, gain: 0 }); return false;
+          strike(p, { at: spot(q.x, q.y), r: 44, mult: 2.4, kb: 180, launch: 250, stop: 0.1, shake: 6, big: true, gain: 0 }); return false;
         } });
         p.traps.push(z); const u = tilted({ x: 1, y: 0 }, rand(-30, 30));
         FX.brush('ground', 15, (g, t) => { // 바닥에 엎어 둔 카드
@@ -125,7 +126,7 @@ castKit({
       ...[0.62, 0.95, 1.28].map((t, i) => [t, (p) => { Sound.card(); Sound.tone('triangle', 900 + i * 260, 920 + i * 260, 0.4, 0.22); p.jolt(3); }]),
       [1.44, (p) => { if (p.fate.every((k) => k === p.fate[0])) { p.jackpot = true; FX.text('JACKPOT', p.x, p.y, 40, COLOR.gold, 3, 1.4); Sound.win(); for (const k of [-90, 0, 90]) FX.play('alice_confetti', p.x + k, p.y + 10, { dur: 1.5 }); } else p.jackpot = false; }],
       ...[0, 1, 2].map((i) => [1.6 + i * 0.28, (p) => {
-        const kind = p.fate[i], k = p.jackpot ? 1.7 : 1, all = (spec) => strike(p, { r: 132, stop: 0.07, shake: 7, big: true, gain: 0, ...spec, mult: spec.mult * k }); FX.flash = 0.2; p.jolt(7);
+        const kind = p.fate[i], k = p.jackpot ? 1.7 : 1, all = (spec) => strike(p, { r: 132, stop: 0.07, shake: 7, big: true, gain: 0, ...spec, mult: spec.mult * k, ...(i === 2 && { kb: 270, launch: 170 }) }); FX.flash = 0.2; p.jolt(7);
         if (kind === 'spade') { Sound.card(); Sound.swing(3); Sound.flash(); for (let j = 0; j < 18; j++) shoot(p, tilted(p.look, j * 20 + i * 7), { fx: 'alice_of_spade', speed: 480, life: 0.44, r: 10, up: 23, ahead: 10, pierce: true, trail: ['#3a2a4e', '#8b78e8', '#ffffff'], spec: { mult: 0.3, kb: 40, soft: true, gain: 0 } }); all({ mult: 2, kb: 120, stun: 0.5 }); }
         else if (kind === 'heart') { healUp(p, 28 * k); FX.ring(p.x, p.y, 140, '#ff6a8a', { dur: 0.5, w: 9 }); ringOut(p, 8, 70, (x, y, v) => FX.play('alice_heart', x, y, { up: 10, layer: layerAt(v) })); all({ mult: 1.5, kb: 210, launch: 80 }); }
         else if (kind === 'diamond') { ringOut(p, 5, 78, (x, y, v, j) => FX.after(j * 0.04, () => { FX.play('alice_fire', x, y, { layer: layerAt(v) }); FX.light(x, y, 170, '#ff9a4a', 0.4, 0.6); }), i * 0.3); FX.ring(p.x, p.y, 146, '#ff9a4a', { dur: 0.45, w: 9 }); Sound.slam(); all({ mult: 2.7, kb: 190, launch: 170 }); }

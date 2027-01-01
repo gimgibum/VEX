@@ -27,11 +27,12 @@ castKit({
   edge: '#6f8fc0', ghost: '#3c94e4', glow: '#88d0ff', sparks: FROST_COLORS, cadence: [3.5, 5.3],
   names: { attack: '얼음 검', skill1: '빙판 활주', skill2: '서릿길', skill3: '빙벽', ult: '절대영도', dodge: '회피' },
   shout: '전부|얼어붙어라!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
+  cutTone: ['#04143a', '#2a8cff', '#9adcff', '#d8f6ff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '얼음을 깔며 미끄러집니다. 이동 키로 방향을 틀 수 있고, 마지막에 회전하며 둘레를 벱니다. 다시 누르면 바로 회전합니다. 얼음길 위에서 Frost는 빨라지고 상대는 느려집니다.',
     skill2: '앞쪽으로 얼음 가시가 줄지어 솟습니다. 맞은 상대는 높이 뜨고 냉기가 쌓입니다.',
     skill3: '길을 막는 얼음벽을 세웁니다. 상대도 공격도 지나가지 못합니다. 다시 누르거나 4초가 지나면 깨지며 터집니다.',
-    ult: '투기장 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨려 큰 피해를 주세요.',
+    ult: '투기장 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨리면 크게 아프고 멀리 날아갑니다.',
   },
   skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 25, cd: 11 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 74, w: 15 }, skill1: { x0: 0, x1: 190, w: 22 }, skill2: { x0: 0, x1: 210, w: 20 }, skill3: { at: 58, r: 50 }, ult: { r: 200 } },
@@ -60,14 +61,14 @@ castKit({
     // 마무리: 땅을 찔러 바로 앞에 얼음 가시를 세운다
     atk4: {
       dur: 0.72, chain: 0.56, free: 0.58, ...beat('skill2', 0.18, 0.72, 'heavy', { cut: [0, 1, 2, 3, 6, 7] }),
-      cues: [[0.08, (p) => { p.push(220); Sound.swing(2); }], [0.18, (p) => { Sound.ice(); Sound.slam(); const l = layerAt(p.look); for (const [a, s] of [[34, 0], [54, 9], [56, -9]]) { const at = p.ahead(a); spike(at.x - p.look.y * s, at.y + p.look.x * s, l, { dir: s < 0 ? -1 : 1 }); } p.hitFront({ mult: 1.7, x0: -10, x1: 76, w: 24, kb: 170, launch: 160, cold: 2, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
+      cues: [[0.08, (p) => { p.push(220); Sound.swing(2); }], [0.18, (p) => { Sound.ice(); Sound.slam(); const l = layerAt(p.look); for (const [a, s] of [[34, 0], [54, 9], [56, -9]]) { const at = p.ahead(a); spike(at.x - p.look.y * s, at.y + p.look.x * s, l, { dir: s < 0 ? -1 : 1 }); } p.hitFront({ mult: 1.5, x0: -10, x1: 76, w: 24, kb: 115, launch: 150, cold: 2, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
     },
     airAtk: { dur: 0.46, chain: 0.46, free: 0.46, seq: [[0, 0.1, 'ult', 3, 3], [0.1, 0.46, 'ult', 4, 4]], sway: [[0, 0, 0, 0, 0], [0.08, -6, 0, 3, -3], [0.13, 9, 3, 0, 6], [0.46, 4, 1, 0, 3]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }], [0.1, (p) => { Sound.ice(); shoot(p, p.look, { fx: 'frost_lance', speed: 430, life: 0.34, r: 10, up: 22, ahead: 26, trail: FROST_COLORS, end: (s) => FX.play('frost_flakes', s.x, s.y, { up: -24, dur: 0.5 }), spec: { mult: 1.2, kb: 90, launch: 50, cold: 1, gain: 2 } }); }]] },
     dodge: SLIP,
 
     /* 빙판 활주: 스케이트를 타듯 이동 키로 방향을 틀며 미끄러진다. 지나간 길은 얼어붙고, 스친 상대는 베인다. 마지막에는(또는 다시 누르면) 제자리에서 돌며 둘레를 벤다 */
     skill1: {
-      dur: 1.5, chain: 1.26, free: 1.3, pass: true, track: true, seq: [[0, 0.1, 'skill1', 1, 2], [0.1, SKATE, 'dash', 1, 2, 0, 1.5], [SKATE, SKATE + 0.36, 'skill1', 4, 4, 1.5], [SKATE + 0.36, 1.5, 'skill1', 5, 7]],
+      goes: 92, dur: 1.5, chain: 1.26, free: 1.3, pass: true, track: true, seq: [[0, 0.1, 'skill1', 1, 2], [0.1, SKATE, 'dash', 1, 2, 0, 1.5], [SKATE, SKATE + 0.36, 'skill1', 4, 4, 1.5], [SKATE + 0.36, 1.5, 'skill1', 5, 7]],
       each(p, dt) {
         const q = p.skate; if (!q || p.t < 0.1 || p.t >= SKATE) return;
         const near = !p.human && p.ctl.target, close = near && near.exposed && groundDist(near, p) < 42;
@@ -81,7 +82,7 @@ castKit({
         q.path.push([p.x, p.y]); if (rand() < dt * 50) FX.parts.push({ x: p.x - v.x * 8, y: p.y - v.y * 8, z: 2, vx: -v.x * rand(20, 90) - v.y * q.w * 120, vy: -v.y * rand(20, 90) + v.x * q.w * 120, vz: rand(30, 110), g: 420, life: rand(0.2, 0.5), t: 0, color: pick(FROST_COLORS), size: pick([1, 2]) }); // 튀는 얼음 가루
         if ((p.ghostT -= dt) <= 0) { p.ghostT = 0.05; FX.ghost(p, 'ghost', p.pose, 0.22); }
         const hit = World.targets.filter((f) => f !== p && f.exposed && !q.hit.includes(f) && groundDist(f, p) < 30 && Math.abs(f.z - p.z) < 30);
-        for (const f of hit) { q.hit.push(f); const s = Math.sign(v.x * (f.y - p.y) - v.y * (f.x - p.x)) || 1; if (strike(p, { only: [f], dir: { x: v.x * 0.5 - v.y * s, y: v.y * 0.5 + v.x * s }, mult: 0.9, kb: 70, stun: 0.5, cold: 1, stop: 0.04, shake: 3, gain: 0 }).length) { Sound.swing(3); FX.cut(f.x, f.y, 26, Math.atan2(Cam.toView(v).y * 0.6, Cam.toView(v).x), 62, { w: 3, colors: ['#3c94e4', '#ffffff'] }); } }
+        for (const f of hit) { q.hit.push(f); const s = Math.sign(v.x * (f.y - p.y) - v.y * (f.x - p.x)) || 1; if (strike(p, { only: [f], dir: { x: v.x * 0.5 - v.y * s, y: v.y * 0.5 + v.x * s }, mult: 0.9, kb: 110, stun: 0.5, cold: 1, stop: 0.04, shake: 3, gain: 0 }).length) { Sound.swing(3); FX.cut(f.x, f.y, 26, Math.atan2(Cam.toView(v).y * 0.6, Cam.toView(v).x), 62, { w: 3, colors: ['#3c94e4', '#ffffff'] }); } }
       },
       cues: [[0.08, (p) => {
         Sound.ice(); Sound.dodge(); const ice = [[p.x, p.y, 0, 0.02]], q = (p.skate = { v: { ...p.look }, w: 0, far: 0, hit: [], ice, path: [[p.x, p.y]] }), seen = new Map(); iceFloor(ice, 5.2);
@@ -90,7 +91,7 @@ castKit({
       }], [SKATE, (p) => { Sound.swing(3); Sound.skate(); FX.play('frost_storm', 0, 1, { follow: p, dur: 0.5, fade: 0.1 }); twirl(p); }],
       [SKATE + 0.08, (p) => {
         Sound.ice(); FX.ring(p.x, p.y, 66, '#88d0ff', { dur: 0.36, w: 7 }); FX.play('frost_flakes', p.x, p.y, { up: -4, dur: 0.6, layer: 'under' }); ringOut(p, 10, 44, (x, y, v) => FX.sparks(x, y, 18, v, 2, FROST_COLORS, 0.8));
-        strike(p, { r: 60, mult: 1.6, kb: 150, launch: 120, cold: 2, stop: 0.09, shake: 5, big: true, gain: 0 });
+        strike(p, { r: 60, mult: 1.5, kb: 215, launch: 120, cold: 2, stop: 0.09, shake: 5, big: true, gain: 0 });
       }]],
     },
     // 서릿길: 앞쪽으로 얼음 가시가 차례로 솟는다
@@ -100,7 +101,7 @@ castKit({
         const v = { ...p.look }, from = { x: p.x, y: p.y }, hit = []; Sound.slam(); p.jolt(3);
         for (let i = 0; i < 6; i++) FX.after(i * 0.05, () => {
           const s = i & 1 ? 7 : -7, x = from.x + v.x * (34 + i * 33) - v.y * s, y = from.y + v.y * (34 + i * 33) + v.x * s; if (Arena.edge(x, y) < 2) return;
-          spike(x, y, layerAt(v), { dir: i & 1 ? 1 : -1 }); FX.dust(x, y, 2); Sound.ice(); hit.push(...strike(p, { at: { x, y, z: 0 }, dir: v, r: 23, mult: 2, kb: 70, launch: 190, cold: 2, skip: hit, stop: 0.05, shake: 4, big: true, gain: 0, near: 44 }));
+          spike(x, y, layerAt(v), { dir: i & 1 ? 1 : -1 }); FX.dust(x, y, 2); Sound.ice(); hit.push(...strike(p, { at: { x, y, z: 0 }, dir: v, r: 23, mult: 2, kb: 190, launch: 190, cold: 2, skip: hit, stop: 0.05, shake: 4, big: true, gain: 0, near: 44 }));
         });
       }]],
     },
@@ -110,10 +111,10 @@ castKit({
       cues: [[0, (p) => { Sound.charge(0.16); FX.light(p.x, p.y, 130, '#88d0ff', 0.3, 0.35); }], [0.18, (p) => {
         const v = { ...p.look }, at = p.ahead(58), posts = []; Sound.slam(); Sound.ice(); p.jolt(4);
         for (let i = -3; i <= 3; i++) { const x = at.x - v.y * i * 21 - v.x * Math.abs(i) * 4, y = at.y + v.x * i * 21 - v.y * Math.abs(i) * 4; if (Arena.edge(x, y) < 6) continue; const rise = Art.iceWall[(i + 3) % 3]; FX.dust(x, y); posts.push({ owner: p, x, y, r: 12, h: 70, art: FX.sprite([...rise, ...Array(100).fill(rise[3])], x, y, { layer: new Actor(x, y), dur: 104 / 22 }) }); }
-        World.walls.push(...posts); strike(p, { at: { ...at, z: 0 }, dir: v, x0: -18, x1: 18, w: 74, mult: 1.1, kb: 90, stun: 0.5, cold: 2, stop: 0.07, shake: 4, gain: 0 });
+        World.walls.push(...posts); strike(p, { at: { ...at, z: 0 }, dir: v, x0: -18, x1: 18, w: 74, mult: 1.1, kb: 150, stun: 0.5, cold: 2, stop: 0.07, shake: 4, gain: 0 });
         const z = lay(p, { x: at.x, y: at.y, r: 60, life: 4, keep: true, end: () => {
           World.walls = World.walls.filter((w) => !posts.includes(w)); Sound.crackle(); Sound.slam(); FX.shake = Math.max(FX.shake, 4); const hit = [];
-          for (const w of posts) { w.art.t = w.art.dur; FX.play('frost_shatter', w.x, w.y, { dur: 0.6, dir: pick([-1, 1]) }); FX.debris(w.x, w.y, FROST_COLORS, 5); FX.light(w.x, w.y, 110, '#88d0ff', 0.3, 0.5); hit.push(...strike(p, { at: { x: w.x, y: w.y, z: 0 }, r: 36, skip: hit, mult: 1.9, kb: 150, launch: 130, cold: 2, big: true, gain: 0 })); }
+          for (const w of posts) { w.art.t = w.art.dur; FX.play('frost_shatter', w.x, w.y, { dur: 0.6, dir: pick([-1, 1]) }); FX.debris(w.x, w.y, FROST_COLORS, 5); FX.light(w.x, w.y, 110, '#88d0ff', 0.3, 0.5); hit.push(...strike(p, { at: { x: w.x, y: w.y, z: 0 }, r: 44, skip: hit, mult: 1.9, kb: 250, launch: 130, cold: 2, big: true, gain: 0 })); }
         } });
         p.more = { name: 'skill3', t: 3.9, act: 'breakWall', wall: z, use: (h, T) => World.zones.includes(z) && groundDist(T, z) < 46 && rand() < 0.1 }; p.wall = z;
       }]],

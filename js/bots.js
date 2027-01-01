@@ -1,5 +1,5 @@
 'use strict';
-// 봇: 상대를 고르고, 다가가고, 붉은 범위로 예고한 다음 공격한다. 벼랑 끝은 피해 다닌다.
+// 봇: 상대를 고르고, 다가가고, 붉은 범위로 예고한 다음 공격한다. 벼랑 끝은 피해 다니지만, 기술을 쓰는 사이에 상대가 움직이면 헛디디기도 한다.
 
 class Bot {
   constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, facing: null, queue: new Map(), cd: rand(1.8, 3.4), target: null, think: 0, side: pick([-1, 1]), seen: null }); }
@@ -28,9 +28,13 @@ class Bot {
     if (h.state !== 'free' || !T) return;
     const dx = T.x - h.x, dy = T.y - h.y, d = Math.hypot(dx, dy) || 1, to = { x: dx / d, y: dy / d };
 
-    const m = h.more; if (m && (!m.use || m.use(h, T, d)) && !(h.mute > 0)) { this.facing = to; this.press(m.name); } // 이어서 누르는 기술
+    const m = h.more; if (m && (!m.use || m.use(h, T, d)) && !(h.mute > 0) && this.sure(h, m.act, to)) { this.facing = to; if (!h.act || h.t > h.act.chain) h.turnTo(to); this.press(m.name); } // 이어서 누르는 기술
     if (h.act) { // 맞혔으면 이어서 친다
-      if (h.act.steer || h.act.track) { this.facing = to; const k = d > 26 ? 1 : 0, e = Arena.edge(h.x + to.x * 30, h.y + to.y * 30); if (k && e > 16) this.mv = { ...to, on: false }; } // 움직이면서 쓰는 기술은 상대를 따라간다
+      if (h.act.steer || h.act.track) {
+        this.facing = to; const e = Arena.edge(h.x + to.x * 30, h.y + to.y * 30), q = h.name === 'skill1' && h.skate?.v;
+        if (d > 26 && e > 16) this.mv = { ...to, on: false };
+        if (q && Arena.edge(h.x + q.x * 50, h.y + q.y * 50) < 10) { this.mv = { ...Arena.inward(h.x, h.y), on: false }; this.press('skill1'); } // 미끄러지다가 벼랑이 가까우면 멈춰 돈다
+      } // 움직이면서 쓰는 기술은 상대를 따라간다
       if (h.name.startsWith('atk') && h.step < 4 && h.t > h.act.chain - 0.05 && World.time - h.landed < 0.45 && d < (h.kit.range ? 190 : 70)) { this.facing = to; h.turnTo(to); if (rand() < 0.5) this.press('attack'); }
       return;
     }
@@ -67,6 +71,12 @@ class Bot {
     return false;
   }
 
+  // 이 기술로 나아갈 자리에 바닥이 있는지. goes: 기술을 쓰면 몸이 움직이는 거리(없으면 glide 의 거리)
+  sure(h, name, to) {
+    const a = h.kit.actions[name], go = a && !name.startsWith('atk') ? a.goes ?? a.glide?.[2] ?? 0 : 0; if (!go) return true;
+    const s = dirOf(Cam.toView(to)), v = Cam.toWorld(s.x, s.y); return [0.5, 1].every((k) => Arena.edge(h.x + v.x * go * k, h.y + v.y * go * k) > 14);
+  }
+
   // 상대가 여덟 방향 가운데 가장 가까운 쪽에서 옆으로 얼마나 벗어나 있는지. 부호는 돌아야 할 쪽
   drift(to, d) {
     const v = Cam.toView(to), a = Math.atan2(v.y, v.x), q = Math.round(a / (TAU / 8)) * (TAU / 8);
@@ -77,7 +87,7 @@ class Bot {
     if (Math.abs(T.z) > 30) return null;
     for (const [name, near, far, p, dur, wide = 99] of h.kit.ai) {
       const def = h.kit.skills[name];
-      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp || h.mute > 0 || (typeof h.kit.when?.[name] === 'function' && !h.kit.when[name](h, T)) || h.more?.name === name)) || rand() > p) continue;
+      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp || h.mute > 0 || (typeof h.kit.when?.[name] === 'function' && !h.kit.when[name](h, T)) || h.more?.name === name)) || !this.sure(h, name, { x: T.x - h.x, y: T.y - h.y }) || rand() > p) continue;
       return { name, dur };
     }
     return null;

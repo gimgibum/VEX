@@ -12,7 +12,7 @@ function bolt(p, { deg = 0, side = 0, mult = 0.6, kb = 40, life = 0.4, from = nu
 function orb(p, { mult = 1.9, r = 40 } = {}) {
   Sound.shot(true); return shoot(p, p.look, { fx: 'nix_orb', speed: 330, life: 0.52, r: 12, up: 22, ahead: 24, trail: NIX_COLORS, end: (s) => {
     FX.play('nix_boom', s.x, s.y, { up: 24, dur: 0.5 }); FX.ring(s.x, s.y, r + 12, '#ff62f0'); FX.light(s.x, s.y, 190, '#ff62f0', 0.35, 0.6); Sound.slam();
-    strike(p, { at: s, r, mult, kb: 170, launch: 130, stop: 0.08, shake: 5, big: true, gain: 4, near: r + 20 });
+    strike(p, { at: s, r, mult, kb: 215, launch: 130, stop: 0.08, shake: 5, big: true, gain: 4, near: r + 20 });
   }, spec: { mult: 0.4, kb: 60, gain: 0 } });
 }
 const KICK = [[0, 0, 0, 0, 0], [0.03, 2, 1, 0, 1], [0.07, -6, 0, 0, -4], [0.16, -2, 0, 0, -1]]; // 총을 쏠 때의 반동
@@ -23,9 +23,10 @@ castKit({
   edge: '#9a7ab4', ghost: '#b82ce4', glow: '#ff62f0', sparks: NIX_COLORS, cadence: [3.6, 5.6],
   names: { attack: '사격', skill1: '도탄 원반', skill2: '자동 포대', skill3: '전자기 폭발', ult: '과부하 광선', dodge: '회피' },
   shout: '출력 한계|돌파!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
+  cutTone: ['#140826', '#e01ad8', '#ff8af6', '#4fe8ff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '원반 세 개를 쏩니다. 투기장 가장자리와 기둥에서 튕기고, 튕길 때마다 더 아파집니다.',
-    skill2: '앞쪽에 포대를 세웁니다. 포대는 5초 남짓 버티며, 세울 때 바라본 쪽으로만 탄을 쏩니다.',
+    skill1: '원반 세 개를 쏩니다. 투기장 가장자리와 기둥에서 튕기고, 튕길 때마다 더 아파집니다. 맞은 상대는 날아갑니다.',
+    skill2: '앞쪽에 포대를 세웁니다. 포대는 5초 남짓 버티며, 세울 때 바라본 쪽으로만 탄을 쏘아 상대를 밀어냅니다.',
     skill3: '둘레의 총알, 함정, 장판을 모두 지우고 상대를 밀어냅니다. 맞은 상대는 2.5초 동안 스킬을 쓸 수 없습니다.',
     ult: '힘을 모은 다음 끝까지 닿는 광선을 2.4초 동안 쏩니다. 이동 키로 광선의 방향을 천천히 돌릴 수 있습니다.',
   },
@@ -47,11 +48,11 @@ castKit({
 
     // 도탄 원반: 가장자리에서 튕겨 돌아오고, 튕길 때마다 더 아프다
     skill1: {
-      dur: 0.56, chain: 0.38, free: 0.42, ...beat('skill1', 0.16, 0.56, 'shot'),
+      goes: -16, dur: 0.56, chain: 0.38, free: 0.42, ...beat('skill1', 0.16, 0.56, 'shot'),
       cues: [[0, (p) => { Sound.charge(0.14); FX.light(p.x, p.y, 120, '#7fdcff', 0.2, 0.35); }], [0.16, (p) => {
-        p.push(-120); p.jolt(3); Sound.shot(true); const hitAt = [];
-        for (const d of [-16, 0, 16]) shoot(p, tilted(p.look, d), { fx: 'nix_disc', speed: 330, life: 2, r: 11, up: 20, ahead: 22, pierce: true, bounce: 5, trail: VOLT, spec: { mult: 0.85, kb: 90, gain: 0 },
-          bounced: (s) => { s.spec.mult *= 1.3; Sound.tone('triangle', 1500 + s.spec.mult * 300, 2600, 0.24, 0.1); FX.sparks(s.x, s.y, 22, s.v, 10, VOLT, 0.8); FX.light(s.x, s.y, 110, '#7fdcff', 0.2, 0.5); }, end: (s) => FX.sparks(s.x, s.y, 20, s.v, 8, VOLT, 0.5) });
+        p.push(-120); p.jolt(3); Sound.shot(true);
+        for (const d of [-16, 0, 16]) shoot(p, tilted(p.look, d), { fx: 'nix_disc', speed: 330, life: 2, r: 11, up: 20, ahead: 22, pierce: true, bounce: 5, trail: VOLT, spec: { mult: 1.05, kb: 220, launch: 105, gain: 0 },
+          bounced: (s) => { s.spec.mult *= 1.3; s.hit = World.targets.filter((f) => f.state === 'tumble'); /* 날아가는 상대를 도로 끌고 오지 않는다 */ Sound.tone('triangle', 1500 + s.spec.mult * 300, 2600, 0.24, 0.1); FX.sparks(s.x, s.y, 22, s.v, 10, VOLT, 0.8); FX.light(s.x, s.y, 110, '#7fdcff', 0.2, 0.5); }, end: (s) => FX.sparks(s.x, s.y, 20, s.v, 8, VOLT, 0.5) });
       }]],
     },
     // 자동 포대: 세운 쪽으로만 쏘는 포대
@@ -59,7 +60,7 @@ castKit({
       dur: 0.6, chain: 0.4, free: 0.44, ...beat('skill2', 0.18, 0.6, 'throw'),
       cues: [[0.18, (p) => {
         const at = p.ahead(40), v = { ...p.look }, gun = new Actor(at.x, at.y); Arena.keepIn(gun, 10); Sound.slam(); Sound.charge(0.3); FX.ring(gun.x, gun.y, 40, '#ff62f0'); FX.dust(gun.x, gun.y, 3); FX.play('nix_core', gun.x, gun.y, { layer: gun, loop: true, dur: 5.8, fade: 0.14 });
-        lay(p, { x: gun.x, y: gun.y, r: 24, life: 5.7, wait: 0.55, every: 0.36, tick: () => { if (p.dead) return; bolt(p, { from: { ...gun, z: 0 }, v, mult: 0.5, kb: 50, life: 0.42, gain: 0 }); }, end: () => { FX.play('nix_boom', gun.x, gun.y, { up: 24, dur: 0.45 }); Sound.crackle(); } });
+        lay(p, { x: gun.x, y: gun.y, r: 24, life: 5.7, wait: 0.55, every: 0.36, tick: () => { if (p.dead) return; bolt(p, { from: { ...gun, z: 0 }, v, mult: 0.65, kb: 115, stun: 0.24, life: 0.42, gain: 0 }); }, end: () => { FX.play('nix_boom', gun.x, gun.y, { up: 24, dur: 0.45 }); Sound.crackle(); } });
       }]],
     },
     // 전자기 폭발: 총알과 장판을 지우고 스킬을 못 쓰게 한다
@@ -69,19 +70,19 @@ castKit({
         const R = 92; Sound.crackle(); Sound.slam(); Sound.shot(true); p.jolt(6); FX.play('nix_emp', p.x, p.y, { dur: 0.8 }); FX.ring(p.x, p.y, R + 14, '#2f7dff', { dur: 0.45, w: 8 }); FX.ring(p.x, p.y, R - 14, '#7fdcff', { dur: 0.35, w: 4 }); FX.light(p.x, p.y, 250, '#7fdcff', 0.5, 0.6); FX.flash = 0.2;
         for (const s of World.shots) if (s.owner !== p && groundDist(s, p) < R + 20) { s.life = 0; s.end = null; FX.sparks(s.x, s.y, s.up, s.v, 6, VOLT, 0.6); }
         for (const z of World.zones) if (z.owner !== p && !z.follow && groundDist(z, p) < R + (z.r || 0) * 0.5) { z.life = 0; if (!z.keep) z.end = null; z.every = 99; z.next = 99; }
-        strike(p, { r: R, mult: 1.1, kb: 250, launch: 60, mute: 2.5, stop: 0.08, shake: 5, big: true, gain: 0 });
+        strike(p, { r: R, mult: 1.5, kb: 310, launch: 100, mute: 2.5, stop: 0.08, shake: 5, big: true, gain: 0 });
       }]],
     },
     /* 궁극기 과부하 광선: 이동 키 쪽으로 천천히 돌아가는 긴 광선. 움직이지 못하고 조금씩 뒤로 밀린다 */
     ult: {
-      track: true, dur: 3.5, chain: 3.26, free: 3.3, safe: true, seq: [[0, 0.62, 'ult', 0, 2], [0.62, 3.06, 'ult', 3, 5, 0, 5], [3.06, 3.5, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.5, 5, 6, 0, 2], [0.66, -8, 2, 0, -5], [1.2, -6, 3, 0, -4], [3, -6, 3, 0, -4], [3.5, 0, 0, 0, 0]],
+      track: true, goes: -34, dur: 3.5, chain: 3.26, free: 3.3, safe: true, seq: [[0, 0.62, 'ult', 0, 2], [0.62, 3.06, 'ult', 3, 5, 0, 5], [3.06, 3.5, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.5, 5, 6, 0, 2], [0.66, -8, 2, 0, -5], [1.2, -6, 3, 0, -4], [3, -6, 3, 0, -4], [3.5, 0, 0, 0, 0]],
       each(p, dt) {
         if (p.t < 0.62 || p.t > 3.04) return;
         const want = p.ctl.facing; if (want) { const to = Math.atan2(want.y, want.x), d = ((to - p.beam + Math.PI * 5) % TAU) - Math.PI; p.beam += clamp(d, -1.35 * dt, 1.35 * dt); }
         const v = { x: Math.cos(p.beam), y: Math.sin(p.beam) }, len = beamLength(p, v); p.turnTo(v); p.x -= v.x * 12 * dt; p.y -= v.y * 12 * dt; p.beamLen = len;
         if ((p.beamT -= dt) <= 0) {
           p.beamT = 0.1; if (p.human) FX.shake = Math.max(FX.shake, 2.4); Sound.hiss(700, 300, 0.26, 0.14, 1.4); Sound.tone('sawtooth', 150, 130, 0.14, 0.12);
-          strike(p, { dir: v, x0: 8, x1: len, w: 11, mult: 0.34, kb: 60, stun: 0.24, soft: true, stop: 0.008, shake: 1.5, gain: 0 }); for (let d = 60; d < len; d += 90) FX.light(p.x + v.x * d, p.y + v.y * d, 120, '#ff62f0', 0.14, 0.4); const e = { x: p.x + v.x * len, y: p.y + v.y * len }; if (len < 400) FX.sparks(e.x, e.y, 24, { x: -v.x, y: -v.y }, 8, NIX_COLORS, 1);
+          strike(p, { dir: v, x0: 8, x1: len, w: 11, mult: 0.4, kb: 110, stun: 0.24, soft: true, stop: 0.008, shake: 1.5, gain: 0 }); for (let d = 60; d < len; d += 90) FX.light(p.x + v.x * d, p.y + v.y * d, 120, '#ff62f0', 0.14, 0.4); const e = { x: p.x + v.x * len, y: p.y + v.y * len }; if (len < 400) FX.sparks(e.x, e.y, 24, { x: -v.x, y: -v.y }, 8, NIX_COLORS, 1);
         }
       },
       cues: [[0, (p) => { FX.darken(3); Sound.dark(); Sound.charge(0.6); FX.text('OVERLOAD', p.x, p.y, -60, '#ffc4fa', 2, 1.4); FX.light(p.x, p.y, 220, '#ff62f0', 0.7, 0.5); p.beam = Math.atan2(p.look.y, p.look.x); p.beamT = 0; const at = p.ahead(26); FX.play('nix_charge', at.x, at.y, { up: -24, dur: 0.62 }); for (let i = 0; i < 4; i++) FX.after(i * 0.13, () => FX.ring(at.x, at.y, 5, '#ff62f0', { r0: 60 - i * 6, dur: 0.2, w: 3 })); }],

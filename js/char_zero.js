@@ -14,9 +14,10 @@ castKit({
   edge: '#8c4450', ghost: '#bc1624', glow: '#ff3c3c', sparks: ZERO_COLORS, cadence: [3.3, 5.2],
   names: { attack: '카타나', skill1: '받아치기', skill2: '차원참', skill3: '납도', ult: '일도양단', dodge: '회피' },
   shout: '단칼에|끝낸다!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
+  cutTone: ['#1a0406', '#f01c14', '#ff7448', '#ffc08a'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '0.6초 동안 칼을 들고 기다립니다. 그사이 공격을 받으면 피해 없이 상대의 등 뒤로 지나가며 벱니다.',
-    skill2: '칼을 한 번 뽑으면, 잠시 뒤 앞쪽 먼 곳이 수십 개의 칼금으로 베입니다.',
+    skill1: '0.6초 동안 칼을 들고 기다립니다. 그사이 공격을 받으면 피해 없이 상대의 등 뒤로 지나가며 베어, 서 있던 쪽으로 날립니다.',
+    skill2: '칼을 한 번 뽑으면, 잠시 뒤 앞쪽 먼 곳이 수십 개의 칼금으로 베이고 바깥쪽으로 날아갑니다.',
     skill3: '칼집에 칼을 넣는 순간, 상대에게 쌓인 칼금이 모두 터집니다. 많이 쌓일수록 크게 아픕니다.',
     ult: '숨을 멈추고 칼을 쥡니다. 잠시 뒤 세상이 멈추고, 바라보는 쪽 투기장 끝까지 단 한 번 벱니다.',
   },
@@ -74,7 +75,7 @@ castKit({
         for (let i = 1; i < 5; i++) FX.ghost({ ...p, x: lerp(x0, p.x, i / 5), y: lerp(y0, p.y, i / 5), turn: 1 }, 'ghost', p.pose, 0.2 + i * 0.03);
         Sound.flash(); Sound.swing(3); FX.cut(mx, my, 24, sees(v), len + 90, { w: 5, dur: 0.42, colors: ZERO_EDGE }); FX.dust(p.x, p.y, 3);
         const foes = World.targets.filter((o) => { if (o === p || !o.exposed) return false; const dx = o.x - x0, dy = o.y - y0, a = (dx * v.x + dy * v.y) / len; return a > -20 && a < len + 20 && Math.abs(dx * v.y - dy * v.x) / len < 30; });
-        if (foes.length) strike(p, { only: foes, dir: { x: -v.x / len, y: -v.y / len }, mult: 2.8, kb: 60, stun: 0.7, cut: 2, stop: 0.12, shake: 6, big: true, gain: 8 });
+        if (foes.length) strike(p, { only: foes, dir: { x: -v.x / len, y: -v.y / len }, mult: 2.8, kb: 250, launch: 120, cut: 2, stop: 0.12, shake: 6, big: true, gain: 8 });
       }]],
     },
 
@@ -82,13 +83,13 @@ castKit({
     skill2: {
       dur: 0.72, chain: 0.5, free: 0.54, seq: [[0, 0.14, 'skill2', 1, 2], [0.14, 0.46, 'skill2', 3, 5], [0.46, 0.72, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 6, 0, -3], [0.17, 9, 3, 0, 5], [0.4, 6, 2, 0, 3], [0.72, 0, 0, 0, 0]],
       cues: [[0, () => Sound.charge(0.12)], [0.14, (p) => {
-        const at = { ...p.ahead(112), z: 0 }, R = 46; slit(p, 20, 74, { w: 2 }); Sound.flash();
+        const at = { ...p.ahead(112), z: 0 }, R = 46, away = { ...p.look }; slit(p, 20, 74, { w: 2 }); Sound.flash();
         FX.brush('over', 0.34, (g, t, k) => { // 베일 자리가 어둡게 일그러진다
           const c = Cam.project(at.x, at.y, 24), r = R * easeOut(Math.min(1, k * 1.6)); g.fillStyle = '#10030a'; for (let y = -r; y <= r; y++) { const w = Math.sqrt(r * r - y * y); for (let x = -w; x <= w; x++) if (bayer((c.x + x) | 0, (c.y + y) | 0) < 0.2 + k * 0.3) g.fillRect(Math.round(c.x + x), Math.round(c.y + y), 1, 1); }
         });
         for (let i = 0; i < 16; i++) { const a = rand(TAU), r = rand(0, 20), x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r; FX.cut(x, y, 24 + rand(-16, 16), rand(-0.9, 0.9) + (i & 1 ? 0 : 1.2), rand(78, 126), { w: i % 4 ? 2 : 4, dur: 0.3, wait: 0.22 + i * 0.02, colors: i % 3 ? ZERO_EDGE : ['#bc1624', '#ffa088'] }); }
-        for (let i = 0; i < 5; i++) FX.after(0.22 + i * 0.065, () => { Sound.swing(i % 4); FX.light(at.x, at.y, 150, '#ff3c3c', 0.16, 0.45); strike(p, { at, r: R, mult: 0.46, kb: 0, stun: 0.34, soft: true, stop: 0.02, shake: 2, gain: 0, cut: i === 0 ? 1 : 0, near: R + 20 }); });
-        FX.after(0.6, () => { Sound.slam(); Sound.flash(); FX.cut(at.x, at.y, 24, sees(p.look) + 0.9, 190, { w: 6, dur: 0.34, colors: ZERO_EDGE }); FX.play('zero_shard', at.x, at.y, { dur: 0.6 }); FX.light(at.x, at.y, 200, '#fff2ea', 0.3, 0.6); strike(p, { at, r: R + 4, mult: 1.2, kb: 90, launch: 120, stop: 0.1, shake: 6, big: true, cut: 1, gain: 0 }); });
+        for (let i = 0; i < 5; i++) FX.after(0.22 + i * 0.065, () => { Sound.swing(i % 4); FX.light(at.x, at.y, 150, '#ff3c3c', 0.16, 0.45); strike(p, { at, r: R, mult: 0.56, kb: 0, stun: 0.34, soft: true, stop: 0.02, shake: 2, gain: 0, cut: i === 0 ? 1 : 0, near: R + 20 }); });
+        FX.after(0.6, () => { Sound.slam(); Sound.flash(); FX.cut(at.x, at.y, 24, sees(p.look) + 0.9, 190, { w: 6, dur: 0.34, colors: ZERO_EDGE }); FX.play('zero_shard', at.x, at.y, { dur: 0.6 }); FX.light(at.x, at.y, 200, '#fff2ea', 0.3, 0.6); strike(p, { at, r: R + 4, dir: away, mult: 1.4, kb: 255, launch: 130, stop: 0.1, shake: 6, big: true, cut: 1, gain: 0 }); });
       }]],
     },
 
@@ -102,7 +103,7 @@ castKit({
           for (const f of foes) {
             const n = gashed(f); delete f.tags.cut;
             for (let i = 0; i < n * 2; i++) FX.cut(0, 0, 26 + rand(-12, 12), (i & 1 ? 0.8 : -0.8) + rand(-0.4, 0.4), rand(60, 84) + n * 7, { follow: f, w: 3, dur: 0.28, wait: i * 0.025, colors: ZERO_EDGE });
-            FX.after(n * 0.05, () => { if (f.dead) return; Sound.slam(); Sound.flash(); FX.play('zero_shard', f.x, f.y, { up: Math.max(0, f.z), dur: 0.65 }); FX.light(f.x, f.y, 160 + n * 16, '#ff3c3c', 0.4, 0.6); strike(p, { only: [f], dir: { x: -f.look?.x || 0.1, y: -f.look?.y || 0 }, mult: 0.5 + n * 0.72, kb: n > 2 ? 120 : 20, launch: n > 2 ? 110 + n * 14 : 0, stun: 0.5, stop: 0.06 + n * 0.02, shake: 3 + n, big: n > 2, gain: 0 }); });
+            FX.after(n * 0.05, () => { if (f.dead) return; Sound.slam(); Sound.flash(); FX.play('zero_shard', f.x, f.y, { up: Math.max(0, f.z), dur: 0.65 }); FX.light(f.x, f.y, 160 + n * 16, '#ff3c3c', 0.4, 0.6); strike(p, { only: [f], dir: { x: -f.look?.x || 0.1, y: -f.look?.y || 0 }, mult: 0.5 + n * 0.72, kb: n > 2 ? 250 : 160, launch: n > 2 ? 110 + n * 14 : 0, stun: 0.5, stop: 0.06 + n * 0.02, shake: 3 + n, big: n > 2, gain: 0 }); });
           }
         }]],
     },
@@ -125,7 +126,7 @@ castKit({
         const { from, v, foes } = p.cutLine, c = Cam.project(from.x, from.y, 24), d = Cam.project(from.x + v.x * 100, from.y + v.y * 100, 24);
         FX.flash = 0.5; Sound.slam(); Sound.crumble(); Sound.flash(); p.jolt(13); FX.split = { x: c.x, y: c.y, a: Math.atan2(d.y - c.y, d.x - c.x), t: 0, dur: 0.5, by: 18 };
         for (let i = 1; i < 9; i++) { const x = from.x + v.x * i * 46, y = from.y + v.y * i * 46; if (Arena.edge(x, y) < 0) break; FX.after(i * 0.02, () => { FX.debris(x, y, ['#ff3c3c', '#bc1624', '#61566d'], 7); FX.light(x, y, 130, '#ff3c3c', 0.5, 0.5); FX.dust(x, y, 2); }); }
-        World.still = null; for (const f of foes) { const n = gashed(f); delete f.tags.cut; strike(p, { only: [f], dir: v, mult: 7.2 + n * 0.5, kb: 190, launch: 230, stop: 0.18, shake: 13, big: true, gain: 0 }); for (let i = 0; i < 3; i++) FX.cut(0, 0, 26, sees(v) + rand(-0.14, 0.14), 150, { follow: f, w: 5, dur: 0.4, wait: i * 0.05, colors: ZERO_EDGE }); FX.play('zero_shard', f.x, f.y, { dur: 0.7 }); }
+        World.still = null; for (const f of foes) { const n = gashed(f); delete f.tags.cut; strike(p, { only: [f], dir: v, mult: 7.2 + n * 0.5, kb: 260, launch: 230, stop: 0.18, shake: 13, big: true, gain: 0 }); for (let i = 0; i < 3; i++) FX.cut(0, 0, 26, sees(v) + rand(-0.14, 0.14), 150, { follow: f, w: 5, dur: 0.4, wait: i * 0.05, colors: ZERO_EDGE }); FX.play('zero_shard', f.x, f.y, { dur: 0.7 }); }
       }]],
     },
   },
