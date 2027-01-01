@@ -2,7 +2,12 @@
 // 이브: 마력 채찍으로 붙잡아 내던지고 생명력을 빨아들이는 술사. 채찍과 사슬은 게임에서 도트로 그리고, 나머지 이펙트는 pixelfx.io 것이다. 기술 이름과 수치는 임시다.
 
 const EVA_COLORS = ['#dcc8ff', '#a274ff', '#ffffff', '#6d3cea'];
-const handOf = (p) => { const c = Cam.project(p.x, p.y, p.z), v = Cam.toView(p.look); return [c.x + v.x * 9, c.y - 25 + v.y * 4]; }; // 채찍을 쥔 손의 화면 자리
+// 그림마다 채찍을 쥔 손의 자리: [앞으로, 위로]. 적지 않은 그림과 위아래를 볼 때는 허리 앞으로 본다
+const HANDS = { basic3: [7, 23], basic4: [11, 22], basic5: [4, 19], skill10: [13, 21], skill11: [13, 21], skill12: [10, 25], skill13: [12, 37], skill14: [18, 24], skill15: [4, 14], skill31: [11, 21], skill32: [8, 33], skill33: [11, 44], skill34: [15, 41], skill35: [11, 37], ult4: [11, 27], ult5: [10, 26] };
+const handOf = (p) => { // 채찍을 쥔 손의 화면 자리
+  const c = Cam.project(p.x, p.y, p.z), v = Cam.toView(p.look), [, anim, d, n] = /^(\D+\d?)(\d)(\d)$/.exec(p.pose || '') || [], at = d % 4 !== 2 && HANDS[anim + n], b = p.bend || { lean: 0, x: 0, up: 0 };
+  return at ? [c.x + (d > 2 && d < 6 ? -at[0] : at[0]) + b.x + (b.lean * at[1]) / 50, c.y - at[1] - b.up] : [c.x + v.x * 9, c.y - 25 + v.y * 4];
+};
 // 굵다가 끝으로 갈수록 가늘어지는 채찍. pts: 손에서 끝까지의 화면 점 [x, y], k: 밝기(1 이면 또렷하게, 작으면 잔상)
 function drawWhip(g, pts, k = 1, thick = 6) {
   const n = pts.length - 1, at = (w, lo = 0) => pts.map(([x, y], i) => [x, y, Math.max(lo, w * (1 - i / n) ** 0.8)]);
@@ -52,23 +57,23 @@ castKit({
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill2'],
   onHit(f, spec, p, tip) { if (tip) { FX.text('TIP', f.x, f.y, 78, '#dcc8ff'); FX.play('eva_boom', f.x, f.y, { up: 20 + Math.max(0, f.z), dur: 0.4 }); } },
   actions: {
-    atk1: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('basic', 0.12, 0.42, 'throw'), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: 1 })], [0.15, (p) => p.hitFront({ mult: 0.72, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
-    atk2: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('skill1', 0.12, 0.42, 'throw'), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: -1 })], [0.15, (p) => p.hitFront({ mult: 0.75, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
+    atk1: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('basic', 0.05, 0.42, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: 1 })], [0.15, (p) => p.hitFront({ mult: 0.72, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
+    atk2: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('skill1', 0.05, 0.42, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: -1 })], [0.15, (p) => p.hitFront({ mult: 0.75, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
     // 채찍을 머리 위로 한 바퀴 돌려 둘레를 쓸어 낸다
     atk3: {
-      dur: 0.62, chain: 0.42, free: 0.5, ...beat('skill2', 0.16, 0.62, 'spin', { turns: 1 }),
+      dur: 0.62, chain: 0.42, free: 0.5, ...beat('skill1', 0.16, 0.62, 'spin', { turns: 1, cut: [2, 2, 3, 5, 6, 7] }),
       cues: [[0.06, (p) => {
         Sound.whip(); const v0 = { ...p.look }, act = p.act, dur = 0.34, N = 14, shape = (t) => { const k = t / dur, pts = [], [hx, hy] = handOf(p); for (let i = 0; i <= N; i++) { const s = i / N, v = tilted(v0, -170 + 400 * easeOut(k) - s * 75), L = 92 * Math.sin(Math.min(1, k * 1.5) * 1.57) * (k > 0.8 ? 1 - (k - 0.8) * 4 : 1), c = Cam.project(p.x + v.x * L * s, p.y + v.y * L * s, p.z + 30), e = Math.min(1, s * 5); pts.push([lerp(hx, c.x, e), lerp(hy, c.y, e)]); } return pts; };
         FX.brush('over', dur, (g, t) => { for (const [d, a] of [[0.06, 0.2], [0.04, 0.32], [0.02, 0.46]]) if (t > d) drawWhip(g, shape(t - d), a, 5); drawWhip(g, shape(t), 1, 6); });
       }], [0.18, (p) => strike(p, { r: 84, mult: 1.1, kb: 110, stop: 0.06, shake: 3 })]],
     },
-    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.24, 0.78, 'heavy'), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, thick: 8 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.5, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
-    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, ...beat('skill1', 0.12, 0.44, 'throw'), cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); }], [0.04, (p) => lash(p, p.look, 94)], [0.15, (p) => strike(p, { x0: -10, x1: 98, w: 17, mult: 1.1, kb: 100, launch: 60, far: [62, 1.5], stop: 0.06, shake: 3 })]] },
+    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.17, 0.78, 'heavy', { cut: [2, 3, 5, 5, 6, 7] }), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, thick: 8 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.5, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
+    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, ...beat('basic', 0.05, 0.44, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); }], [0.04, (p) => lash(p, p.look, 94)], [0.15, (p) => strike(p, { x0: -10, x1: 98, w: 17, mult: 1.1, kb: 100, launch: 60, far: [62, 1.5], stop: 0.06, shake: 3 })]] },
     dodge: SLIP,
 
     // 메치기: 휘감은 상대를 머리 위로 넘겨 등 뒤에 꽂는다. 던진 상대로 다른 상대까지 친다
     skill1: {
-      dur: 1.06, chain: 0.84, free: 0.88, seq: [[0, 0.14, 'skill1', 1, 2], [0.14, 0.34, 'skill1', 3, 5], [0.34, 0.5, 'skill2', 1, 2], [0.5, 0.84, 'skill2', 3, 5], [0.84, 1.06, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.34, 10, 5, 0, 7], [0.5, -4, 0, 4, 0], [0.68, -13, 8, 0, -7], [0.84, -10, 7, 0, -6], [1.06, 0, 0, 0, 0]],
+      dur: 1.06, chain: 0.84, free: 0.88, seq: [[0, 0.16, 'skill1', 0, 0], [0.16, 0.34, 'skill1', 1, 2], [0.34, 0.5, 'skill1', 3, 3], [0.5, 0.58, 'skill1', 4, 4], [0.58, 0.84, 'skill1', 5, 5], [0.84, 1.06, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.34, 10, 5, 0, 7], [0.5, -4, 0, 4, 0], [0.68, -13, 8, 0, -7], [0.84, -10, 7, 0, -6], [1.06, 0, 0, 0, 0]],
       cues: [[0.08, (p) => { p.rope = lash(p, p.look, 126, { dur: 0.36, sweep: 36, crack: false }); }], [0.2, (p) => {
         const v = { ...p.look }, near = World.targets.filter((f) => { const dx = f.x - p.x, dy = f.y - p.y; return f !== p && f.exposed && dx * v.x + dy * v.y > -6 && dx * v.x + dy * v.y < 138 && Math.abs(dy * v.x - dx * v.y) < 17 + f.r; }).sort((a, b) => groundDist(a, p) - groundDist(b, p))[0];
         if (!near) { if (p.human) FX.text('MISS', p.x, p.y, 62, COLOR.silver); return; }
@@ -87,7 +92,7 @@ castKit({
 
     // 영혼 사슬: 둘레의 상대와 사슬로 이어져 생명력을 빨아들인다. 상대는 느려지고, 멀리 벗어나면 끊어진다
     skill2: {
-      dur: 0.66, chain: 0.44, free: 0.48, ...beat('skill3', 0.18, 0.66, 'cast'),
+      dur: 0.66, chain: 0.44, free: 0.48, ...beat('skill2', 0.18, 0.66, 'cast', { cut: [0, 1, 2, 4, 5, 7] }),
       cues: [[0, (p) => { Sound.dark(); FX.play('eva_void', 0, 1, { follow: p, up: -12, layer: 'under', dur: 0.6, fade: 0.14 }); }], [0.18, (p) => {
         const foes = World.targets.filter((f) => f !== p && f.exposed && f.z < 40 && groundDist(f, p) < 122); Sound.vine(); FX.light(p.x, p.y, 190, '#a274ff', 0.4, 0.5); FX.ring(p.x, p.y, 122, '#6d3cea', { dur: 0.45, w: 6 });
         for (const f of foes) {
@@ -104,7 +109,7 @@ castKit({
 
     // 그네 도약: 허공에 채찍을 걸고 크게 날아가 내려찍는다
     skill3: {
-      dur: 0.94, chain: 0.74, free: 0.78, pass: true, seq: [[0, 0.14, 'skill1', 1, 2], [0.14, 0.6, 'run', 2, 3], [0.6, 0.78, 'skill2', 3, 5], [0.78, 0.94, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -6, 5, 0, -3], [0.2, 9, 0, 0, 3], [0.5, -5, 0, 0, 0], [0.62, 12, 8, 0, 5], [0.78, 8, 6, 0, 4], [0.94, 0, 0, 0, 0]],
+      dur: 0.94, chain: 0.74, free: 0.78, pass: true, seq: [[0, 0.14, 'skill3', 0, 2], [0.14, 0.6, 'skill3', 3, 5], [0.6, 0.78, 'skill3', 6, 6], [0.78, 0.94, 'skill3', 7, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -6, 5, 0, -3], [0.2, 9, 0, 0, 3], [0.5, -5, 0, 0, 0], [0.62, 12, 8, 0, 5], [0.78, 8, 6, 0, 4], [0.94, 0, 0, 0, 0]],
       each(p, dt) { if (p.t < 0.14 || p.t > 0.62 || !p.swing) return; const q = p.swing, k = clamp((p.t - 0.14) / 0.46, 0, 1); p.safe = 0.05; p.x = lerp(q.x, q.to.x, k); p.y = lerp(q.y, q.to.y, k); p.z = Math.sin(k * Math.PI) * 62; if ((p.ghostT -= dt) <= 0) { p.ghostT = 0.04; FX.ghost(p, 'ghost', p.pose, 0.22); } },
       cues: [[0.06, (p) => {
         const to = p.ahead(150); Arena.keepIn(to, 10); p.swing = { x: p.x, y: p.y, to }; Sound.whip(); const act = p.act, hook = { x: (p.x + to.x) / 2, y: (p.y + to.y) / 2 };
@@ -118,7 +123,7 @@ castKit({
 
     /* 궁극기 심연의 손아귀: 머리 위에 심연을 열어 둘레의 상대를 들어 올리고, 그때 바라보는 쪽으로 한꺼번에 내던진다 */
     ult: {
-      dur: 2.7, chain: 2.44, free: 2.5, safe: true, seq: [[0, 0.4, 'skill3', 1, 2], [0.4, 1.96, 'skill3', 3, 3], [1.96, 2.1, 'skill1', 1, 2], [2.1, 2.46, 'skill1', 3, 5], [2.46, 2.7, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.36, 0, 9, 0, 0], [0.5, -3, 0, 2, 0], [1.9, -4, 0, 3, 0], [2.06, -10, 4, 0, -5], [2.14, 13, 7, 0, 10], [2.4, 9, 5, 0, 8], [2.7, 0, 0, 0, 0]],
+      dur: 2.7, chain: 2.44, free: 2.5, safe: true, seq: [[0, 0.44, 'ult', 0, 2], [0.44, 1.96, 'ult', 3, 3], [1.96, 2.1, 'ult', 2, 2], [2.1, 2.46, 'ult', 4, 5], [2.46, 2.7, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.36, 0, 9, 0, 0], [0.5, -3, 0, 2, 0], [0.85, -3, 0, 7, 0], [1.2, -3, 0, 2, 0], [1.55, -3, 0, 7, 0], [1.9, -4, 0, 3, 0], [2.06, -10, 4, 0, -5], [2.14, 13, 7, 0, 10], [2.4, 9, 5, 0, 8], [2.7, 0, 0, 0, 0]],
       each(p) { if (p.t > 0.5 && p.t < 1.96) p.turnTo(p.ctl.facing); }, // 던질 쪽을 고른다
       cues: [[0, (p) => {
         FX.darken(2.3); Sound.dark(); Sound.charge(0.4); FX.text('ABYSS GRASP', p.x, p.y, -60, '#dcc8ff', 2, 1.3); FX.light(p.x, p.y, 260, '#6d3cea', 2, 0.5); p.caught = [];

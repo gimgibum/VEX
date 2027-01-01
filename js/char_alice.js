@@ -55,16 +55,16 @@ castKit({
   over(g, p, x, y) { if (p.state === 'out' || (p.name === 'ult' && p.act)) return; const c = this.cards[nextSuit(p)].small; g.drawImage(c, x + (p.human ? 9 : 22), y - 13 + Math.round(Math.sin(World.time * 3) * 1)); },
   actions: {
     atk1: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('basic', 0.08, 0.32, 'throw'), cues: [[0.07, (p) => { Sound.card(); card(p, 0); }]] },
-    atk2: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('skill1', 0.08, 0.32, 'throw'), cues: [[0.07, (p) => { Sound.card(); card(p, 0, { side: 4 }); }]] },
+    atk2: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('skill1', 0.08, 0.32, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.07, (p) => { Sound.card(); card(p, 0, { side: 4 }); }]] },
     atk3: { dur: 0.38, chain: 0.25, free: 0.3, ...beat('basic', 0.09, 0.38, 'throw'), cues: [[0.08, (p) => { Sound.card(); card(p, -7, {}, { mult: 0.6 }); card(p, 7, {}, { mult: 0.6 }); }]] },
     // 한 바퀴 돌며 다섯 장을 펼쳐 던진다
-    atk4: { dur: 0.64, chain: 0.5, free: 0.5, ...beat('skill3', 0.22, 0.64, 'throw', { turns: 1 }), cues: [[0.04, () => Sound.sparkle()], [0.24, (p) => { p.push(150); Sound.card(); Sound.swing(2); FX.play('alice_pop', p.ahead(18).x, p.ahead(18).y, { up: 4 }); for (const d of [-24, -12, 0, 12, 24]) card(p, d, {}, { mult: 0.62, kb: 190, launch: 110, big: true, stop: 0.04, gain: 2 }); }]] },
-    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, ...beat('skill1', 0.1, 0.42, 'throw'), cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], [0.1, (p) => { Sound.card(); for (const d of [-16, 0, 16]) card(p, d, { life: 0.36 }, { mult: 0.6 }); }]] },
+    atk4: { dur: 0.64, chain: 0.5, free: 0.5, ...beat('ult', 0.22, 0.64, 'throw', { cut: [1, 2, 4, 5, 6, 7] }), cues: [[0.04, () => Sound.sparkle()], [0.24, (p) => { p.push(150); Sound.card(); Sound.swing(2); FX.play('alice_pop', p.ahead(18).x, p.ahead(18).y, { up: 4 }); for (const d of [-24, -12, 0, 12, 24]) card(p, d, {}, { mult: 0.62, kb: 190, launch: 110, big: true, stop: 0.04, gain: 2 }); }]] },
+    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, ...beat('skill1', 0.1, 0.42, 'throw', { cut: [3, 3, 4, 5, 6, 6] }), cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], [0.1, (p) => { Sound.card(); for (const d of [-16, 0, 16]) card(p, d, { life: 0.36 }, { mult: 0.6 }); }]] },
     dodge: SLIP,
 
     // 카드 뽑기: 무늬마다 다른 일이 일어난다
     skill1: {
-      dur: 0.56, chain: 0.38, free: 0.42, ...beat('skill1', 0.18, 0.56, 'throw'),
+      dur: 0.56, chain: 0.38, free: 0.42, ...beat('skill1', 0.18, 0.56, 'throw', { cut: [0, 3, 4, 5, 6, 7] }),
       cues: [[0, (p) => { const kind = nextSuit(p); p.deck.shift(); p.drawn = kind; Sound.sparkle(); const c = p.kit.cards[kind].big; FX.brush('over', 0.42, (g, t, k) => { const q = Cam.project(p.x, p.y, p.z), up = 84 + easeOut(k) * 10; if (k > 0.8 && ((t * 50) | 0) & 1) return; const w = Math.max(1, Math.round(c.width * Math.abs(Math.cos(Math.min(1, k * 2.4) * Math.PI * 1)))); g.drawImage(c, Math.round(q.x) - (w >> 1), Math.round(q.y - up) - (c.height >> 1), w, c.height); }); }],
         [0.18, (p) => {
           const kind = p.drawn, face = { fx: 'alice_of_' + kind }; Sound.card(); Sound.swing(3); p.push(-60);
@@ -76,7 +76,7 @@ castKit({
     },
     // 바꿔치기: 던진 카드가 있는 자리로 옮겨 가고, 있던 자리에는 터지는 가짜가 남는다
     skill2: {
-      dur: 0.74, chain: 0.56, free: 0.6, ...beat('basic', 0.12, 0.74, 'throw'),
+      dur: 0.74, chain: 0.56, free: 0.6, ...beat('skill2', 0.12, 0.74, 'throw', { cut: [1, 1, 2, 4, 5, 7] }),
       cues: [[0.1, (p) => {
         Sound.card(); const old = { x: p.x, y: p.y }, act = p.act;
         card(p, 0, { fx: 'alice_joker', speed: 480, life: 0.34, r: 12, end: (s, hit) => {
@@ -109,7 +109,7 @@ castKit({
 
     /* 궁극기 운명의 세 장: 머리 위에서 카드 세 장이 돌다가 하나씩 멈추고, 나온 무늬의 효과가 차례로 일어난다 */
     ult: {
-      dur: 2.9, chain: 2.66, free: 2.7, safe: true, seq: [[0, 0.3, 'ult', 1, 2], [0.3, 1.4, 'ult', 3, 3], [1.4, 1.6, 'skill3', 1, 2], [1.6, 2.5, 'skill3', 3, 5], [2.5, 2.9, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.26, 0, 5, 0, 0], [0.5, -3, 0, 2, 0], [1.34, -3, 0, 2, 0], [1.54, -5, 5, 0, -2], [1.62, 4, 0, 4, 2], [2.5, 0, 0, 0, 0]],
+      dur: 2.9, chain: 2.66, free: 2.7, safe: true, seq: [[0, 0.3, 'ult', 0, 2], [0.3, 1.4, 'ult', 3, 3], [1.4, 1.6, 'ult', 2, 2], [1.6, 2.5, 'ult', 4, 5, 0, 3], [2.5, 2.9, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.26, 0, 5, 0, 0], [0.5, -3, 0, 2, 0], [0.92, -3, 0, 7, 0], [1.34, -3, 0, 2, 0], [1.54, -5, 5, 0, -2], [1.62, 4, 0, 4, 2], [2.5, 0, 0, 0, 0]],
       cues: [[0, (p) => {
         FX.darken(2.2); Sound.dark(); Sound.sparkle(); FX.text('FATE DRAW', p.x, p.y, -60, '#ffd8e6', 2, 1.4); FX.light(p.x, p.y, 240, '#ff90be', 2, 0.5); FX.play('alice_circle', p.x, p.y + 1, { layer: 'ground', loop: true, dur: 2.5, fade: 0.2 });
         const luck = rand() < 0.16 ? pick(SUITS) : null; p.fate = [0, 1, 2].map(() => luck || pick(SUITS)); const stops = [0.62, 0.95, 1.28], act = p.act, kit = p.kit, fate = p.fate;

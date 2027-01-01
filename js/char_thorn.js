@@ -34,15 +34,15 @@ castKit({
     // 낫의 안쪽 날로 걸어 끌어당긴다
     atk1: { dur: 0.48, chain: 0.28, free: 0.36, ...beat('basic', 0.13, 0.48, 'heavy'), cues: [[0.05, (p) => { p.push(150); Sound.swing(0); }], [0.08, (p) => p.fx('thorn_reap', 12, { up: 4 })], [0.13, (p) => p.hitFront({ mult: 1.3, x0: -12, x1: 66, w: 32, kb: -50, venom: 1.4 })]] },
     atk2: { dur: 0.48, chain: 0.28, free: 0.36, ...beat('skill1', 0.13, 0.48, 'rise'), cues: [[0.05, (p) => { p.push(150); Sound.swing(1); }], [0.08, (p) => p.fx('thorn_reap', 12, { up: 4, flip: 27 })], [0.13, (p) => p.hitFront({ mult: 1.35, x0: -12, x1: 66, w: 32, kb: -50, venom: 1.4 })]] },
-    atk3: { dur: 0.56, chain: 0.38, free: 0.46, ...beat('skill2', 0.15, 0.56, 'heavy'), cues: [[0.07, (p) => { p.push(200); Sound.swing(3); FX.dust(p.x, p.y, 2); }], [0.11, (p) => { p.fx('thorn_reap', 16, { up: 2 }); p.fx('thorn_reap', 8, { up: 14 }); }], [0.15, (p) => { Sound.splat(); p.hitFront({ mult: 1.65, x0: -12, x1: 72, w: 34, kb: -70, venom: 3, stop: 0.07, shake: 3 }); }]] },
+    atk3: { dur: 0.56, chain: 0.38, free: 0.46, ...beat('ult', 0.15, 0.56, 'heavy', { cut: [1, 1, 3, 3, 6, 7] }), cues: [[0.07, (p) => { p.push(200); Sound.swing(3); FX.dust(p.x, p.y, 2); }], [0.11, (p) => { p.fx('thorn_reap', 16, { up: 2 }); p.fx('thorn_reap', 8, { up: 14 }); }], [0.15, (p) => { Sound.splat(); p.hitFront({ mult: 1.65, x0: -12, x1: 72, w: 34, kb: -70, venom: 3, stop: 0.07, shake: 3 }); }]] },
     // 낫을 크게 한 바퀴 돌린다
-    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill3', 0.24, 0.78, 'spin', { turns: 1 }), cues: [[0.12, (p) => { p.push(200); Sound.swing(2); }], [0.19, (p) => { FX.play('thorn_spin', 0, 3, { follow: p, dir: p.dir, up: 4 }); FX.play('thorn_spin', 0, 3, { follow: p, dir: -p.dir, up: 14 }); p.fx('thorn_reap', 12, { up: 6 }); }], [0.24, (p) => { FX.ring(p.x, p.y, 76, '#3f9e36'); Sound.slam(); strike(p, { r: 72, mult: 2.1, kb: 180, launch: 140, venom: 3, stop: 0.12, shake: 6, big: true, gain: 6 }); }]] },
-    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, seq: [[0, 0.46, 'skill3', 3, 5, 1]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }], [0.09, (p) => { FX.play('thorn_spin', 0, 1, { follow: p, dir: p.dir, up: -6 }); p.fx('thorn_reap', 10, { up: -6 }); strike(p, { r: 58, mult: 1.35, kb: 120, launch: 70, venom: 1.5, stop: 0.06, shake: 3 }); }]] },
+    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.24, 0.78, 'spin', { turns: 1 }), cues: [[0.12, (p) => { p.push(200); Sound.swing(2); }], [0.19, (p) => { FX.play('thorn_spin', 0, 3, { follow: p, dir: p.dir, up: 4 }); FX.play('thorn_spin', 0, 3, { follow: p, dir: -p.dir, up: 14 }); p.fx('thorn_reap', 12, { up: 6 }); }], [0.24, (p) => { FX.ring(p.x, p.y, 76, '#3f9e36'); Sound.slam(); strike(p, { r: 72, mult: 2.1, kb: 180, launch: 140, venom: 3, stop: 0.12, shake: 6, big: true, gain: 6 }); }]] },
+    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, seq: [[0, 0.46, 'skill1', 3, 5, 1]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); Sound.swing(2); }], [0.09, (p) => { FX.play('thorn_spin', 0, 1, { follow: p, dir: p.dir, up: -6 }); p.fx('thorn_reap', 10, { up: -6 }); strike(p, { r: 58, mult: 1.35, kb: 120, launch: 70, venom: 1.5, stop: 0.06, shake: 3 }); }]] },
     dodge: SLIP,
 
     // 수확: 독에 걸린 상대에게서 남은 독을 한꺼번에 거둔다
     skill1: {
-      dur: 0.98, chain: 0.76, free: 0.8, safe: true, seq: [[0, 0.34, 'skill3', 1, 2], [0.34, 0.66, 'skill3', 3, 5, 1], [0.66, 0.98, 'skill3', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.3, -9, 8, 0, -3], [0.38, 6, 3, 0, 4], [0.6, 3, 4, 0, 2], [0.98, 0, 0, 0, 0]],
+      dur: 0.98, chain: 0.76, free: 0.8, safe: true, seq: [[0, 0.34, 'skill1', 1, 2], [0.34, 0.66, 'skill1', 3, 5, 1], [0.66, 0.98, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.3, -9, 8, 0, -3], [0.38, 6, 3, 0, 4], [0.6, 3, 4, 0, 2], [0.98, 0, 0, 0, 0]],
       cues: [[0, (p) => { Sound.charge(0.3); Sound.vine(); FX.ring(p.x, p.y, 84, '#3f9e36', { dur: 0.34, r0: 70, w: 3 }); FX.light(p.x, p.y, 150, '#8adf4a', 0.36, 0.4); }], [0.34, (p) => {
         Sound.swing(3); Sound.slam(); FX.play('thorn_spin', p.x, p.y + 4, { dir: p.dir, up: 4 }); ringOut(p, 6, 0, (x, y, v) => FX.aim('thorn_reap', { x: p.x, y: p.y, z: 0 }, v, 40, { layer: layerAt(v), up: 2 })); FX.ring(p.x, p.y, 92, '#8adf4a', { w: 7 });
         const ripe = World.targets.filter((f) => f !== p && f.exposed && groundDist(f, p) < 84 + f.r && f.z < 40 && (f.venom > 0 || (!f.kit && f.sick > World.time))); strike(p, { r: 84, skip: ripe, mult: 1.3, kb: 90, venom: 2.5, stop: 0.07, shake: 4, gain: 0 });
@@ -52,7 +52,7 @@ castKit({
     },
     // 회전 낫: 먼 곳에서 돌며 갈아 내다가 돌아온다
     skill2: {
-      dur: 0.62, chain: 0.4, free: 0.44, ...beat('skill1', 0.2, 0.62, 'throw'),
+      dur: 0.62, chain: 0.4, free: 0.44, ...beat('skill2', 0.2, 0.62, 'throw', { cut: [0, 1, 2, 3, 4, 4] }),
       cues: [[0, () => Sound.swing(0)], [0.2, (p) => {
         Sound.swing(3); Sound.whip(); p.push(80); let hum = 0;
         shoot(p, p.look, { fx: 'thorn_scythe', speed: 360, life: 3, r: 27, up: 24, ahead: 18, pierce: true, again: 0.2, back: true, stay: [0.36, 1.3], trail: THORN_COLORS, spec: { mult: 0.55, kb: 14, stun: 0.26, venom: 2, soft: true, stop: 0.02, shake: 1, gain: 0 },
@@ -71,7 +71,7 @@ castKit({
 
     /* 궁극기 가시 우리: 울타리 안에 상대를 가둔다. 쏜은 마음대로 드나들며 싸우고, 마지막에 안쪽이 가시로 뒤덮인다 */
     ult: {
-      dur: 1.06, chain: 0.84, free: 0.88, safe: true, seq: [[0, 0.44, 'ult', 1, 2], [0.44, 0.8, 'skill2', 3, 5], [0.8, 1.06, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.38, -6, 0, 8, -2], [0.48, 11, 9, 0, 4], [0.76, 8, 7, 0, 3], [1.06, 0, 0, 0, 0]],
+      dur: 1.06, chain: 0.84, free: 0.88, safe: true, seq: [[0, 0.44, 'ult', 0, 2], [0.44, 0.66, 'ult', 3, 3], [0.66, 0.84, 'ult', 4, 5], [0.84, 1.06, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.38, -6, 0, 8, -2], [0.48, 11, 9, 0, 4], [0.76, 8, 7, 0, 3], [1.06, 0, 0, 0, 0]],
       cues: [[0, (p) => { FX.darken(1.1); Sound.dark(); Sound.vine(); FX.text('THORN CAGE', p.x, p.y, -60, '#d8fa94', 2, 1.4); FX.light(p.x, p.y, 240, '#8adf4a', 1, 0.5); FX.ring(p.x, p.y, 116, '#8adf4a', { dur: 0.44, r0: 20, w: 4 }); }],
         [0.46, (p) => {
           const o = { x: p.x, y: p.y }, R = 116, LIFE = 5, N = 30, cage = { owner: p, x: o.x, y: o.y, r: R, inside: new Set(World.targets.filter((f) => f !== p && groundDist(f, p) < R)), hurtT: new Map() };

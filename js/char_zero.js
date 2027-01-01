@@ -32,12 +32,12 @@ castKit({
   actions: {
     // 얇고 긴 칼금을 엇갈려 긋는다
     atk1: { dur: 0.42, chain: 0.25, free: 0.32, ...beat('basic', 0.1, 0.42, 'heavy'), cues: [[0.04, (p) => { p.push(190); Sound.swing(2); }], [0.09, (p) => slit(p, 58, 86)], [0.1, (p) => p.hitFront({ mult: 1.2, x0: -10, x1: 70, w: 20, kb: 60, cut: 1 })]] },
-    atk2: { dur: 0.44, chain: 0.26, free: 0.34, ...beat('skill1', 0.11, 0.44, 'rise'), cues: [[0.04, (p) => { p.push(190); Sound.swing(3); }], [0.1, (p) => slit(p, -58, 86)], [0.11, (p) => p.hitFront({ mult: 1.25, x0: -10, x1: 70, w: 20, kb: 60, cut: 1 })]] },
+    atk2: { dur: 0.44, chain: 0.26, free: 0.34, ...beat('skill2', 0.11, 0.44, 'rise'), cues: [[0.04, (p) => { p.push(190); Sound.swing(3); }], [0.1, (p) => slit(p, -58, 86)], [0.11, (p) => p.hitFront({ mult: 1.25, x0: -10, x1: 70, w: 20, kb: 60, cut: 1 })]] },
     // 두 선을 겹쳐 긋는다
-    atk3: { dur: 0.5, chain: 0.33, free: 0.4, ...beat('skill3', 0.13, 0.5, 'heavy'), cues: [[0.07, (p) => { p.push(260); Sound.swing(3); }], [0.11, (p) => { slit(p, 44, 96, { bow: 4 }); slit(p, -44, 96, { bow: 4, wait: 0.05 }); }], [0.13, (p) => p.hitFront({ mult: 1.5, x0: -10, x1: 76, w: 21, kb: 110, cut: 1, stop: 0.07, shake: 3 })]] },
+    atk3: { dur: 0.5, chain: 0.33, free: 0.4, ...beat('skill1', 0.13, 0.5, 'heavy', { cut: [1, 2, 4, 5, 6, 7] }), cues: [[0.07, (p) => { p.push(260); Sound.swing(3); }], [0.11, (p) => { slit(p, 44, 96, { bow: 4 }); slit(p, -44, 96, { bow: 4, wait: 0.05 }); }], [0.13, (p) => p.hitFront({ mult: 1.5, x0: -10, x1: 76, w: 21, kb: 110, cut: 1, stop: 0.07, shake: 3 })]] },
     // 거합: 자세를 낮췄다가 한 걸음에 지나가며 길게 긋는다
     atk4: {
-      dur: 0.8, chain: 0.62, free: 0.64, pass: true, halt: false, glide: [0.22, 0.28, 62], seq: [[0, 0.22, 'skill2', 1, 2], [0.22, 0.54, 'skill3', 3, 5], [0.54, 0.8, 'skill3', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -7, 7, 0, -4], [0.21, -8, 8, 0, -5], [0.26, 12, 5, 0, 8], [0.46, 9, 4, 0, 6], [0.8, 0, 0, 0, 0]],
+      dur: 0.8, chain: 0.62, free: 0.64, pass: true, halt: false, glide: [0.22, 0.28, 62], seq: [[0, 0.22, 'ult', 0, 3], [0.22, 0.54, 'ult', 4, 5], [0.54, 0.8, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -7, 7, 0, -4], [0.21, -8, 8, 0, -5], [0.26, 12, 5, 0, 8], [0.46, 9, 4, 0, 6], [0.8, 0, 0, 0, 0]],
       cues: [[0.02, (p) => Sound.charge(0.18)], [0.22, (p) => { Sound.flash(); Sound.swing(3); FX.dust(p.x, p.y, 3); }], [0.285, (p) => {
         const v = p.look, mid = p.ahead(-20), gone = p.gone(); FX.cut(mid.x, mid.y, 24, sees(v), 190, { w: 4, dur: 0.34, colors: ZERO_EDGE, layer: 'over' }); FX.cut(mid.x, mid.y, 20, sees(v) + 0.03, 150, { w: 1, dur: 0.3, colors: ['#bc1624', '#ffa088'] });
         strike(p, { x0: -gone - 14, x1: 58, w: 21, mult: 2.3, kb: 170, launch: 120, cut: 1, stop: 0.13, shake: 6, big: true, gain: 6 });
@@ -49,7 +49,7 @@ castKit({
 
     // 받아치기: 칼을 들고 기다린다. 그동안 맞으면 counter 로 이어진다
     skill1: {
-      dur: 0.82, chain: 0.74, free: 0.76, seq: [[0, 0.08, 'skill3', 1, 1], [0.08, 0.66, 'skill3', 2, 2], [0.66, 0.82, 'skill3', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -5, 7, 0, -2], [0.6, -5, 7, 0, -2], [0.82, 0, 0, 0, 0]],
+      dur: 0.82, chain: 0.74, free: 0.76, seq: [[0, 0.08, 'skill1', 1, 1], [0.08, 0.66, 'skill1', 2, 2], [0.66, 0.82, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -5, 7, 0, -2], [0.6, -5, 7, 0, -2], [0.82, 0, 0, 0, 0]],
       parry: [0.03, 0.64],
       cues: [[0.02, (p) => {
         Sound.tone('triangle', 2100, 2000, 0.22, 0.4); FX.light(p.x, p.y, 110, '#ff3c3c', 0.6, 0.3);
@@ -65,7 +65,7 @@ castKit({
     },
     // 맞받아 벤다: 상대를 지나쳐 등 뒤에 선다
     counter: {
-      dur: 0.66, chain: 0.44, free: 0.48, safe: true, pass: true, seq: [[0, 0.1, 'skill3', 1, 2], [0.1, 0.42, 'skill3', 3, 5], [0.42, 0.66, 'skill3', 6, 7]], sway: [[0, -6, 6, 0, -3], [0.1, 12, 5, 0, 7], [0.34, 9, 5, 0, 5], [0.66, 0, 0, 0, 0]],
+      dur: 0.66, chain: 0.44, free: 0.48, safe: true, pass: true, seq: [[0, 0.1, 'skill1', 3, 3], [0.1, 0.42, 'skill1', 4, 5], [0.42, 0.66, 'skill1', 6, 7]], sway: [[0, -6, 6, 0, -3], [0.1, 12, 5, 0, 7], [0.34, 9, 5, 0, 5], [0.66, 0, 0, 0, 0]],
       cues: [[0.1, (p) => {
         const f = p.foe, x0 = p.x, y0 = p.y; FX.ghost(p, 'ghost', p.pose, 0.3);
         if (f && !f.dead) { const d = groundDist(p, f) || 1, v = { x: (f.x - p.x) / d, y: (f.y - p.y) / d }; p.x = f.x + v.x * 34; p.y = f.y + v.y * 34; } else { const at = p.ahead(110); p.x = at.x; p.y = at.y; }
@@ -79,7 +79,7 @@ castKit({
 
     // 차원참: 한 번 뽑은 칼이 조금 뒤 먼 곳에서 수십 개의 칼금으로 나타난다
     skill2: {
-      dur: 0.72, chain: 0.5, free: 0.54, seq: [[0, 0.14, 'skill1', 1, 2], [0.14, 0.46, 'skill1', 3, 5], [0.46, 0.72, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 6, 0, -3], [0.17, 9, 3, 0, 5], [0.4, 6, 2, 0, 3], [0.72, 0, 0, 0, 0]],
+      dur: 0.72, chain: 0.5, free: 0.54, seq: [[0, 0.14, 'skill2', 1, 2], [0.14, 0.46, 'skill2', 3, 5], [0.46, 0.72, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 6, 0, -3], [0.17, 9, 3, 0, 5], [0.4, 6, 2, 0, 3], [0.72, 0, 0, 0, 0]],
       cues: [[0, () => Sound.charge(0.12)], [0.14, (p) => {
         const at = { ...p.ahead(112), z: 0 }, R = 46; slit(p, 20, 74, { w: 2 }); Sound.flash();
         FX.brush('over', 0.34, (g, t, k) => { // 베일 자리가 어둡게 일그러진다
@@ -93,7 +93,7 @@ castKit({
 
     // 납도: 칼을 넣는 소리와 함께, 쌓인 칼금이 어디에 있든 모두 터진다
     skill3: {
-      dur: 0.86, chain: 0.66, free: 0.7, seq: [[0, 0.42, 'skill2', 2, 1], [0.42, 0.62, 'idle', 0, 0], [0.62, 0.86, 'idle', 0, 0]], sway: [[0, 2, 2, 0, 0], [0.3, -3, 7, 0, 0], [0.42, -4, 9, 0, 0], [0.47, 0, 3, 0, 0], [0.86, 0, 0, 0, 0]],
+      dur: 0.86, chain: 0.66, free: 0.7, seq: [[0, 0.44, 'skill3', 0, 3], [0.44, 0.66, 'skill3', 4, 5], [0.66, 0.86, 'skill3', 6, 7]], sway: [[0, 2, 2, 0, 0], [0.3, -3, 7, 0, 0], [0.42, -4, 9, 0, 0], [0.47, 0, 3, 0, 0], [0.86, 0, 0, 0, 0]],
       cues: [[0, (p) => { FX.darken(0.5); Sound.hiss(1800, 5200, 0.25, 0.36, 3); FX.cut(0, 0, 20, sees(p.look) + 2.6, 46, { w: 2, dur: 0.44, follow: p, colors: ZERO_EDGE }); }],
         [0.44, (p) => {
           Sound.tone('square', 2600, 900, 0.35, 0.05); Sound.tone('triangle', 1800, 1750, 0.3, 0.3); FX.sparks(p.x, p.y, 18, p.look, 5, ZERO_COLORS, 0.5);
@@ -108,7 +108,7 @@ castKit({
 
     /* 궁극기 일도양단: 숨을 멈춘 뒤, 모두가 멈춘 사이 바라보는 쪽 끝까지 한 번 긋는다. 잠깐의 정적이 지나고 나서야 베인다 */
     ult: {
-      dur: 2.3, chain: 2.06, free: 2.1, safe: true, seq: [[0, 0.62, 'skill2', 1, 2], [0.62, 1.5, 'skill3', 4, 5], [1.5, 1.9, 'skill2', 2, 1], [1.9, 2.3, 'idle', 0, 0]], sway: [[0, 0, 0, 0, 0], [0.3, -6, 9, 0, -3], [0.6, -8, 11, 0, -5], [0.66, 12, 6, 0, 8], [1.44, 11, 6, 0, 8], [1.8, -3, 7, 0, 0], [2.3, 0, 0, 0, 0]],
+      dur: 2.3, chain: 2.06, free: 2.1, safe: true, seq: [[0, 0.52, 'ult', 0, 2], [0.52, 0.62, 'ult', 3, 3], [0.62, 1.1, 'ult', 4, 5], [1.1, 1.3, 'ult', 6, 7], [1.3, 1.9, 'skill3', 0, 4], [1.9, 2.3, 'skill3', 5, 7]], sway: [[0, 0, 0, 0, 0], [0.3, -6, 9, 0, -3], [0.6, -8, 11, 0, -5], [0.66, 12, 6, 0, 8], [1.44, 11, 6, 0, 8], [1.8, -3, 7, 0, 0], [2.3, 0, 0, 0, 0]],
       cues: [[0, (p) => {
         FX.darken(1.9); Sound.dark(); Sound.charge(0.55); FX.text('ONE CUT', p.x, p.y, -60, '#fff2ea', 2, 1.2); FX.light(p.x, p.y, 120, '#ff3c3c', 1, 0.4); FX.play('zero_flame', 0, 1, { follow: p, layer: 'under', loop: true, dur: 0.6, fade: 0.1 });
         const v = { ...p.look }, from = { x: p.x, y: p.y }; FX.brush('ground', 0.62, (g, t, k) => { const a = Cam.project(from.x - v.x * 20, from.y - v.y * 20), b = Cam.project(from.x + v.x * 460, from.y + v.y * 460); dotLine(g, a.x, a.y, b.x, b.y, '#7a1018', 1 + k * 9, 0, easeOut(Math.min(1, k * 1.5))); dotLine(g, a.x, a.y, b.x, b.y, '#ff3c3c', 1, 0, easeOut(Math.min(1, k * 1.5))); });

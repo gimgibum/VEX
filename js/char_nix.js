@@ -39,9 +39,9 @@ castKit({
     atk2: { dur: 0.3, chain: 0.18, free: 0.22, ...beat('basic', 0.06, 0.3, 'shot'), cues: [[0.06, (p) => bolt(p, { side: 4 })]] },
     atk3: { dur: 0.36, chain: 0.24, free: 0.28, ...beat('skill1', 0.07, 0.36, 'shot'), cues: [[0.07, (p) => { bolt(p, { side: -6, mult: 0.5 }); bolt(p, { side: 6, mult: 0.5 }); }]] },
     // 모아 쏘기
-    atk4: { dur: 0.72, chain: 0.56, free: 0.58, seq: [[0, 0.24, 'skill3', 1, 2], [0.24, 0.5, 'skill1', 3, 5], [0.5, 0.72, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.2, 4, 5, 0, 2], [0.25, -9, 1, 0, -8], [0.4, -4, 1, 0, -4], [0.72, 0, 0, 0, 0]], cues: [[0, (p) => { Sound.charge(0.2); FX.light(p.x, p.y, 120, '#ff62f0', 0.26, 0.4); FX.ring(p.x, p.y, 8, '#ff62f0', { r0: 42, dur: 0.24, w: 3 }); }], [0.24, (p) => { p.push(-170); orb(p); FX.dust(p.x, p.y, 2); }]] },
+    atk4: { dur: 0.72, chain: 0.56, free: 0.58, seq: [[0, 0.24, 'ult', 0, 2], [0.24, 0.5, 'ult', 3, 5], [0.5, 0.72, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.2, 4, 5, 0, 2], [0.25, -9, 1, 0, -8], [0.4, -4, 1, 0, -4], [0.72, 0, 0, 0, 0]], cues: [[0, (p) => { Sound.charge(0.2); FX.light(p.x, p.y, 120, '#ff62f0', 0.26, 0.4); FX.ring(p.x, p.y, 8, '#ff62f0', { r0: 42, dur: 0.24, w: 3 }); }], [0.24, (p) => { p.push(-170); orb(p); FX.dust(p.x, p.y, 2); }]] },
     // 공중에서 아래쪽으로 세 발
-    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.06, 'basic', 1, 2], [0.06, 0.42, 'skill1', 3, 5]], sway: KICK, cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], ...[0.07, 0.14, 0.21].map((t, i) => [t, (p) => bolt(p, { deg: [0, -12, 12][i], mult: 0.5, life: 0.34 })])] },
+    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.06, 'basic', 1, 2], [0.06, 0.42, 'basic', 3, 5]], sway: KICK, cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], ...[0.07, 0.14, 0.21].map((t, i) => [t, (p) => bolt(p, { deg: [0, -12, 12][i], mult: 0.5, life: 0.34 })])] },
     dodge: SLIP,
 
     // 도탄 원반: 가장자리에서 튕겨 돌아오고, 튕길 때마다 더 아프다
@@ -63,7 +63,7 @@ castKit({
     },
     // 전자기 폭발: 총알과 장판을 지우고 스킬을 못 쓰게 한다
     skill3: {
-      dur: 0.62, chain: 0.42, free: 0.46, safe: true, ...beat('skill3', 0.16, 0.62, 'cast'),
+      dur: 0.62, chain: 0.42, free: 0.46, safe: true, ...beat('skill3', 0.16, 0.62, 'cast', { cut: [1, 3, 4, 5, 6, 7] }),
       cues: [[0, (p) => { Sound.charge(0.15); FX.ring(p.x, p.y, 6, '#7fdcff', { r0: 90, dur: 0.16, w: 4 }); }], [0.16, (p) => {
         const R = 92; Sound.crackle(); Sound.slam(); Sound.shot(true); p.jolt(6); FX.play('nix_emp', p.x, p.y, { dur: 0.8 }); FX.ring(p.x, p.y, R + 14, '#2f7dff', { dur: 0.45, w: 8 }); FX.ring(p.x, p.y, R - 14, '#7fdcff', { dur: 0.35, w: 4 }); FX.light(p.x, p.y, 250, '#7fdcff', 0.5, 0.6); FX.flash = 0.2;
         for (const s of World.shots) if (s.owner !== p && groundDist(s, p) < R + 20) { s.life = 0; s.end = null; FX.sparks(s.x, s.y, s.up, s.v, 6, VOLT, 0.6); }
@@ -73,7 +73,7 @@ castKit({
     },
     /* 궁극기 과부하 광선: 이동 키 쪽으로 천천히 돌아가는 긴 광선. 움직이지 못하고 조금씩 뒤로 밀린다 */
     ult: {
-      track: true, dur: 3.5, chain: 3.26, free: 3.3, safe: true, seq: [[0, 0.62, 'skill3', 1, 2], [0.62, 3.06, 'skill1', 3, 4], [3.06, 3.5, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.5, 5, 6, 0, 2], [0.66, -8, 2, 0, -5], [1.2, -6, 3, 0, -4], [3, -6, 3, 0, -4], [3.5, 0, 0, 0, 0]],
+      track: true, dur: 3.5, chain: 3.26, free: 3.3, safe: true, seq: [[0, 0.62, 'ult', 0, 2], [0.62, 3.06, 'ult', 3, 5, 0, 5], [3.06, 3.5, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.5, 5, 6, 0, 2], [0.66, -8, 2, 0, -5], [1.2, -6, 3, 0, -4], [3, -6, 3, 0, -4], [3.5, 0, 0, 0, 0]],
       each(p, dt) {
         if (p.t < 0.62 || p.t > 3.04) return;
         const want = p.ctl.facing; if (want) { const to = Math.atan2(want.y, want.x), d = ((to - p.beam + Math.PI * 5) % TAU) - Math.PI; p.beam += clamp(d, -1.35 * dt, 1.35 * dt); }

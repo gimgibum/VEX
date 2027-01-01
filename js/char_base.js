@@ -5,7 +5,7 @@
 const CHARS = {};
 
 /* 행동 표(js/char_*.js)에서 몸의 움직임은 두 줄로 적는다.
-   seq:  [시작, 끝, 동작, 첫 장, 끝 장, 도는 바퀴 수] 를 이어 붙인다. 바퀴 수를 적으면 여덟 방향 그림을 차례로 바꿔 제자리에서 돈다
+   seq:  [시작, 끝, 동작, 첫 장, 끝 장, 도는 바퀴 수, 오가는 횟수] 를 이어 붙인다. 바퀴 수를 적으면 몸을 좌우로 돌려 제자리에서 돌고, 횟수를 적으면 그 장들을 그만큼 오간다
    sway: [시각, 앞으로 기울기, 내려앉기, 떠오르기, 앞으로 내딛기] 사이는 부드럽게 이어진다 (단위는 도트) */
 const SWAYS = { // 미리 당겼을 때, 치는 순간, 조금 지난 뒤
   slash: [[-4, 1, 0, -2], [7, 2, 0, 6], [5, 2, 0, 5]],
@@ -16,14 +16,16 @@ const SWAYS = { // 미리 당겼을 때, 치는 순간, 조금 지난 뒤
   cast: [[1, 5, 0, 0], [-2, 0, 4, 0], [-1, 0, 2, 0]],
   spin: [[0, 3, 0, 0], [0, 0, 3, 0], [0, 0, 2, 0]],
 };
-// 한 번 치는 동작: hit 에 치는 그림이 나오도록 여덟 장을 나누고, 그 앞뒤로 몸을 흔든다
-function beat(anim, hit, dur, sway = 'slash', { turns = 0, from = 1 } = {}) {
-  const [a, b, c] = SWAYS[sway], rest = dur - hit;
+// 한 번 치는 동작: hit 에 치는 그림이 나오도록 여덟 장을 나누고, 그 앞뒤로 몸을 흔든다. cut: [준비 첫 장, 끝 장, 치는 첫 장, 끝 장, 거두는 첫 장, 끝 장]
+function beat(anim, hit, dur, sway = 'slash', { turns = 0, cut = [1, 2, 3, 5, 6, 7] } = {}) {
+  const [a, b, c] = SWAYS[sway], rest = dur - hit, [p0, p1, h0, h1, r0, r1] = cut;
   return {
-    seq: turns ? [[0, hit * 0.7, anim, from, 2], [hit * 0.7, hit + rest * 0.6, anim, 3, 5, turns], [hit + rest * 0.6, dur, anim, 6, 7]] : [[0, hit, anim, from, 2], [hit, hit + rest * 0.62, anim, 3, 5], [hit + rest * 0.62, dur, anim, 6, 7]],
+    seq: turns ? [[0, hit * 0.7, anim, p0, p1], [hit * 0.7, hit + rest * 0.6, anim, h0, h1, turns], [hit + rest * 0.6, dur, anim, r0, r1]] : [[0, hit, anim, p0, p1], [hit, hit + rest * 0.62, anim, h0, h1], [hit + rest * 0.62, dur, anim, r0, r1]],
     sway: [[0, 0, 0, 0, 0], [hit * 0.55, ...a], [hit, ...b], [hit + rest * 0.35, ...c], [dur, 0, 0, 0, 0]],
   };
 }
+// 평타와 스킬은 위와 아래를 뺀 여섯 방향이 옆모습이고, 그림 자체가 몸을 쓰므로 기울이고 띄우는 것은 조금만 거든다
+const MOVES = new Set(['basic', 'skill1', 'skill2', 'skill3', 'ult']), HELP = [0.4, 0.25, 0.6, 0.7];
 const mix = (l, t) => { // sway 에서 시각 t 의 값
   let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++;
   const a = l[i], b = l[i + 1] || a, k = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k);
@@ -52,7 +54,7 @@ function castKit(o) {
       else if (kind === 'rise') { name = 'run' + d + 2; b = [3 - k * 2, 0, 0, 0]; }
       else if (kind === 'fall') { name = 'run' + d + 6; b = [-2 * k, 0, 0, 0]; }
       else if (kind === 'tell') { name = 'basic' + d + (k < 0.5 ? 1 : 2); b = [-6 * k, 4 * k, 0, -2 * k]; }
-      else if (kind === 'hurt') { const e = (1 - k) ** 1.4; name = 'basic' + d + (k < 0.6 ? 2 : 1); b = [-11 * e, 3 * e, 0, -3 * e]; }
+      else if (kind === 'hurt') { const e = (1 - k) ** 1.4; name = 'basic' + d + (d % 4 !== 2 ? 0 : k < 0.6 ? 2 : 1); b = [-11 * e, 3 * e, 0, -3 * e]; }
       else if (kind === 'tumble') { h.bend = { lean: 0, drop: 0, x: 0, up: -13 * k }; return 'rot' + ((left ? 12 : 0) + 1 + Math.round(k * 2)); }
       else if (kind === 'flail') return 'rot' + ((left ? 12 : 0) + (((k * 13) | 0) % 12));
       else if (kind === 'down') return 'down' + (left ? 1 : 0);
@@ -65,10 +67,14 @@ function castKit(o) {
       return name;
     },
     frame(a, h) {
-      const [from, to, anim, f0, f1, turns = 0] = a.seq.find((q) => h.t < q[1]) || a.seq.at(-1), k = clamp((h.t - from) / (to - from), 0, 0.999);
-      const d = DIRS.indexOf(h.face), at = (((d + Math.floor(k * turns * 8)) % 8) + 8) % 8;
-      h.bend = a.sway ? bent(mix(a.sway, h.t), turns ? d : at) : null;
-      return anim + at + (f0 + Math.floor(k * (f1 - f0 + 1)));
+      const [from, to, anim, f0, f1, turns = 0, laps = 0] = a.seq.find((q) => h.t < q[1]) || a.seq.at(-1), k = clamp((h.t - from) / (to - from), 0, 0.999);
+      const d = DIRS.indexOf(h.face), move = MOVES.has(anim), n = f1 - f0 + 1;
+      let at = (((d + Math.floor(k * turns * 8)) % 8) + 8) % 8, i = Math.floor(k * n);
+      if (turns && move && at % 4 === 2) at--; // 도는 동안에는 옆모습만 쓴다
+      if (laps && n > 1) { i = Math.floor(((k * laps) % 1) * (n * 2 - 2)); if (i >= n) i = n * 2 - 2 - i; }
+      const sway = a.sway && mix(a.sway, h.t);
+      h.bend = sway ? bent(move && at % 4 !== 2 ? sway.map((v, j) => v * HELP[j]) : sway, turns ? d : at) : null;
+      return anim + at + (f0 + i);
     },
   };
 }
