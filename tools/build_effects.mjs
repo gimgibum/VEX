@@ -1,5 +1,5 @@
 // 이펙트 원본을 게임용 시트로 바꾼다.
-//   node tools/build_effects.mjs <pixelfx 저장소 폴더> [Leira 에서 "게임용 저장 (ZIP)" 으로 내보내 압축을 푼 폴더]
+//   node tools/build_effects.mjs <pixelfx 저장소 폴더> [Leira 에서 "게임용 저장 (ZIP)" 으로 내보내 압축을 푼 폴더] [--only=이름,이름]
 // pixelfx.io 이펙트는 저장소(https://github.com/patch-gg/pixelfx 를 받은 폴더)의 render.mjs 로 필요한 것만 그려서 쓴다. 넘기지 않은 쪽은 지금 시트를 그대로 둔다.
 // 프레임을 고르고, 반투명은 디더링으로 바꾸고, 필요하면 게임 색으로 다시 칠하고, 방향이 있는 이펙트는 다섯 방향 프레임을 만든다.
 import fs from 'node:fs';
@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPNG, writePNG } from './png.mjs';
 
-const args = process.argv.slice(2), repo = args.find((d) => fs.existsSync(path.join(d, 'tools/render.mjs'))), leira = args.find((d) => d !== repo);
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(','); // 적은 이펙트만 새로 만들고 나머지는 지금 시트를 그대로 둔다
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--')), repo = args.find((d) => fs.existsSync(path.join(d, 'tools/render.mjs'))), leira = args.find((d) => d !== repo);
 if (!args.length) { console.error('사용법: node tools/build_effects.mjs <pixelfx 저장소 폴더> [Leira 내보내기 폴더]'); process.exit(1); }
 const at = (p) => fileURLToPath(new URL('../' + p, import.meta.url));
 
@@ -19,12 +20,13 @@ const REDMOON = ['#b01c3c', '#dc2a50', '#ff6a6a', '#ffb3b8', '#ffffff'];
 // 기둥은 밝은 곳이 넓어서 단계를 잘게 나눠야 한가운데만 희게 남는다.
 const COLUMN_RED = ['#240813', '#3d0c20', '#5a0f2a', '#7a1636', '#a81c40', '#c8244a', '#e63a5e', '#ff5f7a', '#ff93a2', '#ffe3e6'];
 const COLUMN_VIOLET = ['#160d2b', '#251549', '#3b2170', '#4f2c96', '#6236b0', '#7440c4', '#8b55dc', '#a474f2', '#c4a0fa', '#f0e6ff'];
+const VOLT = ['#1b1036', '#3f2a86', '#7a52d8', '#b787ff', '#e9d9ff', '#ffffff']; // 격투가의 주먹. 눈동자와 같은 보라
 const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
 const COLUMN = { id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, min: 0.45 };
 
 // from~to: 원본 프레임 범위, step: 건너뛰기, list: 프레임을 직접 고를 때, fps: 게임에서의 속도
 // min: 이보다 옅은 빛 번짐은 버린다, gain: 어두운 원본의 밝기를 끌어올린다, opts: 원본에 넘기는 설정(글자, 색)
-// below: 바닥에서 이 높이까지만 쓴다, at: 기준점을 앞으로 옮길 거리
+// below: 바닥에서 이 높이까지만 쓴다, above: 바닥에서 이 높이 위만 쓰고 그 높이를 기준점으로 삼는다, at: 기준점을 앞으로 옮길 거리
 // turn: 방향이 있는 이펙트. 발밑에서 본 회전 중심이고, flat 은 원본이 이미 바닥에 누운 만큼의 세로 비율
 const LIST = [
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 }, // Leira PixelFX
@@ -49,6 +51,16 @@ const LIST = [
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },
   { name: 'clock', id: 'arcane/time-stop', from: 4, to: 100, step: 4, fps: 26, min: 0.35 },
   { name: 'portal', id: 'spawn/spawn-portal', from: 0, to: 100, step: 4, fps: 28, ramp: BLOOD, min: 0.3 },
+  // 격투가의 주먹
+  { name: 'punch', id: 'melee/thrust', from: 1, to: 13, fps: 40, ramp: VOLT, min: 0.35, turn: [0, -20] },
+  { name: 'upper', id: 'melee/uppercut', from: 1, to: 14, fps: 32, ramp: VOLT, min: 0.35 },
+  { name: 'thud', id: 'impacts/blunt-hit', list: [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18], fps: 32, ramp: ['#3f2a86', '#7a52d8', '#b787ff', '#e9d9ff', '#ffffff'], min: 0.4, gain: 1.15 },
+  { name: 'quake', id: 'melee/hammer-smash', from: 4, to: 42, step: 2, fps: 30, ramp: VOLT, min: 0.35, gain: 1.2, at: 34 },
+  { name: 'clap', id: 'lightning/thunderclap', from: 3, to: 33, step: 2, fps: 28, ramp: VOLT, min: 0.35 },
+  { name: 'wave', id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, ramp: VOLT, min: 0.4 },
+  // 맵과 경기 진행
+  { name: 'flame', id: 'fire/brazier', from: 0, to: 88, step: 4, fps: 14, min: 0.45, above: 26 },
+  { name: 'drop', id: 'spawn/respawn-beam', list: [6, 8, 10, 12, 14, 16, 18, 20, 22, 46, 48, 50, 53, 56, 60], fps: 24, ramp: MOON, min: 0.3, gain: 1.2 },
   { name: 'doom', id: 'shadow/dark-explosion', from: 0, to: 93, step: 3, fps: 32, ramp: BLOOD, min: 0.3 },
 ];
 
@@ -90,18 +102,18 @@ function turned(src, w, h, cx, cy, deg, flat) {
 
 const meta = {}, saved = fs.existsSync(at('js/effects.js')) ? new Function(fs.readFileSync(at('js/effects.js'), 'utf8') + 'return EFFECTS')() : {};
 for (const fx of LIST) {
-  const found = load(fx);
+  const found = only && !only.includes(fx.name) ? null : load(fx);
   if (!found) {
     if (!saved[fx.name]) throw new Error('내보낸 이펙트를 찾지 못했습니다: ' + fx.id);
     meta[fx.name] = saved[fx.name];
     continue;
   }
-  const { j, img } = found, m = j.meta.pixelfx, [px, py] = m.pivot, [fw, fh] = m.frameSize, ramp = fx.ramp?.map(hex), idx = fx.list ? [...fx.list] : [];
+  const { j, img } = found, m = j.meta.pixelfx, [px, foot] = m.pivot, py = foot - (fx.above ?? 0), [fw, fh] = m.frameSize, ramp = fx.ramp?.map(hex), idx = fx.list ? [...fx.list] : [];
   if (!fx.list) for (let n = fx.from; n <= Math.min(fx.to, m.frames - 1); n += fx.step || 1) idx.push(n);
   const frames = idx.map((n) => {
     const f = j.frames[n].frame, out = Buffer.from(new ArrayBuffer(fw * fh * 4));
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-      if (y < py - (fx.below ?? 999)) continue;
+      if (y < py - (fx.below ?? 999) || (fx.above && y > py)) continue;
       const i = ((f.y + y) * img.w + f.x + x) * 4, a = img.data[i + 3] / 255;
       if (a < (fx.min ?? 0.06) || a < BAYER[(y & 3) * 4 + (x & 3)] * 0.95) continue;
       let c = [img.data[i], img.data[i + 1], img.data[i + 2]];

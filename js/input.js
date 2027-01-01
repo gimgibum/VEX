@@ -7,8 +7,9 @@ const Keys = {
   LIST: [
     ['up', '위로 이동', 'KeyW'], ['left', '왼쪽으로 이동', 'KeyA'], ['down', '아래로 이동', 'KeyS'], ['right', '오른쪽으로 이동', 'KeyD'],
     ['jump', '점프', 'Space'], ['run', '달리기', 'ShiftLeft'], ['dodge', '회피', 'KeyQ'],
-    ['attack', '공격', 'KeyJ'], ['skill1', '월영섬', 'KeyK'], ['skill2', '흑야', 'KeyL'], ['ult', '궁극기 혈월', 'KeyI'],
-    ['spar', '대련 켜기/끄기', 'KeyT'], ['reset', '훈련장 초기화', 'KeyR'], ['full', '전체 화면', 'KeyF'], ['mute', '음소거', 'KeyM'], ['help', '도움말 숨기기', 'KeyH'],
+    ['attack', '공격', 'KeyJ'], ['skill1', '스킬 1', 'KeyK'], ['skill2', '스킬 2', 'KeyL'], ['ult', '궁극기', 'KeyI'],
+    ['camL', '화면 왼쪽으로 돌리기', 'Comma'], ['camR', '화면 오른쪽으로 돌리기', 'Period'],
+    ['spar', '대련 상대', 'KeyT'], ['reset', '처음부터 다시', 'KeyR'], ['full', '전체 화면', 'KeyF'], ['mute', '음소거', 'KeyM'], ['help', '도움말 숨기기', 'KeyH'],
   ],
   // 보조 키. 다른 동작에 지정하면 그쪽이 우선한다.
   EXTRA: { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyZ: 'attack', KeyX: 'skill1' },
@@ -83,6 +84,7 @@ addEventListener('keydown', (e) => {
   if (action) e.preventDefault();
   if (e.repeat) return;
   if (Input.onAny && Input.onAny()) return;
+  if ((Game.mode === 'select' || Game.mode === 'result') && Menu.key(e)) { e.preventDefault(); return; }
   if (action) Input.press(action);
 });
 addEventListener('keyup', (e) => { const a = Keys.action(e.code); if (a) Input.release(a); });

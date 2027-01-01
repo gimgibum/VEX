@@ -1,12 +1,12 @@
 'use strict';
-// 화면 위 정보: 체력, 마나, 경험치, 기술 칸, 연속 타격, 훈련 기록
-// 모든 판은 칼날처럼 비스듬하게 자른다. 검정, 은색, 붉은색만 쓴다.
+// 화면 위 정보: 체력, 마나, 목숨, 상대들, 기술 칸, 연속 타격, 훈련 기록
+// 모든 판은 칼날처럼 비스듬하게 자른다. 검정, 은색, 붉은색을 바탕으로 쓰고, 캐릭터마다 자리 색을 하나씩 더한다.
 
 const SLOT = { w: 42, h: 30, kinds: ['attack', 'skill1', 'skill2', 'ult', 'dodge'] }; // 기술 칸 그림의 크기와 순서
 const STEEL = '#8f8da6';
 
 const Hud = {
-  hpLag: 1, slots: [],
+  slots: [],
 
   // 비스듬한 판의 y번째 줄이 시작하는 자리
   slant: (y, h, cut) => Math.round(((h - 1 - y) / (h - 1)) * cut),
@@ -23,58 +23,81 @@ const Hud = {
       row(j, v, colors[j === 0 ? 0 : j > h / 2 ? 2 : 1]);
     }
   },
+  // 남은 목숨
+  pips(g, x, y, n, color) {
+    for (let i = 0; i < RULES.lives; i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
+  },
 
-  // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다.
-  init() {
+  // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다. 캐릭터를 고를 때마다 다시 채운다.
+  init(kit) {
     const list = document.getElementById('slots');
+    list.replaceChildren(); this.slots = [];
     for (const kind of SLOT.kinds) {
       const row = document.createElement('div'), card = document.createElement('span'), key = document.createElement('kbd'), name = document.createElement('b');
       card.className = 'card'; card.dataset.slot = key.dataset.for = kind;
-      name.textContent = { attack: '공격', ult: '혈월' }[kind] || Keys.name(kind);
+      name.textContent = kit.names[kind];
       row.append(card, name, key); list.append(row);
       if (kind === 'ult') row.className = 'ult';
     }
     for (const box of document.querySelectorAll('[data-slot]')) {
-      const { w, h } = SLOT, [c, g] = makeCanvas(w, h), [sx, sy, sw, sh] = SPRITES['icon_' + box.dataset.slot];
-      for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
-      g.drawImage(Art.sheet, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
-      box.prepend(c); this.slots.push(box);
+      box.querySelector('canvas')?.remove();
+      box.prepend(this.icon(kit, box.dataset.slot)); this.slots.push(box); box.state = '';
+      const label = box.matches('button') && box.querySelector('b'); if (label) label.textContent = kit.names[box.dataset.slot].split(' ').at(-1);
     }
+    Settings.refresh();
+  },
+  icon(kit, kind) {
+    const { w, h } = SLOT, [c, g] = makeCanvas(w, h), [pose, cx, cy, fx, n, fx0, fy0] = kit.icons[kind], [sx, sy, sw, sh, ax, ay] = kit.sprites[pose];
+    for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
+    const x = cx === undefined ? (w - sw) >> 1 : (w >> 1) - cx - ax, y = cx === undefined ? (h - sh) >> 1 : (h >> 1) + cy - ay; // cx, cy: 발밑에서 잰, 칸 가운데에 올 자리
+    if (fx) { const f = Art.fx[fx].faces.S[n]; g.drawImage(f, (w >> 1) - cx + fx0 - f.ax, (h >> 1) + cy - fy0 - f.ay); }
+    g.drawImage(kit.img, sx, sy, sw, sh, x, y, sw, sh);
+    return c;
   },
   // 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다. 마나가 모자라면 전체가 어둡다.
   cooldowns(p) {
     for (const box of this.slots) {
-      const kind = box.dataset.slot, def = SKILLS[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
+      const kind = box.dataset.slot, def = p.kit.skills[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
       const v = cd > 0 ? Math.ceil((cd / (def ? def.cd : 0.5)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = def && cd > 0 ? Math.ceil(cd) : '';
       if (box.state === v + ':' + count) continue;
       box.state = v + ':' + count; box.style.setProperty('--wait', v); box.dataset.count = count; box.classList.toggle('off', v > 0);
     }
   },
 
-  status(g, p, dt) {
-    const x = 8, y = 8, w = 46, h = 36;
-    this.hpLag = Math.max(p.hp / p.maxHp, this.hpLag - dt * 0.35);
-    // 초상: 비스듬히 자른 창
-    this.plate(g, x - 1, y - 1, w + 2, h + 2, 12, COLOR.ink);
-    this.plate(g, x, y, w, h, 12, '#33222e');
-    g.save(); g.beginPath(); g.moveTo(x + 12, y); g.lineTo(x + w, y); g.lineTo(x + w - 12, y + h); g.lineTo(x, y + h); g.clip();
-    drawFrame(g, Art.sheet, 'idleF', x + 24, y + 3 + SPRITES.idleF[5], 1);
+  // 비스듬히 자른 창 안의 얼굴
+  portrait(g, h, x, y, w, ht, cut, edge) {
+    const [pose, cx, cy] = h.kit.face;
+    this.plate(g, x - 1, y - 1, w + 2, ht + 2, cut, COLOR.ink);
+    this.plate(g, x, y, w, ht, cut, '#33222e');
+    g.save(); g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w, y); g.lineTo(x + w - cut, y + ht); g.lineTo(x, y + ht); g.clip();
+    drawFrame(g, h.kit, h.slot ? h.tone : 'base', pose, x + w / 2 - cx, y + ht / 2 + cy, 1, { alpha: h.state === 'out' ? 0.3 : 1 });
     g.restore();
-    g.fillStyle = STEEL; g.fillRect(x + 12, y, w - 12, 1);
-    g.fillStyle = COLOR.crimson; g.fillRect(x, y + h - 1, w - 12, 1);
-    for (let j = 0; j < h; j++) { g.fillStyle = j < h / 2 ? STEEL : COLOR.crimson; g.fillRect(x + this.slant(j, h, 12), y + j, 1, 1); }
-
-    drawText(g, 'LV ' + p.lv, x + 52, y, COLOR.white);
-    drawText(g, Math.ceil(p.hp) + '/' + p.maxHp, x + 154, y, COLOR.moon, { align: 1 });
-    this.bar(g, x + 44, y + 11, 118, 7, p.hp / p.maxHp, ['#ff8a96', COLOR.crimson, '#8f1536'], this.hpLag);
-    this.bar(g, x + 41, y + 22, 88, 4, p.mp / p.maxMp, [COLOR.white, '#c3c2d4', STEEL]);
-    this.bar(g, x + 38, y + 30, 60, 2, p.exp / p.need, [COLOR.gold, COLOR.gold, COLOR.gold]);
+    g.fillStyle = edge; g.fillRect(x + cut, y, w - cut, 1); g.fillRect(x, y + ht - 1, w - cut, 1);
+    for (let j = 0; j < ht; j++) g.fillRect(x + this.slant(j, ht, cut), y + j, 1, 1);
+  },
+  status(g, p) {
+    const x = 8, y = 8;
+    this.portrait(g, p, x, y, 46, 36, 12, STEEL);
+    drawText(g, 'P1', x + 52, y, COLOR.white);
+    drawText(g, Math.ceil(p.hp) + '/' + RULES.hp, x + 154, y, COLOR.moon, { align: 1 });
+    this.bar(g, x + 44, y + 11, 118, 7, p.hp / RULES.hp, ['#ff8a96', COLOR.crimson, '#8f1536'], p.lag);
+    this.bar(g, x + 41, y + 22, 88, 4, p.mp / RULES.mp, [COLOR.white, '#c3c2d4', STEEL]);
+    if (!World.training) this.pips(g, x + 40, y + 30, p.lives, COLOR.gold);
+  },
+  foes(g, vw) {
+    World.heroes.filter((h) => h !== World.player).forEach((h, i) => {
+      const x = vw - 112, y = 8 + i * 25, c = SLOTS[h.slot];
+      this.portrait(g, h, x, y, 28, 20, 7, c);
+      drawText(g, 'C' + h.slot, x + 31, y, h.state === 'out' ? STEEL : c);
+      this.bar(g, x + 28, y + 9, 76, 4, h.hp / RULES.hp, [c, c, c], h.lag);
+      if (!World.training) this.pips(g, x + 27, y + 15, h.lives, COLOR.gold);
+    });
   },
 
   combo(g, vw, vh) {
     if (World.combo < 2 || World.comboT <= 0) return;
     const side = document.body.classList.contains('touch') && vw > vh; // 가로로 든 휴대폰에서는 버튼을 피해 안쪽에 쓴다
-    const x = side ? Math.round(vw * 0.64) : vw - 14, y = Math.round(vh * (side ? 0.2 : 0.34)), pop = World.comboT > 1.72 ? 1 : 0;
+    const x = side ? Math.round(vw * 0.64) : vw - 14, y = Math.round(vh * (side ? 0.2 : 0.38)), pop = World.comboT > 1.72 ? 1 : 0;
     drawText(g, World.combo, x, y - (pop ? 4 : 0), World.combo >= 20 ? COLOR.ember : COLOR.white, { scale: 3 + pop, align: 1 });
     // 이어 칠 수 있는 시간이 줄어드는 칼자국
     const n = Math.round(72 * clamp(World.comboT / 1.8, 0, 1));
@@ -82,27 +105,31 @@ const Hud = {
     drawText(g, 'HITS', x, y + 38, COLOR.crimson, { align: 1 });
     drawText(g, World.comboDmg, x - 30, y + 38, COLOR.moon, { align: 1 });
   },
-  record(g, vw) {
+  record(g, vw) { // 훈련 기록
+    const top = 8 + (World.heroes.length - 1) * 25;
     [['DPS', Math.round(World.dps())], ['TOTAL', World.total], ['BEST', World.best]].forEach(([k, v], i) => {
-      const y = 8 + i * 13, x = vw - 92 + (2 - i) * 4;
+      const y = top + i * 13, x = vw - 92 + (2 - i) * 4;
       g.globalAlpha = 0.62; this.plate(g, x, y - 1, vw - x - 4, 11, 4, COLOR.ink); g.globalAlpha = 1;
       g.fillStyle = COLOR.crimson; for (let j = 0; j < 11; j++) g.fillRect(x + this.slant(j, 11, 4), y - 1 + j, 1, 1);
       drawText(g, k, x + 8, y, STEEL);
       drawText(g, v, vw - 11, y, COLOR.white, { align: 1 });
     });
   },
-  foeBars(g, cam) {
-    for (const f of World.foes) {
-      if (f.dead || f.bar <= 0) continue;
-      const w = f instanceof Shade ? 40 : 30;
-      this.bar(g, Math.round(f.x - cam.x - w / 2), Math.round(f.y - f.z - cam.y - 64), w, 3, f.hp / f.max, f instanceof Shade ? [COLOR.ember, COLOR.crimson, COLOR.crimson] : [COLOR.white, '#c3c2d4', STEEL]);
+  // 머리 위: 맞은 상대의 체력, 플레이어의 표시
+  overhead(g) {
+    for (const f of World.targets) {
+      if (f.dead || f.state === 'drop' || f.z < -5) continue;
+      const p = Cam.project(f.x, f.y, f.z), x = Math.round(p.x), y = Math.round(p.y) - (f.kit ? 70 : 64);
+      if (f.human) { g.fillStyle = COLOR.ink; for (let j = 0; j < 5; j++) g.fillRect(x - 5 + j, y + j - 1, 11 - j * 2, 2); g.fillStyle = COLOR.gold; for (let j = 0; j < 4; j++) g.fillRect(x - 3 + j, y + j, 7 - j * 2, 1); continue; }
+      if (f.bar > 0) { const c = f.kit ? SLOTS[f.slot] : null, max = f.kit ? RULES.hp : f.max; this.bar(g, x - 17, y, 34, 3, f.hp / max, c ? [c, c, c] : [COLOR.white, '#c3c2d4', STEEL], f.kit ? f.lag : 0); }
     }
   },
-  draw(g, vw, vh, cam, dt) {
+  draw(g, vw, vh) {
     const p = World.player;
-    this.foeBars(g, cam);
-    this.status(g, p, dt);
-    this.record(g, vw);
+    this.overhead(g);
+    this.status(g, p);
+    this.foes(g, vw);
+    if (World.training) this.record(g, vw);
     this.combo(g, vw, vh);
     this.cooldowns(p);
   },

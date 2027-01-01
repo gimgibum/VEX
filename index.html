@@ -3,15 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>RUMBLE: X 훈련장</title>
+<title>VEX</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="game" aria-label="RUMBLE: X 훈련장 게임 화면"></canvas>
-<img id="sheet" src="assets/sprites/noir.png" alt="" hidden>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="game" aria-label="VEX 게임 화면"></canvas>
 
 <p id="prompt">아무 키나 화면을 누르면 시작합니다</p>
 <p id="toast" role="status"></p>
+
+<section id="select" aria-labelledby="select-title">
+  <h1 id="select-title">캐릭터 선택</h1>
+  <div id="cards"></div>
+  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 낭떠러지로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다.</p>
+  <div class="go"><button id="go-brawl" type="button" class="main">난투 시작 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
+</section>
+
+<section id="result" aria-labelledby="result-title">
+  <h1 id="result-title"></h1>
+  <p id="result-text"></p>
+  <div class="go"><button id="again" type="button" class="main">다시 싸우기 <kbd>Enter</kbd></button><button id="change" type="button">캐릭터 바꾸기</button></div>
+</section>
 
 <div id="side">
   <dl id="help"></dl>
@@ -23,10 +36,10 @@
   <div id="stick"><i></i></div>
   <div id="buttons">
     <button data-act="spar"><b>대련</b></button>
-    <button data-act="ult" data-slot="ult"><b>혈월</b></button>
-    <button data-act="skill2" data-slot="skill2"><b>흑야</b></button>
+    <button data-act="ult" data-slot="ult"><b>궁극기</b></button>
+    <button data-act="skill2" data-slot="skill2"><b>스킬 2</b></button>
     <i></i>
-    <button data-act="skill1" data-slot="skill1"><b>월영섬</b></button>
+    <button data-act="skill1" data-slot="skill1"><b>스킬 1</b></button>
     <button data-act="dodge" data-slot="dodge"><b>회피</b></button>
     <i></i>
     <button data-act="jump"><b>점프</b></button>
@@ -48,7 +61,7 @@
     <div id="keys"></div>
     <p id="keymsg" role="status"></p>
 
-    <div class="foot"><button id="defaults" type="button">기본값으로</button><button id="resume" type="button" class="main">계속하기</button></div>
+    <div class="foot"><button id="leave" type="button">캐릭터 선택으로</button><button id="defaults" type="button">기본값으로</button><button id="resume" type="button" class="main">계속하기</button></div>
   </div>
 </dialog>
 
@@ -57,12 +70,18 @@
 <script src="js/audio.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/fighter.js"></script>
 <script src="js/art.js"></script>
-<script src="js/arena.js"></script>
+<script src="js/view.js"></script>
+<script src="js/maps.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/actors.js"></script>
+<script src="js/char_noir.js"></script>
+<script src="js/char_fighter.js"></script>
+<script src="js/bots.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

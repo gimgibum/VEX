@@ -1,33 +1,56 @@
 'use strict';
 // 화면 크기, 게임 흐름, 그리기 순서
 
-const View = { canvas: null, g: null, w: 480, h: 270, cam: { x: 0, y: 0 }, unit: 1, fx: 0, fy: 0, vignette: null };
-const Game = { mode: 'title', intro: 0, acc: 0, last: 0 };
 const STEP = 1 / 60;
+const Game = {
+  mode: 'title', intro: 1, acc: 0, last: 0, later: 0, endT: 0, end: null, spot: { x: 0, y: 0 },
 
-// 도트가 뭉개지지 않도록 항상 정수배로 키우고, 남는 만큼 더 넓게 보여 준다.
+  go(mode) {
+    this.mode = mode;
+    for (const m of ['title', 'select', 'play', 'result']) document.body.classList.toggle(m, m === mode);
+    document.body.classList.toggle('training', World.training);
+    Input.buffer.clear();
+  },
+  select() { FX.clear(); World.heroes = []; World.dummies = []; World.player = null; World.training = false; this.end = null; this.go('select'); },
+
+  start(training) {
+    const map = Arena.map, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = [...kits.filter((k) => k !== mine), mine];
+    Sound.unlock(); Sound.just(); FX.clear();
+    Object.assign(World, { training, heroes: [], dummies: [], slow: 0, stop: 0, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
+    Cam.yaw = Cam.yawTo = 0; Cam.refresh();
+    World.player = new Hero(mine, 0, new Human(), training ? [-70, 20] : map.spawns[0]); World.heroes.push(World.player);
+    if (training) World.dummies = [new Dummy(40, 20), new Dummy(96, -58), new Dummy(120, 40, true), new Dummy(20, -110), new Dummy(-20, 120)];
+    else for (let i = 1; i < 4; i++) World.heroes.push(new Hero(rest[(i - 1) % rest.length], i, new Bot(), map.spawns[i]));
+    if (!training) for (const h of World.heroes) { h.to('drop'); h.st = -0.35 - h.slot * 0.18; FX.after(0.35 + h.slot * 0.18, () => { FX.play('drop', h.x, h.y + 1); FX.light(h.x, h.y, 160, SLOTS[h.slot], 0.5, 0.5); }); }
+    this.intro = training ? 1 : 0; this.end = null; this.spot = { x: World.player.x, y: World.player.y };
+    Hud.init(mine);
+    this.go('play');
+    if (training) toast('훈련장입니다. ' + Keys.show('spar') + ' 키로 대련 상대를 부를 수 있습니다');
+  },
+  // 목숨을 모두 잃었을 때
+  fighterOut(h) {
+    const left = World.heroes.filter((o) => o.state !== 'out');
+    h.place = left.length + 1;
+    if (left.length === 1) { left[0].place = 1; left[0].stopAct(); left[0].tell = null; left[0].to('win'); }
+    if (!this.end && (h.human || left.length === 1)) this.end = { t: 1.3, win: !h.human && left[0].human, place: World.player.place || left.length };
+  },
+};
+
+// 도트가 뭉개지지 않도록 항상 정수배로 키우고, 남는 만큼 더 넓게 보여 준다. 캔버스는 화면과 같은 해상도라 움직임이 부드럽다.
 function resize() {
   const dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
-  const scale = Math.max(1, Math.round(Math.min(H / 262, W / 400)));
-  View.w = Math.ceil(W / scale); View.h = Math.ceil(H / scale); View.unit = scale / dpr; // 게임 도트 하나의 화면 크기
+  const scale = (View.scale = Math.max(1, Math.floor(Math.min(H / 290, W / 440) + 0.15)));
+  View.w = W / scale; View.h = H / scale; View.unit = scale / dpr; // 게임 도트 하나의 화면 크기
   const c = View.canvas;
-  c.width = View.w; c.height = View.h;
-  c.style.width = (View.w * scale) / dpr + 'px'; c.style.height = (View.h * scale) / dpr + 'px';
-  View.g.imageSmoothingEnabled = false;
+  c.width = W; c.height = H;
+  [View.low, View.lowG] = makeCanvas(Math.ceil(View.w), Math.ceil(View.h)); // 그림자와 예고 범위는 도트 크기로 그려서 키운다
   document.body.style.setProperty('--u', Math.max(1, Math.round(scale / 2)) / dpr + 'px'); // 기술 칸은 게임 도트의 절반 크기로 그린다
-  Arena.resize(View.w, View.h);
-  View.vignette = bake(View.w, View.h, (x, y) => {
-    const d = Math.hypot((x / View.w - 0.5) * 1.75, (y / View.h - 0.5) * 1.6);
-    return (d - 0.72) * 1.5 > bayer(x, y) ? '#0d0916' : null;
+  if (GL.gl) GL.resize(W, H);
+  const vw = Math.ceil(View.w), vh = Math.ceil(View.h);
+  View.vignette = bake(vw, vh, (x, y) => {
+    const d = Math.hypot((x / vw - 0.5) * 1.7, (y / vh - 0.5) * 1.5);
+    return (d - 0.78) * 1.3 > bayer(x, y) ? '#0a0612' : null;
   });
-}
-
-function resetArena() {
-  FX.clear();
-  World.foes = [new Dummy(96, 0), new Dummy(230, -56), new Dummy(262, 6, true), new Dummy(230, 68), new Dummy(-190, 34)];
-  World.sparring = false; World.combo = World.comboDmg = World.best = World.total = 0; World.log.length = 0; World.slow = World.stop = 0;
-  const p = World.player;
-  if (p) { p.x = p.y = p.z = p.vx = p.vy = p.vz = 0; p.act = null; p.air = false; p.turn = 1; p.turnTo(DIRS[0]); p.hp = p.maxHp; p.mp = p.maxMp; for (const k in p.cd) p.cd[k] = 0; p.downT = p.hurtT = 0; }
 }
 
 let toastTimer = 0;
@@ -35,95 +58,130 @@ function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2000);
 }
 
 function toggleSpar() {
-  World.sparring = !World.sparring;
-  const p = World.player;
-  if (World.sparring) World.foes.push(new Shade(clamp(p.x + p.dir * 130, -400, 400), clamp(p.y - 40, -200, 200)));
-  else World.foes = World.foes.filter((f) => !(f instanceof Shade));
-  toast(World.sparring ? '대련 시작. 붉은 범위가 차오르면 회피하세요' : '대련 종료');
+  const p = World.player, on = World.heroes.length > 1;
+  if (on) World.heroes = [p];
+  else { const kits = Object.values(CHARS), h = new Hero(kits.find((k) => k !== p.kit) || p.kit, 1, new Bot(), [0, 0]); World.heroes.push(h); h.revive(); }
+  toast(on ? '대련 종료' : '대련 시작. 붉은 범위가 다 차는 순간 회피하세요');
 }
 
 function update(dt) {
-  World.time += dt;
-  Input.clock += dt;
-  if (Game.mode === 'title') { World.player.pose = World.time % 1.5 < 0.85 ? 'idleS0' : 'idleS1'; FX.update(dt); return; }
-  Game.intro = Math.min(1, Game.intro + dt * 1.6);
-
+  World.time += dt; Input.clock += dt;
+  const play = Game.mode === 'play';
   if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
-  if (Input.take('help')) document.body.classList.toggle('nohelp');
-  if (Input.take('reset')) { resetArena(); toast('훈련장을 초기화했습니다'); }
-  if (Input.take('spar')) toggleSpar();
   if (Input.take('full')) toggleFullscreen().catch(() => toast('이 화면에서는 전체 화면을 쓸 수 없습니다'));
+  if (Game.mode === 'title' || Game.mode === 'select') { FX.update(dt); return; }
 
+  if (play) {
+    Game.intro = Math.min(1, Game.intro + dt / 1.9);
+    if (Input.take('help')) document.body.classList.toggle('nohelp');
+    if (Input.take('reset')) { Game.start(World.training); return; }
+    if (Input.take('camL')) Cam.yawTo -= TAU / 8;
+    if (Input.take('camR')) Cam.yawTo += TAU / 8;
+    if (Input.take('spar')) { if (World.training) toggleSpar(); else toast('대련 상대는 훈련장에서 부를 수 있습니다'); }
+  }
   FX.shake = Math.max(0, FX.shake - dt * 22);
   if (World.stop > 0) { World.stop -= dt; return; }
-  if ((World.comboT -= dt) <= 0) World.combo = World.comboDmg = 0;
-  World.slow = Math.max(0, World.slow - dt);
-
-  const p = World.player, foeDt = World.slow > 0 ? dt * 0.22 : dt;
-  p.update(dt);
-  for (const f of World.foes) f.update(foeDt, p);
-  if (World.sparring && World.foes.some((f) => f instanceof Shade && f.dead && f.gone <= 0)) {
-    World.foes = World.foes.filter((f) => !(f instanceof Shade));
-    World.foes.push(new Shade(clamp(p.x - p.dir * 140, -400, 400), clamp(p.y + rand(-60, 60), -200, 200)));
-  }
+  World.update(dt);
   FX.update(dt);
+  if (play && Game.end && (Game.end.t -= dt) <= 0) { const { win, place } = Game.end; Menu.result(win, place, World.player.kos); if (win) Sound.win(); else Sound.lose(); Game.go('result'); }
 }
 
 function camera(dt) {
-  const p = World.player, k = 1 - Math.exp(-dt * 5.5);
-  const lx = Arena.hw + 40 - View.w / 2, ly = Arena.hh + 46 - View.h / 2;
-  const tx = clamp(p.x + p.look.x * 26, -Math.max(0, lx), Math.max(0, lx)), ty = clamp(p.y - 22 + p.look.y * 12, -Math.max(0, ly), Math.max(0, ly));
-  View.fx = lerp(View.fx, tx, k); View.fy = lerp(View.fy, ty, k);
-  const s = FX.shake;
-  View.cam.x = Math.round(View.fx - View.w / 2 + (s ? rand(-s, s) : 0));
-  View.cam.y = Math.round(View.fy - View.h / 2 + (s ? rand(-s, s) * 0.7 : 0));
+  if (Game.mode === 'title' || Game.mode === 'select') { // 투기장을 천천히 돌며 비춘다
+    Object.assign(Cam, { yaw: World.time * 0.07 + 0.3, pitch: 0.4, zoom: Math.max(0.74, Math.min(1, View.w / 900)), x: 0, y: 0, z: 36, lift: View.h * (Game.mode === 'title' ? 0.16 : -0.1) });
+    Cam.refresh(); return;
+  }
+  const p = World.player, k = 1 - Math.exp(-dt * 5), s = FX.shake, tall = View.h > View.w;
+  if (!p.dead) Game.spot = { x: p.x + p.look.x * 18, y: p.y + p.look.y * 18 };
+  const near = tall ? 0.9 : 0.6; // 가운데 쪽으로 조금 당겨서 벼랑 둘레가 함께 보이게 한다
+  Cam.yaw = lerp(Cam.yaw, Cam.yawTo, 1 - Math.exp(-dt * 7));
+  const shakeW = s ? Cam.toWorld(rand(-s, s), rand(-s, s)) : { x: 0, y: 0 };
+  Game.cx = lerp(Game.cx ?? 0, Game.spot.x * near, k); Game.cy = lerp(Game.cy ?? 0, Game.spot.y * near, k);
+  Object.assign(Cam, { pitch: 0.66, zoom: 1, lift: 0, x: Game.cx + shakeW.x, y: Game.cy + shakeW.y, z: 14 });
+  Cam.refresh();
 }
 
-const motes = Array.from({ length: 46 }, () => ({ x: rand(-560, 560), y: rand(-340, 340), z: rand(0.6, 1.3), s: rand(TAU) }));
+// 봇이 때릴 자리. 다 차면 공격이 나온다
+function drawTell(g, h) {
+  const { reach: r, t, dur } = h.tell, k = clamp(t / dur, 0, 1), v = h.look, at = (a, b) => Cam.project(h.x + v.x * a - v.y * b, h.y + v.y * a + v.x * b);
+  const shape = (q) => {
+    const pts = [];
+    if (r.r) for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; pts.push(Cam.project(h.x + Math.cos(a) * r.r * q, h.y + Math.sin(a) * r.r * q)); }
+    else { const x1 = lerp(r.x0, r.x1, q), c = Math.min(r.w, (x1 - r.x0) / 2); pts.push(at(r.x0, -r.w), at(x1 - c * 0.6, -r.w), at(x1, -r.w * 0.4), at(x1, r.w * 0.4), at(x1 - c * 0.6, r.w), at(r.x0, r.w)); }
+    g.beginPath(); for (const p of pts) g.lineTo(p.x, p.y); g.closePath();
+  };
+  g.globalAlpha = h.ctl.target?.human ? 1 : 0.4; // 나를 노리는 공격은 또렷하게, 봇끼리의 공격은 옅게
+  g.fillStyle = '#dc2a5030'; shape(1); g.fill(); g.fillStyle = '#dc2a5098'; shape(k); g.fill();
+  g.strokeStyle = '#ff5a70'; g.lineWidth = 1.2; shape(1); g.stroke(); g.globalAlpha = 1;
+}
 
-function render(dt) {
-  const { g, w, h, cam } = View, p = World.player, t = World.time;
-  g.fillStyle = COLOR.ink; g.fillRect(0, 0, w, h);
+function shadow(g, o) {
+  if (o.z < 0 || Arena.edge(o.x, o.y) < 0) return;
+  const p = Cam.project(o.x, o.y), r = 13 - Math.min(6, o.z / 14);
+  g.fillStyle = '#0a061288'; g.beginPath(); g.ellipse(p.x, p.y, r, r * 0.5, 0, 0, TAU); g.fill();
+  if (o.slot) { g.strokeStyle = SLOTS[o.slot] + 'b0'; g.lineWidth = 1; g.stroke(); }
+}
 
-  const lights = [{ x: p.x + p.look.x * 10, y: p.y + p.look.y * 6, r: 92, color: COLOR.violet, glow: 0.07 }];
-  for (const l of Arena.lamps) lights.push({ x: l.x, y: l.y, r: 88 + (Math.sin(t * 7 + l.seed) > 0.6 ? 8 : 0), color: COLOR.violet, glow: 0.16 });
-  for (const l of FX.lights) { const k = 1 - l.t / l.dur; lights.push({ x: l.x, y: l.y, r: l.r * (0.45 + 0.55 * k), color: l.color, glow: l.glow * k }); }
-  Arena.draw(g, cam, lights, t);
-
-  if (FX.dark > 0.02) { g.globalAlpha = FX.dark * 0.6; g.fillStyle = '#07040f'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
-
-  FX.drawSprites(g, cam, 'ground');
-  for (const f of World.foes) if (f.drawGround) f.drawGround(g, cam);
-  for (const f of World.foes) if (!f.dead) shadow(g, f.x - cam.x, f.y - cam.y, 13 - Math.min(6, f.z / 20));
-  shadow(g, p.x - cam.x, p.y - cam.y, 14 - Math.min(6, p.z / 10));
-  FX.drawGhosts(g, cam);
-  FX.drawSprites(g, cam, 'under');
-
-  const items = [p, ...World.foes, ...FX.sprites.filter((s) => s.layer instanceof Actor).map((s) => ({ y: s.layer.y - 0.5, draw: () => FX.drawSprite(g, cam, s) })), ...FX.spikes.map((s) => ({ y: s.y, draw: () => FX.drawSpike(g, cam, s) })), ...Arena.lamps.map((l) => ({ y: l.y, draw: () => Arena.drawLamp(g, l, cam, t) }))];
-  items.sort((a, b) => a.y - b.y || (a === p) - (b === p)); // 같은 줄이면 플레이어가 앞
-  for (const it of items) it.draw(g, cam);
-
-  FX.drawSprites(g, cam, 'over');
-  FX.drawParts(g, cam);
-  for (const m of motes) {
-    const x = m.x + Math.sin(t * 0.3 + m.s) * 20 - cam.x * m.z, y = (((m.y - t * 7 * m.z + 340) % 680) + 680) % 680 - 340 - cam.y * m.z;
-    g.fillStyle = Math.sin(t * 1.7 + m.s) > 0.2 ? '#8b78c8' : '#4a3d74';
-    g.fillRect(Math.round(x), Math.round(y), 1, 1);
+const embers = Array.from({ length: 64 }, () => { const a = rand(TAU), r = rand(60, 340); return { x: Math.cos(a) * r, y: Math.sin(a) * r, h: rand(440), v: rand(14, 40), s: rand(TAU), hot: rand() < 0.6 }; });
+function drawEmbers(g, t) { // 낭떠러지 아래에서 올라오는 불티
+  for (const m of embers) {
+    const z = ((m.h + t * m.v) % 440) - 260, x = m.x + Math.sin(t * 0.6 + m.s) * 14, y = m.y + Math.cos(t * 0.5 + m.s) * 14;
+    if (z < 0 && (Arena.edge(x, y) > -6 || Cam.toView({ x, y }).y < 0)) continue;
+    const p = Cam.project(x, y, z); if (Math.sin(t * 3 + m.s) < -0.5) continue;
+    g.fillStyle = z > 60 ? '#6a4468' : m.hot ? '#ff9a4a' : '#dc2a50'; g.fillRect(snap(p.x), snap(p.y), 1, 1);
   }
+}
+
+function render() {
+  const { g, w, h } = View, t = World.time, menu = Game.mode === 'title' || Game.mode === 'select', heroes = menu ? [] : World.heroes;
+  g.setTransform(View.scale, 0, 0, View.scale, 0, 0); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  Arena.draw(g, t, FX.dark);
+
+  // 벼랑 너머로 떨어진 캐릭터는 바닥판에 가린다
+  const behind = heroes.filter((o) => o.state === 'fall' && Cam.toView(o).y < 0);
+  if (behind.length) { for (const o of behind) o.draw(g); Arena.erase(g); }
+
+  const low = View.lowG;
+  low.clearRect(0, 0, View.low.width, View.low.height); low.save(); Arena.clipFloor(low);
+  for (const o of heroes) if (o.tell) drawTell(low, o);
+  for (const o of heroes) if (o.exposed || ['down', 'getup', 'win'].includes(o.state) || (o.state === 'drop' && o.st > 0.25)) shadow(low, o);
+  for (const o of World.dummies) if (!o.dead) shadow(low, o);
+  low.restore(); g.drawImage(View.low, 0, 0);
+  g.save(); Arena.clipFloor(g); FX.drawSprites(g, 'ground'); g.restore();
+  FX.drawGhosts(g);
+  FX.drawSprites(g, 'under');
+
+  const items = [], add = (x, y, draw, back = 0, mask = true) => { const at = Cam.project(x, y); items.push({ d: at.d + back, at, draw, mask }); };
+  for (const o of [...heroes, ...World.dummies]) if (!behind.includes(o)) add(o.x, o.y, () => o.draw(g));
+  for (const s of FX.sprites) if (s.layer instanceof Actor) add(s.layer.x, s.layer.y, () => FX.drawSprite(g, s), 0.5);
+  const fire = Art.fx.flame.faces.S;
+  for (const f of Arena.map.flames) add(f.x, f.y, () => { const p = Cam.project(f.x, f.y, f.z), c = fire[((t / Art.fx.flame.dur + f.seed) % 1 * fire.length) | 0]; g.drawImage(c, snap(p.x) - c.ax, snap(p.y) - c.ay); }, 0, false);
+  items.sort((a, b) => b.d - a.d); // 먼 것부터
+  for (const it of items) { const cut = it.mask && Arena.hide(g, it.at); it.draw(); if (cut) g.restore(); }
+
+  FX.drawSprites(g, 'over');
+  FX.drawParts(g);
+  drawEmbers(g, t);
   g.drawImage(View.vignette, 0, 0);
   if (FX.flash > 0) { g.globalAlpha = FX.flash * 0.5; g.fillStyle = COLOR.moon; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
-  FX.drawTexts(g, cam);
+  FX.drawTexts(g);
 
-  if (Game.mode === 'play') Hud.draw(g, w, h, cam, dt);
-  if (Game.intro < 1) {
-    const L = Art.logo, s = w > 460 ? 4 : w > 330 ? 3 : 2, out = easeOut(Game.intro);
-    g.globalAlpha = 1 - out;
-    g.drawImage(L, Math.round(w / 2 - (L.width * s) / 2), Math.round(h * 0.15 - out * 16), L.width * s, L.height * s);
-    g.globalAlpha = 1;
+  if (Game.mode === 'play') {
+    Hud.draw(g, w, h);
+    if (Game.intro < 1) {
+      const k = Game.intro, go = k > 0.55, s = go ? 6 : 4;
+      if (!go || k < 0.8 || ((t * 30) | 0) & 1) drawText(g, go ? 'FIGHT!' : 'READY', w / 2, h * 0.3, go ? COLOR.ember : COLOR.white, { scale: s, align: 0.5 });
+    }
+  }
+  if (Game.mode === 'title') {
+    const L = Art.logo, s = Math.max(2, Math.min(7, Math.floor((w * 0.5) / L.width))), x = Math.round(w / 2 - (L.width * s) / 2), y = Math.round(h * 0.08);
+    g.globalAlpha = 0.5; g.drawImage(Art.logoShade, x + s, y + s, L.width * s, L.height * s); g.globalAlpha = 1;
+    g.drawImage(L, x, y, L.width * s, L.height * s);
   }
 }
 
@@ -133,35 +191,29 @@ function frame(now) {
   Game.acc = Settings.open ? 0 : Game.acc + dt;
   while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }
   if (!Settings.open) camera(dt);
-  render(Settings.open ? 0 : dt);
+  render();
+  if (Game.mode === 'select' && !Settings.open) Menu.tick(dt);
   requestAnimationFrame(frame);
 }
 
 async function boot() {
   View.canvas = document.getElementById('game');
   View.g = View.canvas.getContext('2d');
-  await loadArt(document.getElementById('sheet').getAttribute('src'));
-  Hud.init();
-  Arena.bake();
+  if (!GL.init(document.getElementById('scene'))) toast('이 브라우저에서는 3D 맵을 쓸 수 없어 간단한 바닥으로 보여 줍니다');
+  await loadArt();
+  Arena.load(MAPS[0]);
   resize();
   addEventListener('resize', resize);
-  resetArena();
-  World.player = new Player(0, 0);
   Settings.init();
+  Menu.init();
   bindPointer(View.canvas);
-  Input.onAny = () => {
-    Input.onAny = null;
-    Sound.unlock(); Sound.just();
-    Game.mode = 'play';
-    document.body.classList.add('play');
-    return true;
-  };
-  document.body.classList.add('ready');
+  Input.onAny = () => { Input.onAny = null; Sound.unlock(); Sound.just(); Game.select(); return true; };
+  document.body.classList.add('ready', 'title');
   requestAnimationFrame(frame);
 }
 
 boot().catch((err) => {
   document.getElementById('prompt').textContent = err.message;
-  document.body.classList.add('ready');
+  document.body.classList.add('ready', 'title');
   throw err;
 });

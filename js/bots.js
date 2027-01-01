@@ -1,0 +1,83 @@
+'use strict';
+// 봇: 상대를 고르고, 다가가고, 붉은 범위로 예고한 다음 공격한다. 벼랑 끝은 피해 다닌다.
+
+class Bot {
+  constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, facing: null, queue: new Map(), cd: rand(1.8, 3.4), target: null, think: 0, side: pick([-1, 1]), seen: null }); }
+  take(a) { return this.queue.delete(a); }
+  held() { return false; }
+  aim() { return null; }
+  press(a) { this.queue.set(a, 0.25); }
+
+  choose(h) { // 가까운 상대일수록 잘 고르고, 이미 둘이 노리는 상대는 피한다
+    let best = null, low = Infinity;
+    for (const f of World.heroes) {
+      if (f === h || f.dead || f.state === 'win') continue;
+      const crowd = World.heroes.filter((o) => o !== h && o.ctl.target === f).length, v = groundDist(h, f) * rand(0.7, 1.3) + crowd * 90;
+      if (v < low) { low = v; best = f; }
+    }
+    this.target = best;
+  }
+
+  update(dt, h) {
+    for (const [k, t] of this.queue) if (t - dt <= 0) this.queue.delete(k); else this.queue.set(k, t - dt);
+    this.cd -= dt;
+    if ((this.think -= dt) <= 0 || !this.target || this.target.dead) { this.think = rand(1.6, 3.4); this.side = pick([-1, 1]); this.choose(h); }
+    this.mv = { x: 0, y: 0, on: false }; this.run = false;
+    const T = this.target;
+    if (h.state !== 'free' || !T) return;
+    const dx = T.x - h.x, dy = T.y - h.y, d = Math.hypot(dx, dy) || 1, to = { x: dx / d, y: dy / d };
+
+    if (h.act) { // 맞혔으면 이어서 친다
+      if (h.name.startsWith('atk') && h.step < 4 && h.t > h.act.chain - 0.05 && World.time - h.landed < 0.35 && d < 70) { this.facing = to; h.turnTo(to); if (rand() < 0.5) this.press('attack'); }
+      return;
+    }
+    if (h.tell) { this.facing = to; return; }
+    this.facing = to;
+    if (this.evade(h)) return;
+
+    const ready = this.cd <= 0 && ['free', 'hurt'].includes(T.state) && T.safe < 0.2;
+    if (ready) { const plan = this.attack(h, T, d); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
+
+    // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
+    const want = ready || d > 130 ? 40 : 84, go = { x: 0, y: 0 };
+    const near = clamp((d - want) / 30, -1, 1);
+    go.x += to.x * near; go.y += to.y * near;
+    if (!ready) { go.x += -to.y * this.side * 0.6; go.y += to.x * this.side * 0.6; }
+    const e = Arena.edge(h.x, h.y), R = Math.hypot(h.x, h.y) || 1;
+    if (e < 54) { const k = ((54 - e) / 54) * 1.7; go.x -= (h.x / R) * k; go.y -= (h.y / R) * k; }
+    for (const p of Arena.map.posts) { // 기둥은 옆으로 돌아간다
+      const px = h.x - p.x, py = h.y - p.y, q = Math.hypot(px, py) || 1;
+      if (q < p.r + 32) { const s = Math.sign(px * go.y - py * go.x) || 1; go.x += (-py / q) * s * 0.9 + (px / q) * 0.6; go.y += (px / q) * s * 0.9 + (py / q) * 0.6; }
+    }
+    const l = Math.hypot(go.x, go.y);
+    if (l > 0.22) { this.mv = { x: go.x / l, y: go.y / l, on: true }; this.run = d > 150 && e > 30; if (d > 110) this.facing = this.mv; }
+  }
+
+  attack(h, T, d) {
+    const can = (s) => h.cd[s] <= 0 && h.mp >= h.kit.skills[s].mp, r = rand(), aligned = Math.abs(T.z) < 30;
+    if (!aligned) return null;
+    if (d < 74 && can('ult') && r < 0.3) return { name: 'ult', dur: 0.7 };
+    if (d < 64 && can('skill2') && r < 0.45) return { name: 'skill2', dur: 0.6 };
+    if (d > 62 && d < 165 && can('skill1') && r < 0.06) return { name: 'skill1', dur: 0.62 }; // 매 순간 고르므로 확률을 낮게 둔다
+    if (d < 52) return { name: 'attack', dur: 0.44 };
+    return null;
+  }
+
+  // 자기를 향한 공격이 막 나올 때 가끔 피한다. 벼랑 쪽으로는 피하지 않는다.
+  evade(h) {
+    if (h.dodgeCd > 0) return false;
+    for (const f of World.heroes) {
+      if (f === h || !f.act || f.name === 'dodge' || f.t > 0.12) continue;
+      const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 90 || (dx * f.look.x + dy * f.look.y) / d < 0.6) continue;
+      if (this.seen === f.from) return false;
+      this.seen = f.from; // 한 번의 공격에는 한 번만 생각한다
+      if (rand() > 0.16) return false;
+      const way = [-1, 1].map((s) => ({ x: (-dy / d) * s, y: (dx / d) * s })).sort((a, b) => Arena.edge(h.x + b.x * 70, h.y + b.y * 70) - Arena.edge(h.x + a.x * 70, h.y + a.y * 70))[0];
+      if (Arena.edge(h.x + way.x * 80, h.y + way.y * 80) < 24) return false;
+      this.mv = { ...way, on: true }; this.facing = way; this.press('dodge');
+      return true;
+    }
+    return false;
+  }
+}

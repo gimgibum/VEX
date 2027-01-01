@@ -2,13 +2,13 @@
 // 공용 도구: 수학, 도트 캔버스, 디더링, 도트 글꼴
 
 const TAU = Math.PI * 2;
-const DEPTH = 2 / 3; // 바닥을 비스듬히 내려다보는 비율. 세로 이동과 판정에 모두 쓴다.
+const DEPTH = 2 / 3; // 바닥에 누운 그림의 세로 비율. 위치와 판정은 바닥의 실제 거리로 계산한다.
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const pick = (list) => list[(Math.random() * list.length) | 0];
 const easeOut = (t) => 1 - (1 - t) ** 3;
-const groundDist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) / DEPTH);
+const groundDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const COLOR = {
   ink: '#0b0812', white: '#ffffff', moon: '#e6e8ff', silver: '#aeb2dc', slate: '#6a65a0', dusk: '#40366a',

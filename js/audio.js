@@ -3,7 +3,7 @@
 
 const Sound = {
   DEFAULT: { master: 0.7, sfx: 1 },
-  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false,
+  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false, near: 1, // near: 봇끼리 싸우는 소리는 작게 낸다
 
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -28,7 +28,7 @@ const Sound = {
   setVolume(v) { Object.assign(this, v); this.applyVolume(); }, // master, sfx: 0~1, muted
   env(vol, dur, at = 0) {
     const t = this.ctx.currentTime + at, g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(vol * this.near, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     g.connect(this.sfxBus);
     return [g, t];
@@ -60,6 +60,14 @@ const Sound = {
     this.hiss(big ? 1400 : 2400, 260, big ? 1.1 : 0.75, big ? 0.2 : 0.11, 0.7);
     this.tone('square', big ? 170 : 240, 50, big ? 0.6 : 0.3, big ? 0.2 : 0.09);
   },
+  punch(big) {
+    this.tone('sine', big ? 190 : 230, big ? 42 : 70, big ? 1.3 : 0.8, big ? 0.26 : 0.12);
+    this.hiss(big ? 1100 : 1700, 180, big ? 1 : 0.6, big ? 0.2 : 0.08, 0.6);
+  },
+  charge(t) { this.tone('triangle', 90, 420, 0.4, t); this.hiss(300, 2200, 0.3, t, 1.2); },
+  fall() { this.tone('triangle', 760, 110, 0.4, 0.9); this.hiss(1800, 300, 0.3, 0.9, 1); },
+  win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.4, i === 4 ? 0.7 : 0.24, i * 0.11)); },
+  lose() { [392, 330, 262].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.35, 0.34, i * 0.18)); },
   slam() { this.tone('sine', 150, 32, 1.4, 0.42); this.hiss(700, 90, 1.1, 0.36, 0.5); },
   jump() { this.hiss(700, 1900, 0.28, 0.12, 0.9); this.tone('triangle', 260, 420, 0.18, 0.1); },
   land() { this.hiss(900, 160, 0.45, 0.12, 0.6); this.tone('sine', 120, 50, 0.4, 0.1); },
@@ -70,6 +78,5 @@ const Sound = {
   warn() { this.tone('square', 520, 500, 0.14, 0.09); this.tone('square', 520, 500, 0.14, 0.09, 0.13); },
   hurt() { this.tone('square', 200, 70, 0.5, 0.22); this.hiss(900, 200, 0.7, 0.18); },
   crumble() { this.hiss(1600, 120, 0.9, 0.5, 0.6); this.tone('triangle', 220, 60, 0.5, 0.3); },
-  level() { [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.4, 0.28, i * 0.08)); },
   empty() { this.tone('square', 150, 120, 0.18, 0.08); },
 };

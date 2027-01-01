@@ -1,31 +1,7 @@
 'use strict';
-// 캐릭터 시트를 읽고, 이펙트와 소품은 코드로 그려서 굽는다.
-
-const PAL_MOON = [COLOR.white, COLOR.moon, COLOR.silver, COLOR.slate, COLOR.crimson];
-const PAL_BLOOD = ['#ffe3de', COLOR.ember, COLOR.crimson, COLOR.wine, COLOR.blood];
+// 캐릭터와 이펙트 시트를 읽고, 소품은 코드로 그려서 굽는다.
 
 const Art = {};
-
-/* 양끝이 뾰족한 직선 베기 */
-function bakeLine({ len, thick, angle = 0, frames = 7, pal = PAL_MOON }) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const w = Math.ceil(Math.abs(c) * len + Math.abs(s) * thick) + 6, h = Math.ceil(Math.abs(s) * len + Math.abs(c) * thick) + 6;
-  const list = [];
-  for (let n = 0; n < frames; n++) {
-    const p = n / (frames - 1), grow = Math.min(1, 0.6 + p * 2), t = thick * (1 - p) ** 1.3 + 0.7;
-    list.push(bake(w, h, (px, py) => {
-      const dx = px + 0.5 - w / 2, dy = py + 0.5 - h / 2;
-      const u = (dx * c + dy * s) / (len / 2), v = Math.abs(-dx * s + dy * c);
-      if (Math.abs(u) > grow) return null;
-      const half = (t / 2) * (1 - Math.abs(u / grow) ** 1.6);
-      if (v > half) return null;
-      if (p > 0.5 && bayer(px, py) < (p - 0.5) * 1.6) return null;
-      const d = v / half;
-      return d < 0.45 ? pal[0] : d < 0.7 ? pal[1] : d < 0.86 ? pal[2] : pal[4];
-    }));
-  }
-  return list;
-}
 
 /* 타격 순간의 뾰족한 섬광 */
 function bakeBurst(size, points, pal, frames = 5) {
@@ -73,22 +49,6 @@ function bakeDust(frames = 6) {
   });
 }
 
-/* 디더링된 타원 빛 웅덩이. 반지름 8 단위로 구워 두고 색을 입혀 쓴다. */
-const discCache = new Map();
-function disc(radius, color = COLOR.white) {
-  const r = clamp(Math.round(radius / 8), 1, 40) * 8, key = r + color;
-  let c = discCache.get(key);
-  if (!c) {
-    const h = Math.ceil((r * DEPTH) / 4) * 4;
-    c = bake(r * 2, h * 2, (x, y) => {
-      const v = 1 - Math.hypot((x + 0.5 - r) / r, (y + 0.5 - h) / h);
-      return v * 1.75 > bayer(x, y) ? color : null;
-    });
-    discCache.set(key, c);
-  }
-  return c;
-}
-
 /* 작은 붓: 도형 몇 개로 소품을 찍고 외곽선을 두른다. */
 function paint(w, h, fn) {
   const [c, g] = makeCanvas(w, h);
@@ -128,36 +88,25 @@ function bakeDummy(armor) {
   });
 }
 
-function bakeLamp() {
-  const iron = ['#6b6288', '#4a4268', '#332c4c'];
-  return paint(20, 58, (p) => {
-    p.rect(5, 53, 10, 3, iron[2]); p.rect(6, 52, 8, 1, iron[1]);
-    p.rect(9, 20, 2, 32, iron[1]); p.rect(9, 20, 1, 32, iron[0]);
-    p.rect(5, 18, 10, 2, iron[1]); p.rect(4, 5, 12, 1, iron[0]); p.rect(6, 3, 8, 2, iron[1]); p.rect(9, 1, 2, 2, iron[1]);
-    p.rect(5, 6, 1, 12, iron[1]); p.rect(14, 6, 1, 12, iron[2]);
-    p.rect(6, 6, 8, 12, '#2b2348');
-  });
-}
-
-const LOGO = [ // RUMBLE: X
-  '#########.....#####....####.####.......####.#########....#####.......###########..........#####....####',
-  '.###...####....###......##...####.....####...###...###....###.........###.....##...........####.....##.',
-  '.###....###....###......##...####.....####...###....###...###.........###......#............###....##..',
-  '.###....###....###......##...#####...#####...###....###...###.........###......#............####...#...',
-  '.###....###....###......##...#####...#####...###....###...###.........###...#.....###........###..##...',
-  '.###....###....###......##...##.###.##.###...###...###....###.........###...#.....###.........###.#....',
-  '.###...###.....###......##...##.###.##.###...########.....###.........###..##.....###.........####.....',
-  '.#######.......###......##...##..####..###...###...###....###.........#######..................###.....',
-  '.###.###.......###......##...##..####..###...###....###...###.........###..##.................#.###....',
-  '.###..###......###......##...##...##...###...###....####..###.........###...#................##.###....',
-  '.###..###......###......##...##...##...###...###....####..###.........###...#..#.............#...###...',
-  '.###...###.....###......##...##........###...###....####..###......#..###......#............##...####..',
-  '.###...###.....####....##....##........###...###....###...###......#..###......#..###......##.....###..',
-  '.###....###.....########.....##........###...###...####...###.....##..###.....##..###......##.....####.',
-  '#####...#####....#####......####......#####.##########...###########.###########..###.....####....#####',
+const LOGO = [ // VEX
+  '#####......####...###########...#####....####',
+  '.####.......##.....###.....##....####.....##.',
+  '..###.......#......###......#.....###.....#..',
+  '..####.....##......###......#.....####...##..',
+  '...###.....#.......###...#.........###...#...',
+  '...####...##.......###...#..........###.##...',
+  '....###...#........###..##..........####.....',
+  '....####.##........#######...........###.....',
+  '.....###.#.........###..##..........#####....',
+  '.....#####.........###...#..........#.###....',
+  '......###..........###...#..#......##.####...',
+  '......###..........###......#......#...###...',
+  '......###..........###......#.....##...####..',
+  '.......#...........###.....##....##.....###..',
+  '.......#..........###########...####....#####',
 ];
 function bakeLogo() {
-  return bake(LOGO[0].length, LOGO.length, (x, y) => (LOGO[y][x] !== '#' ? null : x >= 82 ? COLOR.crimson : y > 10 && bayer(x, y) < (y - 10) * 0.16 ? COLOR.silver : COLOR.moon));
+  return bake(LOGO[0].length, LOGO.length, (x, y) => (LOGO[y][x] !== '#' ? null : x >= 32 ? COLOR.crimson : y > 10 && bayer(x, y) < (y - 10) * 0.16 ? COLOR.silver : COLOR.moon));
 }
 
 function loadImage(src) {
@@ -187,41 +136,48 @@ async function loadEffects() {
   }));
 }
 
-async function loadArt(src) {
-  const img = await loadImage(src);
-  await loadEffects();
-  Art.sheet = img;
-  Art.noir = outlined(img, '#61558f');
-  Art.flash = silhouette(img, COLOR.white);
-  Art.ghost = silhouette(img, '#6d5cc4');
-  Art.ghostRed = silhouette(img, COLOR.crimson);
-  // 대련 상대: 같은 캐릭터를 붉은 그림자로 물들인다.
-  const [shade, g] = makeCanvas(img.width, img.height);
-  g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'source-atop';
-  g.globalAlpha = 0.62; g.fillStyle = '#5c1030'; g.fillRect(0, 0, shade.width, shade.height);
-  Art.shade = outlined(shade, '#e0385c');
+// 캐릭터 시트를 읽어 색을 바꾼 사본을 만든다. tone: base 본래 색, flash 흰 실루엣, ghost 와 ghostRed 잔상
+async function loadKit(kit) {
+  const img = await loadImage(kit.src);
+  kit.img = img; kit.tones = new Map();
+  kit.tone = (name) => {
+    let c = kit.tones.get(name);
+    if (!c) {
+      if (name === 'flash') c = silhouette(img, COLOR.white);
+      else if (name === 'ghost') c = silhouette(img, kit.ghost);
+      else if (name === 'ghostRed') c = silhouette(img, COLOR.crimson);
+      else if (name === 'base') c = outlined(img, kit.edge);
+      else { // #rrggbb: 봇끼리 헷갈리지 않도록 자리마다 다른 색을 옅게 입히고 테두리를 두른다
+        const [dyed, g] = makeCanvas(img.width, img.height);
+        g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.13; g.fillStyle = name; g.fillRect(0, 0, dyed.width, dyed.height);
+        c = outlined(dyed, name);
+      }
+      kit.tones.set(name, c);
+    }
+    return c;
+  };
+  for (const t of ['base', 'flash', 'ghost', 'ghostRed']) kit.tone(t);
+}
 
-  Art.redline = bakeLine({ len: 190, thick: 13, pal: PAL_BLOOD });
+async function loadArt() {
+  await Promise.all([loadEffects(), ...Object.values(CHARS).map(loadKit)]);
   Art.bursts = [0, 1, 2].map(() => bakeBurst(20, 9, [COLOR.white, COLOR.moon, COLOR.violet]));
   Art.bigBurst = bakeBurst(34, 12, [COLOR.white, COLOR.moon, COLOR.crimson], 6);
-  Art.redBurst = bakeBurst(22, 9, ['#ffe3de', COLOR.ember, COLOR.crimson]);
   Art.shock = bakeRing(72, 15, [COLOR.white, COLOR.silver, COLOR.crimson]);
   Art.dust = [0, 1, 2].map(() => bakeDust());
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
-  Art.lamp = bakeLamp();
-  Art.logo = bakeLogo();
+  Art.logo = bakeLogo(); Art.logoShade = silhouette(Art.logo, COLOR.ink);
 }
 
-// 캐릭터 한 프레임. (x, y)는 발밑 자리, 프레임 위치는 js/sprites.js 에 있다.
-function drawFrame(g, sheet, pose, x, y, dir, { squash = 1, alpha = 1 } = {}) {
-  const [sx, sy, sw, sh, ax, ay] = SPRITES[pose], w = Math.round(sw * (2 - squash)), h = Math.round(sh * squash);
+// 캐릭터 한 프레임. (x, y)는 화면에서 발이 닿는 도트 자리. 프레임 위치는 js/sprites.js 와 js/fighter.js 에 있다.
+function drawFrame(g, kit, tone, pose, x, y, dir, { squash = 1, alpha = 1 } = {}) {
+  const [sx, sy, sw, sh, ax, ay] = kit.sprites[pose], w = Math.round(sw * (2 - squash)), h = Math.round(sh * squash);
   g.save();
   g.globalAlpha = alpha;
-  g.translate(Math.round(x), Math.round(y));
+  g.translate(snap(x), snap(y));
   if (dir < 0) g.scale(-1, 1);
-  g.drawImage(sheet, sx, sy, sw, sh, -Math.round((ax * w) / sw), -Math.round((ay * h) / sh), w, h);
+  g.drawImage(kit.tone(tone), sx, sy, sw, sh, -Math.round((ax * w) / sw), -Math.round((ay * h) / sh), w, h);
   g.restore();
 }

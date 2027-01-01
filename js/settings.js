@@ -65,8 +65,8 @@ const Settings = {
     }
     for (const el of document.querySelectorAll('#slots kbd')) el.textContent = Keys.show(el.dataset.for) + ({ attack: ' / 클릭', dodge: ' / 우클릭' }[el.dataset.for] || '');
     const move = ['up', 'left', 'down', 'right'].map((a) => Keys.show(a));
-    const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['달리기', Keys.show('run') + ' 누르고 이동'],
-      ...['spar', 'reset', 'full', 'mute', 'help'].map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
+    const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['달리기', Keys.show('run') + ' 누르고 이동'], ['화면 돌리기', Keys.show('camL') + ' ' + Keys.show('camR')],
+      ...(World.training ? ['spar'] : []).concat('reset', 'full', 'mute', 'help').map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
     document.getElementById('help').replaceChildren(...rows.map(([name, key]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = key; row.append(dt, dd);
@@ -95,6 +95,7 @@ const Settings = {
       this.save(); this.refresh(); this.say('소리와 키를 기본값으로 되돌렸습니다');
     });
     document.getElementById('resume').addEventListener('click', () => this.hide());
+    document.getElementById('leave').addEventListener('click', () => { this.hide(); Game.select(); });
     document.getElementById('gear').addEventListener('click', () => this.show());
     this.box.addEventListener('keydown', (e) => this.capture(e));
     this.box.addEventListener('keyup', (e) => this.capture(e));
