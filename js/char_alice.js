@@ -7,6 +7,12 @@ castKit({
   id: 'alice', name: '앨리스', job: '마술사 · 마법 카드', about: '카드를 던지고, 돌려받고, 몸에 두릅니다. 바닥에 함정도 깔아 둡니다.',
   edge: '#b07a92', ghost: '#e2528e', glow: '#ff90be', sparks: ALICE_COLORS, cadence: [3.6, 5.4],
   names: { attack: '카드', skill1: '돌아오는 카드', skill2: '카드 호위', skill3: '카드 함정', ult: '와일드 카드', dodge: '회피' },
+  tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
+    skill1: '카드 다섯 장을 부채꼴로 던집니다. 상대를 뚫고 갔다가 손으로 돌아오며 한 번 더 벱니다.',
+    skill2: '카드 여섯 장이 3초 동안 몸 둘레를 돌며 닿는 상대를 베고, 끝나면 사방으로 날아갑니다.',
+    skill3: '앞쪽 바닥에 마법진을 깝니다. 0.5초 뒤 카드가 솟구쳐 그 위에 있는 상대를 높이 띄웁니다.',
+    ult: '카드를 두 겹으로 돌리며 별을 쏟아내고, 마지막에 빛기둥을 세워 둘레를 날립니다.',
+  },
   skills: { skill1: { mp: 20, cd: 4 }, skill2: { mp: 30, cd: 11 }, skill3: { mp: 30, cd: 8 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 180, w: 13 }, skill1: { fan: 36, x1: 150 }, skill2: { r: 52 }, skill3: { at: 84, r: 50 }, ult: { r: 128 } },
   range: 110,

@@ -11,6 +11,12 @@ castKit({
   id: 'eva', name: '이브', job: '술사 · 마력 채찍', about: '긴 채찍으로 거리를 두고 싸웁니다. 멀리 있는 상대를 끌어오고, 묶고, 마력진에 가둡니다.',
   edge: '#7f6aa8', ghost: '#6d3cea', glow: '#a274ff', sparks: EVA_COLORS, cadence: [3.6, 5.4],
   names: { attack: '채찍', skill1: '낚아채기', skill2: '휘감기', skill3: '마력진', ult: '채찍 폭풍', dodge: '회피' },
+  tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
+    skill1: '채찍을 멀리 뻗어, 맞은 상대를 코앞까지 끌어옵니다.',
+    skill2: '채찍을 둘레로 휘둘러 상대를 끌어당긴 다음 잠시 묶어 둡니다.',
+    skill3: '앞쪽 바닥에 3.5초 동안 마법진을 펼칩니다. 안에 있는 상대는 느려지고 계속 피해를 입습니다.',
+    ult: '사방을 채찍으로 쉴 새 없이 후려친 다음, 여덟 갈래로 한꺼번에 내리쳐 날립니다.',
+  },
   skills: { skill1: { mp: 20, cd: 5 }, skill2: { mp: 30, cd: 9 }, skill3: { mp: 35, cd: 11 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 92, w: 14 }, skill1: { x0: 0, x1: 172, w: 15 }, skill2: { r: 84 }, skill3: { at: 90, r: 56 }, ult: { r: 128 } },
   range: 78,

@@ -37,8 +37,12 @@ body {
 #picked small { margin-left: 12px; font-size: 13px; color: #ff9aa2; }
 #picked p { min-height: 40px; margin-top: 4px; word-break: keep-all; }
 #picked ul { display: flex; gap: 8px; padding: 0; list-style: none; }
-#picked li { width: 88px; font-size: 12px; text-align: center; color: #fff; white-space: nowrap; }
+#picked li { width: 88px; }
+#picked li button { width: 100%; padding: 0 0 3px; font: inherit; font-size: 12px; text-align: center; color: #fff; white-space: nowrap; cursor: pointer; background: none; border: 0; }
 #picked li canvas { display: block; width: 84px; height: 60px; margin: 0 auto 4px; image-rendering: pixelated; border: 1px solid #55516a; }
+#picked li button:hover canvas { border-color: #a9a6c2; }
+#picked li [aria-pressed='true'] { color: #ff9aa2; }
+#picked li [aria-pressed='true'] canvas { border-color: #e6e8ff; box-shadow: 0 0 0 1px #e6e8ff, 0 3px 0 1px #dc2a50; }
 #cards { display: grid; grid-template-columns: repeat(8, 102px); gap: 9px; }
 .char { padding: 0 0 5px; font: inherit; color: #cbc9d8; cursor: pointer; background: #17111ee0; border: 2px solid #55516a; border-bottom-color: #6f2a40; transition: transform .12s; }
 .char canvas { display: block; width: 88px; height: 72px; margin: 0 auto; image-rendering: pixelated; opacity: .7; }
@@ -61,10 +65,11 @@ body {
   #select > p { font-size: 12px; line-height: 1.4; }
   #picked { flex-direction: column; align-items: stretch; gap: 8px; padding: 9px 12px; }
   #picked strong { font-size: 20px; }
-  #picked p { min-height: 0; margin-top: 2px; }
+  #picked p { margin-top: 2px; }
   #picked ul { justify-content: space-between; gap: 4px; }
-  #picked li { width: 76px; font-size: 11px; }
-  #picked li canvas { width: 63px; height: 45px; margin-bottom: 2px; }
+  #picked li { width: 76px; }
+  #picked li button { font-size: 11px; }
+  #picked li canvas { width: 63px; height: 45px; margin-bottom: 5px; }
   #cards { gap: 6px; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .char { padding-bottom: 2px; }
   .char canvas { width: 66px; height: 54px; }

@@ -202,6 +202,11 @@ CHARS.noir = {
   id: 'noir', name: 'Noir', job: '쌍단검 암살자', about: '빠르게 파고들어 베고, 등 뒤를 노리면 반드시 치명타가 됩니다.',
   src: 'assets/sprites/noir.png', sprites: SPRITES, edge: '#61558f', ghost: '#6d5cc4',
   names: { attack: '쌍단검', skill1: '월영섬', skill2: '흑야', ult: '혈월', dodge: '회피' },
+  tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
+    skill1: '앞으로 순식간에 파고들며 지나온 길을 벱니다. 맞은 상대에게는 칼자국이 네 번 더 터집니다.',
+    skill2: '빠르게 돌며 둘레의 상대를 끌어들이고, 마지막에 바라보는 쪽으로 크게 베어 날립니다.',
+    ult: '앞으로 파고들어 둘레를 몰아치듯 벤 다음, 붉은 기둥을 터뜨려 모두 날려 보냅니다.',
+  },
   icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], ult: ['icon_ult'], dodge: ['icon_dodge'] },
   skills: { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 62, w: 20 }, skill1: { x0: 0, x1: 222, w: 22 }, skill2: { r: 78 }, ult: { r: 140 } },

@@ -21,6 +21,12 @@ castKit({
   id: 'nix', name: '닉스', job: '현상금 사냥꾼 · 쌍 블래스터', about: '멀리서 에너지 탄을 쏩니다. 물러나면서도 쏠 수 있지만 한 발 한 발은 약합니다.',
   edge: '#9a7ab4', ghost: '#b82ce4', glow: '#ff62f0', sparks: NIX_COLORS, cadence: [3.6, 5.6],
   names: { attack: '사격', skill1: '부채 사격', skill2: '후퇴 사격', skill3: '방벽', ult: '전탄 발사', dodge: '회피' },
+  tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
+    skill1: '에너지 탄 다섯 발을 부채꼴로 쏘고 반동으로 물러납니다. 가까이에서 쏠수록 여러 발이 맞습니다.',
+    skill2: '뒤로 미끄러지면서 다섯 발을 연달아 쏘고, 마지막에 큰 탄을 날립니다.',
+    skill3: '1.7초 동안 방벽을 둘러 공격을 막습니다. 날아오는 것은 지우고, 다가온 상대는 밀어냅니다.',
+    ult: '제자리에서 돌며 사방으로 탄을 쏟아낸 다음, 모은 힘을 터뜨려 둘레를 날립니다.',
+  },
   skills: { skill1: { mp: 20, cd: 4 }, skill2: { mp: 25, cd: 6 }, skill3: { mp: 30, cd: 12 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 210, w: 12 }, skill1: { fan: 32, x1: 190 }, skill2: { x0: 0, x1: 200, w: 18 }, skill3: { r: 56 }, ult: { r: 190 } },
   range: 130, // 봇이 지키려는 거리
@@ -36,12 +42,12 @@ castKit({
     airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.06, 'basic', 1, 2], [0.06, 0.42, 'skill1', 3, 5]], sway: KICK, cues: [[0, (p) => { p.vz = Math.max(p.vz, 120); }], ...[0.07, 0.14, 0.21].map((t, i) => [t, (p) => bolt(p, { deg: [0, -12, 12][i], mult: 0.5, life: 0.34 })])] },
     dodge: SLIP,
     skill1: {
-      dur: 0.6, chain: 0.42, free: 0.46, ...beat('skill1', 0.18, 0.6, 'shot'),
+      back: true, dur: 0.6, chain: 0.42, free: 0.46, ...beat('skill1', 0.18, 0.6, 'shot'),
       cues: [[0, (p) => { Sound.charge(0.16); FX.light(p.x, p.y, 120, '#ff62f0', 0.2, 0.35); }], [0.18, (p) => { p.push(-190); FX.dust(p.x, p.y, 3); p.jolt(3); for (const d of [-30, -15, 0, 15, 30]) bolt(p, { deg: d, mult: 0.9, kb: 120, life: 0.34, gain: 0 }); }]],
     },
     // 후퇴 사격: 미끄러져 물러나며 연달아 쏜다
     skill2: {
-      dur: 0.86, chain: 0.66, free: 0.7, pass: true, glide: [0.06, 0.5, -110], seq: [[0, 0.06, 'skill2', 1, 2], [0.06, 0.62, 'skill2', 3, 5], [0.62, 0.86, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.06, -7, 5, 0, 0], [0.3, -8, 6, 0, 0], [0.5, -7, 5, 0, 0], [0.56, -11, 2, 0, -5], [0.86, 0, 0, 0, 0]],
+      back: true, dur: 0.86, chain: 0.66, free: 0.7, pass: true, glide: [0.06, 0.5, -110], seq: [[0, 0.06, 'skill2', 1, 2], [0.06, 0.62, 'skill2', 3, 5], [0.62, 0.86, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.06, -7, 5, 0, 0], [0.3, -8, 6, 0, 0], [0.5, -7, 5, 0, 0], [0.56, -11, 2, 0, -5], [0.86, 0, 0, 0, 0]],
       cues: [[0.02, (p) => { p.safe = 0.3; FX.play('smoke', p.x, p.y, { layer: 'under' }); FX.dust(p.x, p.y, 3); Sound.dodge(); }], ...[0.1, 0.18, 0.26, 0.34, 0.42].map((t, i) => [t, (p) => { bolt(p, { side: i & 1 ? 5 : -5, mult: 0.62, kb: 50, gain: 0 }); FX.dust(p.x, p.y); }]), [0.54, (p) => orb(p, { mult: 1.5 })]],
     },
     // 방벽: 둘레의 상대와 날아오는 것을 밀어낸다
