@@ -97,22 +97,23 @@ function loadImage(src) {
   });
 }
 
-// 이펙트 시트를 방향별, 프레임별 캔버스로 나눈다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
+// 이펙트 시트는 한 장씩 그대로 두고, 프레임마다 시트에서의 자리만 적어 둔다. 기준점(ax, ay)은 이펙트가 놓일 발밑 자리다.
 async function loadEffects() {
   Art.fx = {};
   await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {
-    const img = await loadImage(e.src), faces = {};
+    const sheet = { img: await loadImage(e.src), faces: {}, dur: e.n / e.fps, canvas: null, get src() { return (this.canvas ||= copied(this.img)); } };
     for (const face in e.faces) {
       const [top, w, h, ax, ay, cols] = e.faces[face];
-      faces[face] = Array.from({ length: e.n }, (_, i) => {
-        const [c, g] = makeCanvas(w, h);
-        g.drawImage(img, -(i % cols) * w, -top - Math.floor(i / cols) * h);
-        c.ax = ax; c.ay = ay;
-        return c;
-      });
+      sheet.faces[face] = Array.from({ length: e.n }, (_, i) => ({ sheet, sx: (i % cols) * w, sy: top + Math.floor(i / cols) * h, width: w, height: h, ax, ay }));
     }
-    Art.fx[name] = { faces, dur: e.n / e.fps };
+    Art.fx[name] = sheet;
   }));
+}
+const copied = (img) => { const [c, g] = makeCanvas(img.width, img.height); g.drawImage(img, 0, 0); return c; };
+// 이펙트 한 프레임이나 구워 둔 그림을 기준점이 (x, y)에 오도록 그린다
+function drawPart(g, c, x, y) {
+  const ax = c.ax ?? c.width >> 1, ay = c.ay ?? c.height >> 1;
+  if (c.sheet) g.drawImage(c.sheet.src, c.sx, c.sy, c.width, c.height, x - ax, y - ay, c.width, c.height); else g.drawImage(c, x - ax, y - ay);
 }
 
 // 캐릭터 시트를 읽어 색을 바꾼 사본을 만든다. tone: base 본래 색, flash 흰 실루엣, ghost 와 ghostRed 잔상
@@ -135,7 +136,14 @@ async function loadKit(kit) {
     }
     return c;
   };
-  for (const t of ['base', 'flash', 'ghost', 'ghostRed']) kit.tone(t);
+  kit.tone('base');
+}
+// 이번 판에 나오는 캐릭터의 그림만 미리 만들어 두고, 나머지는 메모리에서 내린다
+function prepare(heroes) {
+  const ids = new Set(heroes.map((h) => h.kit.id));
+  for (const kit of Object.values(CHARS)) if (!ids.has(kit.id)) for (const t of [...kit.tones.keys()]) if (t !== 'base') kit.tones.delete(t);
+  for (const h of heroes) for (const t of ['flash', 'ghost', h.tone, ...(h.human ? [] : ['#ff2a48'])]) h.kit.tone(t);
+  for (const [name, e] of Object.entries(Art.fx)) { const who = name.split('_'); if (who.length < 2 || ids.has(who[0])) e.src; else e.canvas = null; }
 }
 
 async function loadArt() {
@@ -147,16 +155,27 @@ async function loadArt() {
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
-  Art.logo = await loadImage('assets/logo.png');
+  Art.logo = await loadImage('assets/logo.png'); Art.icons = await loadImage('assets/sprites/icons.png');
 }
 
-// 캐릭터 한 프레임. (x, y)는 화면에서 발이 닿는 도트 자리. 프레임 위치는 js/sprites.js 와 js/fighter.js 에 있다.
-function drawFrame(g, kit, tone, pose, x, y, dir, { squash = 1, alpha = 1 } = {}) {
-  const [sx, sy, sw, sh, ax, ay] = kit.sprites[pose], w = Math.round(sw * (2 - squash)), h = Math.round(sh * squash);
+// 캐릭터 한 프레임. (x, y)는 화면에서 발이 닿는 도트 자리. 프레임 위치는 js/sprites.js 와 js/cast.js 에 있다.
+// bend: 몸을 도트 단위로 기울이고 낮춘다. lean 머리가 옆으로 가는 도트 수, drop 윗몸이 내려앉는 도트 수, x 와 up 은 몸 전체를 옮길 거리
+function drawFrame(g, kit, tone, pose, x, y, dir, { alpha = 1, bend = null } = {}) {
+  const [sx, sy, sw, sh, ax, ay] = kit.sprites[pose], img = kit.tone(tone);
   g.save();
   g.globalAlpha = alpha;
-  g.translate(snap(x), snap(y));
-  if (dir < 0) g.scale(-1, 1);
-  g.drawImage(kit.tone(tone), sx, sy, sw, sh, -Math.round((ax * w) / sw), -Math.round((ay * h) / sh), w, h);
+  g.translate(snap(x + (bend ? bend.x : 0)), snap(y - (bend ? bend.up : 0)));
+  if (dir < 0 && !kit.sided) g.scale(-1, 1); // sided: 왼쪽을 보는 그림이 따로 있다
+  if (!bend || (!bend.lean && !bend.drop)) g.drawImage(img, sx, sy, sw, sh, -ax, -ay, sw, sh);
+  else {
+    const knee = Math.max(0, ay - 15), part = (from, to, down) => { // 같은 만큼 밀리는 줄끼리 묶어서 그린다
+      for (let a = from; a < to;) {
+        const move = (r) => Math.round((bend.lean * clamp(ay - r, 0, 56)) / 46), m = move(a); let b = a + 1;
+        while (b < to && move(b) === m) b++;
+        g.drawImage(img, sx, sy + a, sw, b - a, m - ax, a - ay + down, sw, b - a); a = b;
+      }
+    };
+    part(knee, sh, 0); part(0, knee, snap(bend.drop));
+  }
   g.restore();
 }

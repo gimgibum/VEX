@@ -28,20 +28,21 @@ class Bot {
     const dx = T.x - h.x, dy = T.y - h.y, d = Math.hypot(dx, dy) || 1, to = { x: dx / d, y: dy / d };
 
     if (h.act) { // 맞혔으면 이어서 친다
-      if (h.name.startsWith('atk') && h.step < 4 && h.t > h.act.chain - 0.05 && World.time - h.landed < 0.35 && d < 70) { this.facing = to; h.turnTo(to); if (rand() < 0.5) this.press('attack'); }
+      if (h.name.startsWith('atk') && h.step < 4 && h.t > h.act.chain - 0.05 && World.time - h.landed < 0.45 && d < (h.kit.range ? 190 : 70)) { this.facing = to; h.turnTo(to); if (rand() < 0.5) this.press('attack'); }
       return;
     }
     if (h.tell) { this.facing = to; return; }
     this.facing = to;
     if (this.evade(h)) return;
 
-    const ready = this.cd <= 0 && ['free', 'hurt'].includes(T.state) && T.safe < 0.2;
-    if (ready) { const plan = this.attack(h, T, d); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
+    const off = this.drift(to, d), ready = this.cd <= 0 && ['free', 'hurt'].includes(T.state) && T.safe < 0.2;
+    if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
-    const want = ready || d > 130 ? 40 : 84, go = { x: 0, y: 0 };
+    const far = h.kit.range, want = far ? (ready ? far * 0.85 : far) : ready || d > 130 ? 40 : 84, go = { x: 0, y: 0 };
     const near = clamp((d - want) / 30, -1, 1);
     go.x += to.x * near; go.y += to.y * near;
+    if (ready && far && Math.abs(off) > 6) { const k = Math.sign(off) * 0.9; go.x += to.y * k; go.y -= to.x * k; } // 멀리서 쏘는 캐릭터는 쏠 줄에 맞춰 선다
     if (!ready) { go.x += -to.y * this.side * 0.6; go.y += to.x * this.side * 0.6; }
     const e = Arena.edge(h.x, h.y), R = Math.hypot(h.x, h.y) || 1;
     if (e < 54) { const k = ((54 - e) / 54) * 1.7; go.x -= (h.x / R) * k; go.y -= (h.y / R) * k; }
@@ -53,13 +54,19 @@ class Bot {
     if (l > 0.22) { this.mv = { x: go.x / l, y: go.y / l, on: true }; this.run = d > 150 && e > 30; if (d > 110) this.facing = this.mv; }
   }
 
-  attack(h, T, d) {
-    const can = (s) => h.cd[s] <= 0 && h.mp >= h.kit.skills[s].mp, r = rand(), aligned = Math.abs(T.z) < 30;
-    if (!aligned) return null;
-    if (d < 74 && can('ult') && r < 0.3) return { name: 'ult', dur: 0.7 };
-    if (d < 64 && can('skill2') && r < 0.45) return { name: 'skill2', dur: 0.6 };
-    if (d > 62 && d < 165 && can('skill1') && r < 0.06) return { name: 'skill1', dur: 0.62 }; // 매 순간 고르므로 확률을 낮게 둔다
-    if (d < 52) return { name: 'attack', dur: 0.44 };
+  // 상대가 여덟 방향 가운데 가장 가까운 쪽에서 옆으로 얼마나 벗어나 있는지. 부호는 돌아야 할 쪽
+  drift(to, d) {
+    const v = Cam.toView(to), a = Math.atan2(v.y, v.x), q = Math.round(a / (TAU / 8)) * (TAU / 8);
+    return d * Math.sin(q - a);
+  }
+  // kit.ai: [기술, 가까운 쪽, 먼 쪽, 쓸 확률, 예고 시간, 옆으로 벗어나도 되는 거리]. 위에서부터 고른다. 매 순간 고르므로 먼 거리 기술은 확률을 낮게 둔다
+  attack(h, T, d, off) {
+    if (Math.abs(T.z) > 30) return null;
+    for (const [name, near, far, p, dur, wide = 99] of h.kit.ai) {
+      const def = h.kit.skills[name];
+      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp)) || rand() > p) continue;
+      return { name, dur };
+    }
     return null;
   }
 

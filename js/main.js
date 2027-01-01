@@ -11,21 +11,22 @@ const Game = {
     document.body.classList.toggle('training', World.training);
     Input.buffer.clear();
   },
-  select() { FX.clear(); World.heroes = []; World.dummies = []; World.player = null; World.training = false; this.end = null; this.go('select'); },
+  select() { FX.clear(); World.heroes = []; World.shots = []; World.zones = []; World.dummies = []; World.player = null; World.training = false; World.slow = World.stop = 0; this.end = null; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); },
 
   start(training) {
-    const map = Arena.map, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = [...kits.filter((k) => k !== mine), mine];
-    Sound.unlock(); Sound.just(); FX.clear();
-    Object.assign(World, { training, heroes: [], dummies: [], slow: 0, stop: 0, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
+    const map = Arena.map, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
+    Sound.quiet = false; Sound.unlock(); Sound.just(); FX.clear();
+    Object.assign(World, { training, heroes: [], dummies: [], shots: [], zones: [], slow: 0, stop: 0, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
     Cam.yaw = Cam.yawTo = 0; Cam.refresh();
     World.player = new Hero(mine, 0, new Human(), training ? [-70, 20] : map.spawns[0]); World.heroes.push(World.player);
     if (training) World.dummies = [new Dummy(40, 20), new Dummy(96, -58), new Dummy(120, 40, true), new Dummy(20, -110), new Dummy(-20, 120)];
     else for (let i = 1; i < 4; i++) World.heroes.push(new Hero(rest[(i - 1) % rest.length], i, new Bot(), map.spawns[i]));
     if (!training) for (const h of World.heroes) { h.to('drop'); h.st = -0.35 - h.slot * 0.18; FX.after(0.35 + h.slot * 0.18, () => { FX.play('drop', h.x, h.y + 1); FX.light(h.x, h.y, 160, SLOTS[h.slot], 0.5, 0.5); }); }
     this.intro = training ? 1 : 0; this.end = null; this.spot = { x: World.player.x, y: World.player.y };
+    prepare(World.heroes);
     Hud.init(mine);
     this.go('play');
-    if (training) toast('훈련장입니다. ' + Keys.show('spar') + ' 키로 대련 상대를 부를 수 있습니다');
+    if (training) toast('훈련장입니다. ' + (document.body.classList.contains('touch') ? '대련 버튼으로' : Keys.show('spar') + ' 키로') + ' 대련 상대를 부를 수 있습니다');
   },
   // 목숨을 모두 잃었을 때
   fighterOut(h) {
@@ -53,6 +54,8 @@ function resize() {
   });
 }
 
+const shuffled = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+
 let toastTimer = 0;
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -64,7 +67,7 @@ function toast(msg) {
 function toggleSpar() {
   const p = World.player, on = World.heroes.length > 1;
   if (on) World.heroes = [p];
-  else { const kits = Object.values(CHARS), h = new Hero(kits.find((k) => k !== p.kit) || p.kit, 1, new Bot(), [0, 0]); World.heroes.push(h); h.revive(); }
+  else { const kits = Object.values(CHARS), h = new Hero(pick(kits.filter((k) => k !== p.kit)), 1, new Bot(), [0, 0]); World.heroes.push(h); prepare(World.heroes); h.revive(); }
   toast(on ? '대련 종료' : '대련 시작. 붉은 범위가 다 차는 순간 회피하세요');
 }
 
@@ -73,7 +76,10 @@ function update(dt) {
   const play = Game.mode === 'play';
   if (Input.take('mute')) { Sound.setVolume({ muted: !Sound.muted }); Settings.save(); toast(Sound.muted ? '소리 끔' : '소리 켬'); }
   if (Input.take('full')) toggleFullscreen().catch(() => toast('이 화면에서는 전체 화면을 쓸 수 없습니다'));
-  if (Game.mode === 'title' || Game.mode === 'select') { FX.update(dt); return; }
+  if (Game.mode === 'title' || Game.mode === 'select') {
+    Sound.quiet = Game.mode === 'select'; if (Sound.quiet) World.update(dt); // 선택 화면의 시범은 소리 없이 보여 준다
+    FX.update(dt); Sound.quiet = false; return;
+  }
 
   if (play) {
     Game.intro = Math.min(1, Game.intro + dt / 1.9);
@@ -91,8 +97,14 @@ function update(dt) {
 }
 
 function camera(dt) {
-  if (Game.mode === 'title' || Game.mode === 'select') { // 투기장을 천천히 돌며 비춘다
-    Object.assign(Cam, { yaw: World.time * 0.07 + 0.3, pitch: 0.4, zoom: Math.max(0.74, Math.min(1, View.w / 900)), x: 0, y: 0, z: 36, lift: View.h * (Game.mode === 'title' ? 0.16 : -0.1) });
+  if (Game.mode === 'title') { // 투기장을 천천히 돌며 비춘다
+    Object.assign(Cam, { yaw: World.time * 0.07 + 0.3, pitch: 0.4, zoom: Math.max(0.74, Math.min(1, View.w / 900)), x: 0, y: 0, z: 36, lift: View.h * 0.16 });
+    Cam.refresh(); return;
+  }
+  if (Game.mode === 'select') { // 시범을 보이는 캐릭터를 메뉴에 가리지 않는 자리에 비춘다
+    const h = World.heroes[0], side = View.w > View.h * 1.5 && innerHeight < 560, at = side ? Cam.toWorld(View.w * 0.25, 0) : { x: 0, y: 0 }, q = 1 - Math.exp(-dt * 4);
+    Game.mx = lerp(Game.mx ?? 0, h.x, q); Game.my = lerp(Game.my ?? 0, h.y, q);
+    Object.assign(Cam, { pitch: 0.5, zoom: 1, x: Game.mx + at.x, y: Game.my + at.y, z: 24, lift: View.h * (side ? 0.08 : View.h > View.w ? -0.25 : -0.2) });
     Cam.refresh(); return;
   }
   const p = World.player, k = 1 - Math.exp(-dt * 5), s = FX.shake, tall = View.h > View.w;
@@ -107,10 +119,11 @@ function camera(dt) {
 
 // 봇이 때릴 자리. 다 차면 공격이 나온다
 function drawTell(g, h) {
-  const { reach: r, t, dur } = h.tell, k = clamp(t / dur, 0, 1), v = h.look, at = (a, b) => Cam.project(h.x + v.x * a - v.y * b, h.y + v.y * a + v.x * b);
+  const { reach: r, t, dur } = h.tell, k = clamp(t / dur, 0, 1), v = h.look, o = h.ahead(r.at || 0), at = (a, b) => Cam.project(h.x + v.x * a - v.y * b, h.y + v.y * a + v.x * b);
   const shape = (q) => {
     const pts = [];
-    if (r.r) for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; pts.push(Cam.project(h.x + Math.cos(a) * r.r * q, h.y + Math.sin(a) * r.r * q)); }
+    if (r.r) for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; pts.push(Cam.project(o.x + Math.cos(a) * r.r * q, o.y + Math.sin(a) * r.r * q)); }
+    else if (r.fan) { pts.push(at(0, 0)); for (let i = -6; i <= 6; i++) { const u = tilted(v, (i / 6) * r.fan); pts.push(Cam.project(h.x + u.x * r.x1 * q, h.y + u.y * r.x1 * q)); } }
     else { const x1 = lerp(r.x0, r.x1, q), c = Math.min(r.w, (x1 - r.x0) / 2); pts.push(at(r.x0, -r.w), at(x1 - c * 0.6, -r.w), at(x1, -r.w * 0.4), at(x1, r.w * 0.4), at(x1 - c * 0.6, r.w), at(r.x0, r.w)); }
     g.beginPath(); for (const p of pts) g.lineTo(p.x, p.y); g.closePath();
   };
@@ -137,7 +150,7 @@ function drawEmbers(g, t) { // 낭떠러지 아래에서 올라오는 불티
 }
 
 function render() {
-  const { g, w, h } = View, t = World.time, menu = Game.mode === 'title' || Game.mode === 'select', heroes = menu ? [] : World.heroes;
+  const { g, w, h } = View, t = World.time, menu = Game.mode === 'title', heroes = menu ? [] : World.heroes;
   g.setTransform(View.scale, 0, 0, View.scale, 0, 0); g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, w, h);
   Arena.draw(g, t, FX.dark);
@@ -155,15 +168,18 @@ function render() {
   g.save(); Arena.clipFloor(g); FX.drawSprites(g, 'ground'); g.restore();
   FX.drawGhosts(g);
   FX.drawSprites(g, 'under');
+  FX.drawWhips(g, false);
 
   const items = [], add = (x, y, draw, back = 0, mask = true) => { const at = Cam.project(x, y); items.push({ d: at.d + back, at, draw, mask }); };
   for (const o of [...heroes, ...World.dummies]) if (!behind.includes(o)) add(o.x, o.y, () => o.draw(g));
+  if (!menu) for (const s of World.shots) add(s.x, s.y, () => s.draw(g));
   for (const s of FX.sprites) if (s.layer instanceof Actor) add(s.layer.x, s.layer.y, () => FX.drawSprite(g, s), 0.5);
   const fire = Art.fx.flame.faces.S;
-  for (const f of Arena.map.flames) add(f.x, f.y, () => { const p = Cam.project(f.x, f.y, f.z), c = fire[((t / Art.fx.flame.dur + f.seed) % 1 * fire.length) | 0]; g.drawImage(c, snap(p.x) - c.ax, snap(p.y) - c.ay); }, 0, false);
+  for (const f of Arena.map.flames) add(f.x, f.y, () => { const p = Cam.project(f.x, f.y, f.z), c = fire[((t / Art.fx.flame.dur + f.seed) % 1 * fire.length) | 0]; drawPart(g, c, snap(p.x), snap(p.y)); }, 0, false);
   items.sort((a, b) => b.d - a.d); // 먼 것부터
   for (const it of items) { const cut = it.mask && Arena.hide(g, it.at); it.draw(); if (cut) g.restore(); }
 
+  FX.drawWhips(g, true);
   FX.drawSprites(g, 'over');
   FX.drawParts(g);
   drawEmbers(g, t);
@@ -190,7 +206,6 @@ function frame(now) {
   while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }
   if (!Settings.open) camera(dt);
   render();
-  if (Game.mode === 'select' && !Settings.open) Menu.tick(dt);
   requestAnimationFrame(frame);
 }
 

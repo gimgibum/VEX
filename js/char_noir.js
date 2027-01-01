@@ -198,7 +198,6 @@ const NOIR_MOVES = {
   B: { idle: ['idleB'], walk: ['walkB', 4, 2], run: ['runB', 6, 2], air: ['runB5', 'runB1'], tell: 'runB1' },
 };
 
-const CHARS = {};
 CHARS.noir = {
   id: 'noir', name: 'Noir', job: '쌍단검 암살자', about: '빠르게 파고들어 베고, 등 뒤를 노리면 반드시 치명타가 됩니다.',
   src: 'assets/sprites/noir.png', sprites: SPRITES, edge: '#61558f', ghost: '#6d5cc4',
@@ -206,6 +205,8 @@ CHARS.noir = {
   icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], ult: ['icon_ult'], dodge: ['icon_dodge'] },
   skills: { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 62, w: 20 }, skill1: { x0: 0, x1: 222, w: 22 }, skill2: { r: 78 }, ult: { r: 140 } },
+  ai: [['ult', 0, 74, 0.3, 0.7], ['skill2', 0, 64, 0.45, 0.6], ['skill1', 62, 165, 0.06, 0.62], ['attack', 0, 52, 1, 0.44]],
+  show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill2'],
   actions: NOIR_ACTIONS, cadence: [3.4, 3.8], backstab: true, face: ['idleF', 0, 37],
   hit: 'hit', dash: 'blink', sparks: [COLOR.white, COLOR.moon, COLOR.silver, COLOR.crimson],
   trail: (act) => (act === 'ult' ? 'ghostRed' : 'ghost'),

@@ -7,7 +7,7 @@ const Keys = {
   LIST: [
     ['up', '위로 이동', 'KeyW'], ['left', '왼쪽으로 이동', 'KeyA'], ['down', '아래로 이동', 'KeyS'], ['right', '오른쪽으로 이동', 'KeyD'],
     ['jump', '점프', 'Space'], ['run', '달리기', 'ShiftLeft'], ['dodge', '회피', 'KeyQ'],
-    ['attack', '공격', 'KeyJ'], ['skill1', '스킬 1', 'KeyK'], ['skill2', '스킬 2', 'KeyL'], ['ult', '궁극기', 'KeyI'],
+    ['attack', '공격', 'KeyJ'], ['skill1', '스킬 1', 'KeyK'], ['skill2', '스킬 2', 'KeyL'], ['skill3', '스킬 3', 'KeyO'], ['ult', '궁극기', 'KeyI'],
     ['camL', '화면 왼쪽으로 돌리기', 'Comma'], ['camR', '화면 오른쪽으로 돌리기', 'Period'],
     ['spar', '대련 상대', 'KeyT'], ['reset', '처음부터 다시', 'KeyR'], ['full', '전체 화면', 'KeyF'], ['mute', '음소거', 'KeyM'], ['help', '도움말 숨기기', 'KeyH'],
   ],

@@ -12,10 +12,10 @@ const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU /
 
 const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8 };
 const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d']; // 자리마다 다른 색. 0번이 플레이어
-const SKILL_KEYS = ['skill1', 'skill2', 'ult'];
+const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 캐릭터도 있다
 
 const World = {
-  heroes: [], dummies: [], player: null, training: false, time: 0, stop: 0, slow: 0,
+  heroes: [], dummies: [], shots: [], zones: [], player: null, training: false, time: 0, stop: 0, slow: 0,
   combo: 0, comboT: 0, comboDmg: 0, best: 0, total: 0, log: [],
 
   get targets() { return [...this.heroes, ...this.dummies]; },
@@ -37,6 +37,8 @@ const World = {
     for (const h of this.heroes) { Sound.near = h.human ? 1 : 0.4; h.update(h.human ? dt : slowed); }
     Sound.near = 1;
     for (const d of this.dummies) d.update(slowed);
+    for (const list of [this.shots, this.zones]) for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; Sound.near = s.owner.human ? 1 : 0.4; if (s.update(s.owner.human ? dt : slowed)) list.splice(i, 1); }
+    Sound.near = 1;
     this.separate();
     for (const h of this.heroes) h.edge();
   },
@@ -54,18 +56,19 @@ const World = {
 };
 
 /* 때리는 범위는 바라보는 쪽 상자(앞으로 x0~x1, 양옆 w) 또는 원(r)이고, 그 안에 있는 상대만 맞는다. 맞은 상대의 목록을 돌려준다.
+   at: 범위의 가운데를 몸이 아닌 다른 자리에 둘 때, dir: 바라보는 쪽 대신 쓸 방향, near: 이 거리 안에서 몸을 빼면 완벽 회피로 친다
    only: 이미 맞은 상대에게 뒤늦게 터지는 타격, skip: 이번에 이미 때린 상대 */
 function strike(p, spec) {
-  const v = p.look, hits = [];
+  const v = spec.dir || p.look, o = spec.at || p, hits = [];
   for (const f of World.targets) {
     if (f === p || !f.exposed || (spec.only && !spec.only.includes(f)) || spec.skip?.includes(f)) continue;
-    const gx = f.x - p.x, gy = f.y - p.y, dist = Math.hypot(gx, gy), along = gx * v.x + gy * v.y, across = Math.abs(gy * v.x - gx * v.y);
-    const inside = spec.only || (Math.abs(f.z - p.z) < 40 && (spec.r ? dist < spec.r + f.r : along > spec.x0 - f.r && along < spec.x1 + f.r && across < spec.w + f.r));
-    if (!inside) { if (f.human && f.dodging && dist < 120 && along > 0) f.justDodge(); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
+    const gx = f.x - o.x, gy = f.y - o.y, dist = Math.hypot(gx, gy), along = gx * v.x + gy * v.y, across = Math.abs(gy * v.x - gx * v.y);
+    const inside = spec.only || (Math.abs(f.z - o.z) < 40 && (spec.r ? dist < spec.r + f.r : along > spec.x0 - f.r && along < spec.x1 + f.r && across < spec.w + f.r));
+    if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : RULES.botPower) * spec.mult * rand(0.9, 1.1) * (crit ? 1.6 : 1));
-    const push = spec.r && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
-    if (!f.hurt(dmg, push, spec, p)) continue;
+    const push = spec.r && !spec.dir && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
+    if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) continue; // pull: 앞까지 끌어온다
     hits.push(f);
     if (p.human) World.record(dmg);
     p.mp = Math.min(RULES.mp, p.mp + (spec.gain ?? 3));
@@ -74,7 +77,7 @@ function strike(p, spec) {
     if (!spec.soft) FX.sprite(big ? Art.bigBurst : pick(Art.bursts), hx, hy, { up: hz, dir, dur: big ? 0.2 : 0.12 }); // soft: 연달아 치는 기술이 캐릭터를 가리지 않게
     FX.play(crit ? 'crit' : p.kit.hit, hx, hy, { up: hz - 18, dir });
     FX.sparks(hx, hy, hz, push, big ? 16 : spec.soft ? 4 : 9, p.kit.sparks, big ? 1.3 : 1);
-    FX.light(f.x, f.y, big ? 130 : 90, big ? COLOR.crimson : COLOR.violet, 0.16);
+    FX.light(f.x, f.y, big ? 130 : 90, p.kit.glow || (big ? COLOR.crimson : COLOR.violet), 0.16);
     FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : crit ? COLOR.gold : COLOR.white, crit || f.human ? 2 : 1);
   }
   if (hits.length) {
@@ -118,7 +121,7 @@ class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
     Object.assign(this, { kit, slot, ctl, human: ctl instanceof Human, hp: RULES.hp, mp: 60, lives: RULES.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
-    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, ult: 0 }, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
+    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     const d = Math.hypot(this.x, this.y) || 1;
     this.turnTo({ x: -this.x / d, y: -this.y / d });
     this.show('idle', 0);
@@ -132,7 +135,7 @@ class Hero extends Actor {
   to(state) { this.state = state; this.st = 0; }
   // 바라보는 방향은 늘 화면의 여덟 방향 가운데 하나다.
   turnTo(v) { if (!v) return; const d = dirOf(Cam.toView(v)); this.look = Cam.toWorld(d.x, d.y); this.face = d; if (d.dir) this.dir = d.dir; }
-  show(kind, k = 0) { this.pose = this.kit.pose(kind, this, k); this.turn = 1; }
+  show(kind, k = 0) { this.bend = null; this.pose = this.kit.pose(kind, this, k); this.turn = 1; }
 
   push(v) { this.vx = this.look.x * v; this.vy = this.look.y * v; } // 바라보는 쪽으로 내딛는다
   ahead(n) { return { x: this.x + this.look.x * n, y: this.y + this.look.y * n }; }
@@ -141,7 +144,7 @@ class Hero extends Actor {
   // fx: 몸에 붙어 따라다니는 이펙트, burst: 그 자리에 남는 이펙트. 뒤쪽으로 나가는 것은 캐릭터 뒤에 그린다.
   fx(name, ahead, o, v = this.look) { FX.aim(name, { x: 0, y: 0, dir: this.dir }, v, ahead, { follow: this, layer: Cam.toView(v).y < -0.1 ? this : 'over', ...o }); }
   burst(name, ahead, o) { FX.aim(name, this, this.look, ahead, { layer: Cam.toView(this.look).y < -0.1 ? this : 'over', ...o }); }
-  hitFront(spec) { const at = this.ahead(34); FX.light(at.x, at.y, 96, COLOR.violet, 0.18, 0.25); return strike(this, spec); }
+  hitFront(spec) { const at = this.ahead(34); FX.light(at.x, at.y, 96, this.kit.glow || COLOR.violet, 0.18, 0.25); return strike(this, spec); }
 
   start(name) { this.act = this.kit.actions[name]; this.name = name; this.t = 0; this.cue = 0; this.turn = 1; this.tell = null; this.from = { x: this.x, y: this.y }; }
   stopAct() { this.act = null; this.name = ''; this.turn = 1; }
@@ -168,7 +171,7 @@ class Hero extends Actor {
     }
     for (const s of SKILL_KEYS) {
       if (!(!a || isAtk || this.t > a.chain) || !ctl.take(s)) continue;
-      const def = this.kit.skills[s];
+      const def = this.kit.skills[s]; if (!def) continue;
       if (this.cd[s] > 0 || this.mp < def.mp) { if (this.human) { Sound.empty(); FX.text(this.cd[s] > 0 ? 'WAIT' : 'NO MP', this.x, this.y, 64, COLOR.silver); } continue; }
       this.mp -= def.mp; this.cd[s] = def.cd;
       this.turnTo(ctl.aim(this, false)); this.vx = this.vy = 0; this.start(s); this.step = 0;
@@ -188,7 +191,18 @@ class Hero extends Actor {
     this.lag = Math.max(this.hp / RULES.hp, this.lag - dt * 0.35);
     if (this.state !== 'out') this.mp = Math.min(RULES.mp, this.mp + dt * 3);
     this.ctl.update(dt, this);
+    this.ail(dt);
     this['in_' + this.state](dt);
+  }
+  // 걸린 상태: chill 느려짐, venom 독
+  ail(dt) {
+    if (this.dead || this.state === 'drop') { this.chill = this.venom = 0; return; }
+    const mark = (color, n) => { if (rand() < dt * n) FX.parts.push({ x: this.x + rand(-9, 9), y: this.y + rand(-4, 5), z: this.z + rand(6, 46), vx: 0, vy: 0, vz: rand(6, 26), g: 0, life: rand(0.3, 0.6), t: 0, color, size: pick([1, 1, 2]) }); };
+    if (this.chill > 0) { this.chill -= dt; mark(pick(['#d4f2ff', '#88d0ff', '#ffffff']), 26); }
+    if (this.venom > 0) {
+      this.venom -= dt; mark(pick(['#8adf4a', '#d8fa94', '#3f9e36']), 26);
+      if ((this.venomT -= dt) <= 0) { this.venomT = 0.6; if (this.hp > 2) { this.hp = Math.max(1, this.hp - 2); this.bar = Math.max(this.bar, 1.2); FX.text(2, this.x, this.y, 52 + this.z, '#8adf4a', 1, 0.6); } } // 독만으로는 쓰러지지 않는다
+    }
   }
 
   slide(dt, friction) {
@@ -210,7 +224,8 @@ class Hero extends Actor {
     const a = this.act;
     this.t += dt;
     while (this.cue < a.cues.length && this.t >= a.cues[this.cue][0]) { a.cues[this.cue++][1](this); if (this.act !== a) return; }
-    this.turn = 1; this.pose = this.kit.frame(a, this);
+    this.turn = 1; this.bend = null; this.pose = this.kit.frame(a, this);
+    if (a.steer && this.t > a.steer[0] && this.t < a.steer[1]) { const { mv } = this.ctl, k = 1 - Math.exp(-dt * 10); this.vx = lerp(this.vx, mv.x * a.steer[2], k); this.vy = lerp(this.vy, mv.y * a.steer[2], k); } // steer: [시작, 끝, 속력] 기술을 쓰면서 움직인다
     if (a.safe) this.safe = Math.max(this.safe, 0.05);
     const gliding = a.glide && this.t > a.glide[0] && this.t <= a.glide[1];
     const blocked = gliding && a.halt && World.targets.some((f) => { const dx = f.x - this.x, dy = f.y - this.y, far = dx * this.look.x + dy * this.look.y; return f !== this && f.exposed && far > -4 && far < 30 && Math.abs(dy * this.look.x - dx * this.look.y) < 22; });
@@ -238,7 +253,7 @@ class Hero extends Actor {
   }
 
   locomotion(dt) {
-    const { mv } = this.ctl, fast = this.running, speed = fast ? 205 : 118, k = 1 - Math.exp(-dt * (this.air ? 5 : mv.on ? 14 : 18));
+    const { mv } = this.ctl, fast = this.running, speed = (fast ? 205 : 118) * (this.chill > 0 ? 0.55 : 1), k = 1 - Math.exp(-dt * (this.air ? 5 : mv.on ? 14 : 18));
     this.vx = lerp(this.vx, mv.x * speed, k); this.vy = lerp(this.vy, mv.y * speed, k);
     this.turnTo(this.ctl.facing);
     if (this.air) { this.show(this.vz > 0 ? 'rise' : 'fall', clamp(Math.abs(this.vz) / 200, 0, 1)); return; }
@@ -267,7 +282,9 @@ class Hero extends Actor {
     this.vx = v.x * k; this.vy = v.y * k;
     if (k > 0) this.turnTo({ x: -v.x, y: -v.y }); // 때린 쪽을 보며 뒤로 밀린다
     if (launched) { this.vz = Math.max(spec.launch || 0, this.hp <= 0 ? 170 : 90); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
-    else { this.stun = spec.big ? 0.5 : 0.32; this.to('hurt'); }
+    else { this.stun = spec.stun ?? (spec.big ? 0.5 : 0.32); this.to('hurt'); }
+    if (spec.chill) this.chill = Math.max(this.chill, spec.chill);
+    if (spec.venom) { this.venom = Math.max(this.venom, spec.venom); this.venomT = Math.min(this.venomT, 0.6); }
     if (this.human) { World.combo = World.comboDmg = 0; FX.shake = Math.max(FX.shake, 5); Sound.near = 1; Sound.hurt(); }
     return true;
   }
@@ -326,7 +343,7 @@ class Hero extends Actor {
   revive() {
     const others = World.heroes.filter((h) => h !== this && !h.dead), room = (s) => Math.min(999, ...others.map((h) => Math.hypot(h.x - s[0], h.y - s[1])));
     const spot = [...Arena.map.spawns].sort((a, b) => room(b) - room(a))[0];
-    Object.assign(this, { x: spot[0], y: spot[1], z: 0, vx: 0, vy: 0, vz: 0, hp: RULES.hp, lag: 1, mp: Math.max(40, this.mp), juggle: 0, by: null, safe: 0, white: 0 });
+    Object.assign(this, { x: spot[0], y: spot[1], z: 0, vx: 0, vy: 0, vz: 0, hp: RULES.hp, lag: 1, mp: Math.max(40, this.mp), juggle: 0, chill: 0, venom: 0, by: null, safe: 0, white: 0 });
     this.turnTo({ x: -spot[0], y: -spot[1] }); this.to('drop');
     FX.play('drop', this.x, this.y + 1); FX.play('ring', this.x, this.y + 1, { layer: 'ground' }); FX.light(this.x, this.y, 180, COLOR.moon, 0.6, 0.5); Sound.just();
   }
@@ -335,11 +352,70 @@ class Hero extends Actor {
 
   draw(g) {
     if (this.state === 'gone' || this.state === 'out' || (this.state === 'drop' && this.st < 0.25)) return;
-    if (this.state === 'free' && this.safe > 0 && !this.act && ((World.time * 24) | 0) & 1) return;
+    if (this.state === 'free' && this.safe > 0 && !this.act && !(this.calm > World.time) && ((World.time * 24) | 0) & 1) return;
     const p = Cam.project(this.x, this.y, this.z), blink = this.tell && ((this.tell.t * 16) | 0) & 1;
-    drawFrame(g, this.kit, this.white > 0 ? 'flash' : blink ? '#ff2a48' : this.tone, this.pose, p.x, p.y, this.dir * this.turn, { alpha: this.z < -260 ? clamp(1 - (-this.z - 260) / 240, 0, 1) : 1 });
+    drawFrame(g, this.kit, this.white > 0 ? 'flash' : blink ? '#ff2a48' : this.tone, this.pose, p.x, p.y, this.dir * this.turn, { bend: this.bend, alpha: this.z < -260 ? clamp(1 - (-this.z - 260) / 240, 0, 1) : 1 });
   }
 }
+
+/* 날아가는 것: 총알, 카드, 검기.
+   v 방향, speed 속력, life 날아가는 시간, r 맞는 반지름, fx 그림, up 떠 있는 높이, pierce 맞혀도 계속 간다, again 같은 상대를 다시 맞힐 때까지의 시간
+   back 절반쯤 가서 돌아온다, orbit { r, a, w } 몸 둘레를 돈다, end(shot, hit) 사라질 때 할 일, trail 지나간 자리에 남길 도트의 색 */
+class Shot {
+  constructor(owner, o) {
+    Object.assign(this, { owner, x: owner.x, y: owner.y, z: Math.max(0, owner.z), t: 0, r: 8, up: 24, side: 0, ahead: 14, hit: [], hitT: 0, trailT: 0 }, o);
+    this.at0 = this.z; this.x += this.v.x * this.ahead - this.v.y * this.side; this.y += this.v.y * this.ahead + this.v.x * this.side;
+    this.seed = rand();
+  }
+  update(dt) {
+    const o = this.owner;
+    this.t += dt;
+    if (this.orbit) {
+      const q = this.orbit, R = q.r * easeOut(clamp(this.t / 0.3, 0, 1)); q.a += q.w * dt;
+      if (o.dead) return true;
+      this.v = { x: -Math.sin(q.a) * Math.sign(q.w), y: Math.cos(q.a) * Math.sign(q.w) }; this.x = o.x + Math.cos(q.a) * R; this.y = o.y + Math.sin(q.a) * R; this.z = o.z;
+    } else {
+      if (this.back && this.t > this.life * 0.45) { // 손으로 돌아온다
+        if (!this.home) { this.home = true; this.hit = []; }
+        const dx = o.x - this.x, dy = o.y - this.y, d = Math.hypot(dx, dy) || 1, k = 1 - Math.exp(-dt * 7);
+        if (d < 16) return true;
+        this.v = { x: lerp(this.v.x, dx / d, k), y: lerp(this.v.y, dy / d, k) };
+      }
+      this.x += this.v.x * this.speed * dt; this.y += this.v.y * this.speed * dt;
+      this.z = this.at0 * clamp(1 - this.t / 0.22, 0, 1); // 공중에서 쏘면 바닥 쪽으로 내려간다
+    }
+    if (this.again && (this.hitT += dt) > this.again) { this.hitT = 0; this.hit = []; }
+    if (this.trail && (this.trailT -= dt) <= 0) { this.trailT = 0.02; FX.parts.push({ x: this.x + rand(-3, 3), y: this.y + rand(-3, 3), z: this.z + this.up + rand(-3, 3), vx: 0, vy: 0, vz: rand(-14, 4), g: 10, life: rand(0.15, 0.4), t: 0, color: pick(this.trail) }); }
+    const got = strike(o, { stop: 0.03, shake: 1.5, ...this.spec, at: this, dir: this.v, r: this.r, near: this.r + 20, skip: this.hit });
+    this.hit.push(...got);
+    const wall = Arena.map.posts.some((p) => Math.hypot(this.x - p.x, this.y - p.y) < p.r + 3);
+    if ((got.length && !this.pierce) || (wall && !this.orbit) || this.t > this.life) { this.end?.(this, got.length > 0); if (wall && !got.length) FX.play(o.kit.hit, this.x, this.y, { up: this.up - 18 }); return true; }
+    return false;
+  }
+  draw(g) {
+    const d = dirOf(Cam.toView(this.v)), e = Art.fx[this.fx], list = e.faces[d.face] || e.faces.S, p = Cam.project(this.x, this.y, this.z), c = list[(((this.t / e.dur + this.seed) * list.length) | 0) % list.length];
+    g.save(); g.translate(snap(p.x), snap(p.y) - this.up); if (d.dir < 0) g.scale(-1, 1);
+    if (this.life - this.t < 0.08 && !this.back) g.globalAlpha = 0.5;
+    drawPart(g, c, 0, 0); g.restore();
+  }
+}
+const shoot = (p, v, o) => { const s = new Shot(p, { v, ...o }); World.shots.push(s); return s; };
+const tilted = (v, deg) => { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 deg 도만큼 튼 방향
+
+// 바닥에 남아 일정한 사이를 두고 때리는 자리. follow 를 주면 그 인물을 따라다닌다. tick: 때릴 때마다 할 일, guard: 안에 들어온 상대의 총알을 지운다
+class Zone {
+  constructor(owner, o) { Object.assign(this, { owner, t: 0, next: o.wait || 0, every: 0.5, z: 0 }, o); }
+  update(dt) {
+    const o = this.owner; this.t += dt;
+    if (this.follow) { if (this.follow.dead) return true; this.x = this.follow.x; this.y = this.follow.y; this.z = this.follow.z; }
+    if (this.guard) for (const s of World.shots) if (s.owner !== o && !s.orbit && groundDist(s, this) < this.r + 6) { s.life = 0; FX.play(o.kit.hit, s.x, s.y, { up: s.up - 18 }); }
+    if (this.t >= this.next) { this.next += this.every; this.tick?.(this); if (this.spec) strike(o, { soft: true, stop: 0.015, shake: 1, gain: 0, ...this.spec, at: this, r: this.r, near: 0 }); }
+    if (this.t < this.life) return false;
+    this.end?.(this);
+    return true;
+  }
+}
+const lay = (p, o) => { const z = new Zone(p, o); World.zones.push(z); return z; };
 
 class Dummy extends Actor {
   constructor(x, y, armor) {

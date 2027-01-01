@@ -20,13 +20,21 @@ const REDMOON = ['#b01c3c', '#dc2a50', '#ff6a6a', '#ffb3b8', '#ffffff'];
 // 기둥은 밝은 곳이 넓어서 단계를 잘게 나눠야 한가운데만 희게 남는다.
 const COLUMN_RED = ['#240813', '#3d0c20', '#5a0f2a', '#7a1636', '#a81c40', '#c8244a', '#e63a5e', '#ff5f7a', '#ff93a2', '#ffe3e6'];
 const COLUMN_VIOLET = ['#160d2b', '#251549', '#3b2170', '#4f2c96', '#6236b0', '#7440c4', '#8b55dc', '#a474f2', '#c4a0fa', '#f0e6ff'];
-const VOLT = ['#1b1036', '#3f2a86', '#7a52d8', '#b787ff', '#e9d9ff', '#ffffff']; // 격투가의 주먹. 눈동자와 같은 보라
+// 새 캐릭터들의 색. 원본 시트에 그려진 이펙트의 색에 맞췄다
+const PLUM = ['#24123a', '#532c7c', '#9455c8', '#cb94f4', '#f0d8ff', '#ffffff']; // 유리
+const NEON = ['#220a38', '#5f1698', '#b82ce4', '#ff62f0', '#ffc4fa', '#ffffff']; // 닉스
+const ROSE = ['#3c0e28', '#8e2056', '#e2528e', '#ff90be', '#ffd8e6', '#fffaf2']; // 앨리스
+const SCAR = ['#1c0408', '#610b16', '#bc1624', '#ff3c3c', '#ffa088', '#fff2ea']; // 제로
+const HEX = ['#150b34', '#36198c', '#6d3cea', '#a274ff', '#dcc8ff', '#ffffff']; // 이브
+const ICE = ['#0d2046', '#1d4f9a', '#3c94e4', '#88d0ff', '#d4f2ff', '#ffffff']; // 프로스트
+const VENOM = ['#0d2212', '#205428', '#3f9e36', '#8adf4a', '#d8fa94', '#fdfff2']; // 쏜
 const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
 const COLUMN = { id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, min: 0.45 };
 
 // from~to: 원본 프레임 범위, step: 건너뛰기, list: 프레임을 직접 고를 때, fps: 게임에서의 속도
 // min: 이보다 옅은 빛 번짐은 버린다, gain: 어두운 원본의 밝기를 끌어올린다, opts: 원본에 넘기는 설정(글자, 색)
 // below: 바닥에서 이 높이까지만 쓴다, above: 바닥에서 이 높이 위만 쓰고 그 높이를 기준점으로 삼는다, at: 기준점을 앞으로 옮길 거리
+// crop: [왼쪽, 오른쪽, 기울기] 기준점에서 잰 이 폭만 쓴다. 기울기는 한 도트 올라갈 때마다 오른쪽으로 옮길 도트 수. 줄지어 솟는 것에서 하나만 떼어 낼 때 쓴다
 // turn: 방향이 있는 이펙트. 발밑에서 본 회전 중심이고, flat 은 원본이 이미 바닥에 누운 만큼의 세로 비율
 const LIST = [
   { name: 'smoke', id: 'pfx-blasts/dym-cienia', from: 14, to: 104, step: 6, fps: 28, ramp: SMOKE, gain: 3.2 }, // Leira PixelFX
@@ -51,18 +59,53 @@ const LIST = [
   { name: 'land', id: 'impacts/heavy-landing', from: 0, to: 30, step: 2, fps: 30, ramp: SMOKE, gain: 1.6, min: 0.3 },
   { name: 'clock', id: 'arcane/time-stop', from: 4, to: 100, step: 4, fps: 26, min: 0.35 },
   { name: 'portal', id: 'spawn/spawn-portal', from: 0, to: 100, step: 4, fps: 28, ramp: BLOOD, min: 0.3 },
-  // 격투가의 주먹
-  { name: 'punch', id: 'melee/thrust', from: 1, to: 13, fps: 40, ramp: VOLT, min: 0.35, turn: [0, -20] },
-  { name: 'upper', id: 'melee/uppercut', from: 1, to: 14, fps: 32, ramp: VOLT, min: 0.35 },
-  { name: 'thud', id: 'impacts/blunt-hit', list: [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18], fps: 32, ramp: ['#3f2a86', '#7a52d8', '#b787ff', '#e9d9ff', '#ffffff'], min: 0.4, gain: 1.15 },
-  { name: 'quake', id: 'melee/hammer-smash', from: 4, to: 42, step: 2, fps: 30, ramp: VOLT, min: 0.35, gain: 1.2, at: 34 },
-  { name: 'clap', id: 'lightning/thunderclap', from: 3, to: 33, step: 2, fps: 28, ramp: VOLT, min: 0.35 },
-  { name: 'wave', id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, ramp: VOLT, min: 0.4 },
   // 맵과 경기 진행
   { name: 'flame', id: 'fire/brazier', from: 0, to: 88, step: 4, fps: 14, min: 0.45, above: 26 },
   { name: 'drop', id: 'spawn/respawn-beam', list: [6, 8, 10, 12, 14, 16, 18, 20, 22, 46, 48, 50, 53, 56, 60], fps: 24, ramp: MOON, min: 0.3, gain: 1.2 },
   { name: 'doom', id: 'shadow/dark-explosion', from: 0, to: 93, step: 3, fps: 32, ramp: BLOOD, min: 0.3 },
 ];
+// 새 캐릭터의 공격과 스킬. 이름은 '캐릭터_이펙트' 가 된다. own: 원본 색을 그대로 쓴다
+const SLASH = { id: 'melee/sword-slash', from: 1, to: 10, fps: 34, min: 0.35, turn: [0, -28] }, ARC = { id: 'melee/sword-slash', list: [3, 4, 5, 4], fps: 20, min: 0.35, turn: [0, -28] };
+const HIT = { id: 'impacts/hit-spark', from: 0, to: 13, fps: 36, min: 0.5 }, SPIN = { id: 'melee/spin-slash', from: 1, to: 15, fps: 40, min: 0.35 }, RING = { id: 'fire/fire-ring', from: 10, to: 50, step: 2, fps: 34, min: 0.4 };
+const CROSS = { id: 'melee/double-slash', from: 0, to: 21, fps: 34, min: 0.5, turn: [0, -36] }, CLEAVE = { id: 'melee/heavy-cleave', list: [8, 9, 10, 10, 10], fps: 34, min: 0.4, turn: [0, -28] };
+const THRUST = { id: 'melee/thrust', from: 1, to: 13, fps: 36, min: 0.35, turn: [0, -20] }, REAP = { id: 'melee/scythe-reap', list: [5, 6, 7, 8, 10, 12, 18, 23, 25, 27, 29, 31], fps: 44, min: 0.35, turn: [0, -22], flat: 0.5 };
+const CIRCLE = { id: 'arcane/rune-circle', from: 0, to: 115, step: 5, fps: 16, min: 0.35 };
+for (const [who, ramp, list] of [
+  ['yuri', PLUM, { hit: HIT, slash: SLASH, arc: ARC, spin: SPIN, ring: RING,
+    flurry: { id: 'melee/dagger-flurry', from: 1, to: 24, fps: 42, min: 0.55, turn: [0, -26] },
+    petals: { id: 'nature/leaf-storm', from: 0, to: 69, step: 3, fps: 22, min: 0.35, gain: 1.5 },
+    bloom: { id: 'holy/feather-burst', from: 2, to: 62, step: 3, fps: 26, min: 0.35, gain: 0.8 },
+    twister: { id: 'nature/tornado', from: 0, to: 57, step: 3, fps: 24, min: 0.35, gain: 1.5 } }],
+  ['nix', NEON, { hit: HIT, ring: RING,
+    bolt: { id: 'projectiles/laser-bolt', from: 0, to: 14, step: 2, fps: 20, min: 0.35, turn: [0, 0] },
+    orb: { id: 'projectiles/plasma-shot', from: 0, to: 23, step: 2, fps: 20, min: 0.35, turn: [0, 0] },
+    muzzle: { id: 'projectiles/muzzle-pistol', from: 0, to: 7, fps: 36, min: 0.3, gain: 1.4, turn: [0, -28] },
+    shield: { id: 'scifi/force-field', from: 0, to: 70, step: 5, fps: 18, min: 0.35 },
+    boom: { id: 'explosions/plasma-explosion', from: 1, to: 31, step: 2, fps: 28, min: 0.62 } }],
+  ['alice', ROSE, { hit: HIT, circle: CIRCLE, ring: RING,
+    pop: { id: 'pickups/collect-burst', from: 0, to: 26, step: 2, fps: 30, min: 0.5 },
+    burst: { id: 'arcane/mana-burst', from: 8, to: 48, step: 2, fps: 28, min: 0.62 },
+    stars: { id: 'arcane/star-fall', from: 2, to: 68, step: 3, fps: 20, min: 0.5 },
+    light: { id: 'arcane/magic-circle-cast', from: 50, to: 110, step: 3, fps: 24, min: 0.55 } }],
+  ['zero', SCAR, { hit: HIT, slash: SLASH, arc: ARC, cross: CROSS, cleave: CLEAVE, thrust: THRUST, spin: SPIN, ring: RING,
+    crash: { id: 'melee/heavy-cleave', from: 11, to: 25, fps: 34, min: 0.4, below: 36, at: 34 } }],
+  ['eva', HEX, { hit: HIT, spin: SPIN, circle: CIRCLE, ring: RING,
+    crack: { id: 'melee/whip-crack', from: 7, to: 17, fps: 34, min: 0.5, crop: [52, 130, 0], at: 78 },
+    sigil: { id: 'shadow/hex-sigil', from: 4, to: 100, step: 4, fps: 26, min: 0.55 },
+    tendrils: { id: 'shadow/shadow-tendrils', from: 4, to: 88, step: 4, fps: 20, min: 0.35, own: true } }],
+  ['frost', ICE, { hit: HIT, slash: SLASH, cross: CROSS, ring: RING,
+    lance: { id: 'ice/ice-lance', from: 0, to: 22, step: 2, fps: 20, min: 0.35, turn: [0, 0], own: true },
+    spike: { id: 'ice/ice-spikes', list: [9, 10, 11, 12, 13, 16, 20, 26, 32, 38, 41, 43, 45, 47, 49, 52, 55, 58], fps: 24, min: 0.4, crop: [95, 127, 0.3], at: 108, own: true },
+    nova: { id: 'ice/frost-nova', from: 6, to: 76, step: 3, fps: 24, min: 0.4, own: true },
+    flakes: { id: 'ice/snowflake-burst', from: 2, to: 74, step: 4, fps: 24, min: 0.5, own: true },
+    shatter: { id: 'ice/ice-shatter', from: 14, to: 50, step: 2, fps: 26, min: 0.4, own: true } }],
+  ['thorn', VENOM, { hit: HIT, reap: REAP, slash: SLASH, cross: CROSS, spin: SPIN, ring: RING,
+    spine: { id: 'nature/thorns', list: [14, 15, 16, 17, 18, 20, 24, 30, 36, 42, 48, 54, 58, 60, 62, 64], fps: 24, min: 0.4, crop: [101, 132, 0.24], at: 113, own: true },
+    puddle: { id: 'nature/toxic-puddle', from: 0, to: 115, step: 5, fps: 14, min: 0.4, own: true },
+    splash: { id: 'nature/acid-splash', from: 8, to: 50, step: 3, fps: 26, min: 0.4, own: true },
+    vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true },
+    snare: { id: 'nature/root-snare', from: 4, to: 64, step: 3, fps: 26, min: 0.4, own: true } }],
+]) for (const [name, fx] of Object.entries(list)) LIST.push({ name: who + '_' + name, ...(fx.own ? {} : { ramp }), ...fx });
 
 const readSheet = (dir) => {
   for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true, recursive: true }) : []) {
@@ -74,7 +117,7 @@ const readSheet = (dir) => {
 function load(fx) {
   if (fx.id.startsWith('pfx-')) return leira && readSheet(path.join(leira, fx.id.split('/')[1]));
   if (!repo) return null;
-  const out = path.join(repo, 'records', 'noir', fx.name);
+  const out = path.join(repo, 'records', 'noir', fx.opts ? fx.name : fx.id.replace('/', '-')); // 색만 다른 이펙트는 한 번만 그린다
   if (!fs.existsSync(out)) execFileSync('node', ['tools/render.mjs', fx.id, '--sheet', '--no-actor', '--out', out, ...(fx.opts ? ['--opts', JSON.stringify(fx.opts)] : [])], { cwd: repo });
   return readSheet(out);
 }
@@ -114,6 +157,7 @@ for (const fx of LIST) {
     const f = j.frames[n].frame, out = Buffer.from(new ArrayBuffer(fw * fh * 4));
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       if (y < py - (fx.below ?? 999) || (fx.above && y > py)) continue;
+      if (fx.crop) { const u = x - px - (py - y) * fx.crop[2]; if (u < fx.crop[0] || u > fx.crop[1]) continue; }
       const i = ((f.y + y) * img.w + f.x + x) * 4, a = img.data[i + 3] / 255;
       if (a < (fx.min ?? 0.06) || a < BAYER[(y & 3) * 4 + (x & 3)] * 0.95) continue;
       let c = [img.data[i], img.data[i + 1], img.data[i + 2]];
@@ -129,7 +173,7 @@ for (const fx of LIST) {
     let x0 = W, y0 = H, x1 = 0, y1 = 0;
     for (const f of list) for (let i = 3; i < f.data.length; i += 4) if (f.data[i]) { const x = (i >> 2) % W, y = ((i >> 2) / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const w = x1 - x0 + 1, h = y1 - y0 + 1, cols = Math.min(idx.length, Math.floor(2000 / w));
-    return { face, list, W, x0, y0, w, h, cols, rows: Math.ceil(idx.length / cols), ax: (deg ? list[0].ax - (fx.turn[0]) : px + (fx.at ?? 0)) - x0, ay: (deg ? list[0].ay - fx.turn[1] : py) - y0 };
+    return { face, list, W, x0, y0, w, h, cols, rows: Math.ceil(idx.length / cols), ax: (deg ? list[0].ax - fx.turn[0] : px + (fx.at ?? 0)) - x0, ay: (deg ? list[0].ay - fx.turn[1] : py) - y0 };
   });
   const sheet = { w: Math.max(...blocks.map((b) => b.w * b.cols)), h: blocks.reduce((s, b) => s + b.h * b.rows, 0) };
   sheet.data = Buffer.alloc(sheet.w * sheet.h * 4);
@@ -144,5 +188,17 @@ for (const fx of LIST) {
   writePNG(at(src), sheet);
   meta[fx.name] = { src, n: idx.length, fps: fx.fps, faces };
   console.log(fx.name.padEnd(9), Object.values(faces).map((f) => f[1] + 'x' + f[2]).join(' '), idx.length + '장', (fs.statSync(at(src)).size / 1024).toFixed(0) + 'KB');
+}
+
+// 앨리스의 카드만은 pixelfx.io 에 없어서 기범의 시트에 있는 카드와 같은 크기, 같은 색으로 그린다. 돌면서 날아가는 여덟 장
+{
+  const n = 8, S = 15, sheet = { w: S * n, h: S, data: Buffer.alloc(S * n * S * 4) };
+  for (let k = 0; k < n; k++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const a = (k / n) * Math.PI, X = x - 7, Y = y - 7, u = Math.abs(X * Math.cos(a) + Y * Math.sin(a)), v = Math.abs(-X * Math.sin(a) + Y * Math.cos(a));
+    const c = u > 5.6 || v > 4.4 ? null : u > 4.6 || v > 3.4 ? '#8e2056' : u / 2.6 + v / 2.2 < 1 ? '#e2528e' : u > 3.6 || v > 2.4 ? '#ffd8e6' : '#fffaf2';
+    if (c) sheet.data.set([...hex(c), 255], (y * sheet.w + k * S + x) * 4);
+  }
+  writePNG(at('assets/effects/alice_card.png'), sheet);
+  meta.alice_card = { src: 'assets/effects/alice_card.png', n, fps: 22, faces: { S: [0, S, S, 7, 7, n] } };
 }
 fs.writeFileSync(at('js/effects.js'), `'use strict';\n// tools/build_effects.mjs 가 만든 파일입니다. 원본과 라이선스: assets/effects/LICENSE-*.txt\n// n: 프레임 수, faces: 방향별 [시트에서의 y, 너비, 높이, 기준점 x, y, 한 줄에 놓인 수]\nconst EFFECTS = {\n${Object.entries(meta).map(([k, v]) => `  ${k}: ${JSON.stringify(v)},`).join('\n')}\n};\n`);

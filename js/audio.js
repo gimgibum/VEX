@@ -3,7 +3,7 @@
 
 const Sound = {
   DEFAULT: { master: 0.7, sfx: 1 },
-  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false, near: 1, // near: 봇끼리 싸우는 소리는 작게 낸다
+  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false, quiet: false, near: 1, // near: 봇끼리 싸우는 소리는 작게 낸다
 
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -34,7 +34,7 @@ const Sound = {
     return [g, t];
   },
   hiss(f0, f1, vol, dur, q = 1, at = 0) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.quiet) return;
     const [g, t] = this.env(vol, dur, at);
     const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
     s.buffer = this.noise; s.loop = true;
@@ -45,7 +45,7 @@ const Sound = {
     s.start(t, Math.random()); s.stop(t + dur);
   },
   tone(type, f0, f1, vol, dur, at = 0) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.quiet) return;
     const [g, t] = this.env(vol, dur, at);
     const o = this.ctx.createOscillator();
     o.type = type;
@@ -64,6 +64,14 @@ const Sound = {
     this.tone('sine', big ? 190 : 230, big ? 42 : 70, big ? 1.3 : 0.8, big ? 0.26 : 0.12);
     this.hiss(big ? 1100 : 1700, 180, big ? 1 : 0.6, big ? 0.2 : 0.08, 0.6);
   },
+  shot(big) { this.tone('sawtooth', big ? 900 : 1500, big ? 90 : 240, big ? 0.5 : 0.26, big ? 0.26 : 0.1); this.hiss(big ? 2600 : 4200, 700, big ? 0.6 : 0.3, big ? 0.22 : 0.08, 1.2); },
+  card() { this.hiss(2600, 6800, 0.42, 0.09, 2.6); this.tone('triangle', 1400, 2100, 0.1, 0.07); },
+  sparkle() { [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.2, 0.22, i * 0.05)); },
+  ice() { [2200, 2900, 3700].forEach((f, i) => this.tone('triangle', f, f * 0.82, 0.16, 0.16, i * 0.025)); this.hiss(5200, 1500, 0.5, 0.2, 1.6); },
+  crackle() { this.hiss(6200, 900, 0.8, 0.28, 1); this.tone('square', 1900, 300, 0.12, 0.14); },
+  whip() { this.hiss(700, 5200, 0.5, 0.1, 1.6); this.hiss(7000, 1800, 1, 0.07, 0.8, 0.1); this.tone('square', 1500, 180, 0.2, 0.06, 0.1); },
+  vine() { this.hiss(240, 1300, 0.7, 0.2, 1); this.tone('sawtooth', 90, 210, 0.22, 0.18); },
+  splat() { this.tone('sine', 420, 90, 0.5, 0.22); this.hiss(900, 240, 0.6, 0.26, 0.8); },
   charge(t) { this.tone('triangle', 90, 420, 0.4, t); this.hiss(300, 2200, 0.3, t, 1.2); },
   fall() { this.tone('triangle', 760, 110, 0.4, 0.9); this.hiss(1800, 300, 0.3, 0.9, 1); },
   win() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone('triangle', f, f, 0.4, i === 4 ? 0.7 : 0.24, i * 0.11)); },

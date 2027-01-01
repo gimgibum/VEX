@@ -15,6 +15,10 @@
 
 <section id="select" aria-labelledby="select-title">
   <h1 id="select-title">캐릭터 선택</h1>
+  <div id="picked" aria-live="polite">
+    <div><strong id="pick-name"></strong><small id="pick-job"></small><p id="pick-about"></p></div>
+    <ul id="pick-skills"></ul>
+  </div>
   <div id="cards"></div>
   <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 낭떠러지로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다.</p>
   <div class="go"><button id="go-brawl" type="button" class="main">난투 시작 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
@@ -39,6 +43,7 @@
     <button data-act="ult" data-slot="ult"><b>궁극기</b></button>
     <button data-act="skill2" data-slot="skill2"><b>스킬 2</b></button>
     <i></i>
+    <button data-act="skill3" data-slot="skill3"><b>스킬 3</b></button>
     <button data-act="skill1" data-slot="skill1"><b>스킬 1</b></button>
     <button data-act="dodge" data-slot="dodge"><b>회피</b></button>
     <i></i>
@@ -70,14 +75,21 @@
 <script src="js/audio.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/sprites.js"></script>
-<script src="js/fighter.js"></script>
+<script src="js/cast.js"></script>
 <script src="js/art.js"></script>
 <script src="js/view.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/actors.js"></script>
+<script src="js/char_base.js"></script>
 <script src="js/char_noir.js"></script>
-<script src="js/char_fighter.js"></script>
+<script src="js/char_yuri.js"></script>
+<script src="js/char_nix.js"></script>
+<script src="js/char_alice.js"></script>
+<script src="js/char_zero.js"></script>
+<script src="js/char_eva.js"></script>
+<script src="js/char_frost.js"></script>
+<script src="js/char_thorn.js"></script>
 <script src="js/bots.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/settings.js"></script>

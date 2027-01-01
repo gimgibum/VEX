@@ -2,7 +2,7 @@
 // 화면 위 정보: 체력, 마나, 목숨, 상대들, 기술 칸, 연속 타격, 훈련 기록
 // 모든 판은 칼날처럼 비스듬하게 자른다. 검정, 은색, 붉은색을 바탕으로 쓰고, 캐릭터마다 자리 색을 하나씩 더한다.
 
-const SLOT = { w: 42, h: 30, kinds: ['attack', 'skill1', 'skill2', 'ult', 'dodge'] }; // 기술 칸 그림의 크기와 순서
+const SLOT = { w: 42, h: 30, kinds: ['attack', 'skill1', 'skill2', 'skill3', 'ult', 'dodge'] }; // 기술 칸 그림의 크기와 순서
 const STEEL = '#8f8da6';
 
 const Hud = {
@@ -33,6 +33,7 @@ const Hud = {
     const list = document.getElementById('slots');
     list.replaceChildren(); this.slots = [];
     for (const kind of SLOT.kinds) {
+      if (!kit.names[kind]) continue;
       const row = document.createElement('div'), card = document.createElement('span'), key = document.createElement('kbd'), name = document.createElement('b');
       card.className = 'card'; card.dataset.slot = key.dataset.for = kind;
       name.textContent = kit.names[kind];
@@ -40,18 +41,18 @@ const Hud = {
       if (kind === 'ult') row.className = 'ult';
     }
     for (const box of document.querySelectorAll('[data-slot]')) {
-      box.querySelector('canvas')?.remove();
+      box.querySelector('canvas')?.remove(); box.hidden = !kit.names[box.dataset.slot]; if (box.hidden) continue;
       box.prepend(this.icon(kit, box.dataset.slot)); this.slots.push(box); box.state = '';
       const label = box.matches('button') && box.querySelector('b'); if (label) label.textContent = kit.names[box.dataset.slot].split(' ').at(-1);
     }
     Settings.refresh();
   },
   icon(kit, kind) {
-    const { w, h } = SLOT, [c, g] = makeCanvas(w, h), [pose, cx, cy, fx, n, fx0, fy0] = kit.icons[kind], [sx, sy, sw, sh, ax, ay] = kit.sprites[pose];
+    const { w, h } = SLOT, [c, g] = makeCanvas(w, h);
+    if (Number.isInteger(kit.icons)) { g.drawImage(Art.icons, SLOT.kinds.indexOf(kind) * w, kit.icons * h, w, h, 0, 0, w, h); return c; } // tools/build_icons.mjs 가 만든 그림
+    const [sx, sy, sw, sh] = kit.sprites[kit.icons[kind][0]];
     for (let j = 0; j < h; j++) { g.fillStyle = j < h * 0.45 ? '#211a26' : j < h * 0.75 ? '#2e1722' : '#43142a'; g.fillRect(0, j, w, 1); }
-    const x = cx === undefined ? (w - sw) >> 1 : (w >> 1) - cx - ax, y = cx === undefined ? (h - sh) >> 1 : (h >> 1) + cy - ay; // cx, cy: 발밑에서 잰, 칸 가운데에 올 자리
-    if (fx) { const f = Art.fx[fx].faces.S[n]; g.drawImage(f, (w >> 1) - cx + fx0 - f.ax, (h >> 1) + cy - fy0 - f.ay); }
-    g.drawImage(kit.img, sx, sy, sw, sh, x, y, sw, sh);
+    g.drawImage(kit.img, sx, sy, sw, sh, (w - sw) >> 1, (h - sh) >> 1, sw, sh);
     return c;
   },
   // 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다. 마나가 모자라면 전체가 어둡다.
