@@ -58,8 +58,8 @@ const Hud = {
   // 다시 쓸 수 있을 때까지 어둡게 덮이고 위에서부터 걷힌다. 마나가 모자라면 전체가 어둡다.
   cooldowns(p) {
     for (const box of this.slots) {
-      const kind = box.dataset.slot, def = p.kit.skills[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : 0;
-      const again = p.more?.name === kind, v = again ? 0 : p.mute > 0 && def ? 1 : cd > 0 ? Math.ceil((cd / (def ? def.cd : RULES.dodge)) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = !again && cd > 0 ? (def ? Math.ceil(cd) : cd.toFixed(1)) : '';
+      const kind = box.dataset.slot, def = p.kit.skills[kind], cd = def ? p.cd[kind] : kind === 'dodge' ? Math.max(0, p.dodgeCd) : kind === 'attack' && p.name !== 'atk4' ? Math.max(0, p.tired) : 0, full = def ? def.cd : kind === 'dodge' ? RULES.dodge : RULES.breath;
+      const again = p.more?.name === kind, v = again ? 0 : p.mute > 0 && def ? 1 : cd > 0 ? Math.ceil((cd / full) * 20) / 20 : def && p.mp < def.mp ? 1 : 0, count = !again && cd > 0 ? (def ? Math.ceil(cd) : cd.toFixed(1)) : '';
       box.classList.toggle('again', again); // 이어서 한 번 더 누를 수 있다
       if (box.state === v + ':' + count) continue;
       box.state = v + ':' + count; box.style.setProperty('--wait', v); box.dataset.count = count; box.classList.toggle('off', v > 0);

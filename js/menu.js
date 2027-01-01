@@ -22,7 +22,7 @@ class Demo {
     }
     this.n++; this.walk = 0; this.wait = this.only && this.n % this.list.length === 0 ? 1.2 : a.startsWith('atk') && a !== 'atk4' ? 0 : 0.7;
     if (!a.startsWith('atk') || a === 'atk1') this.face(h, d);
-    h.mp = RULES.mp; h.hp = RULES.hp * 0.6; h.dodgeCd = 0; for (const k in h.cd) h.cd[k] = 0;
+    h.mp = RULES.mp; h.hp = RULES.hp * 0.6; h.dodgeCd = h.tired = 0; for (const k in h.cd) h.cd[k] = 0;
     if (a.startsWith('atk')) { h.step = a.slice(-1) - 1; h.stepT = 1; this.want = 'attack'; } else this.want = a;
     if (h.kit.actions[a].parry) FX.after(0.45, () => { if (h.act?.parry) h.hurt(0, { x: 1, y: 0 }, {}, d); }); // 받아치는 기술은 맞아야 보인다
   }

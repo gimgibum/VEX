@@ -10,7 +10,7 @@ const DIRS = [['S', 1, 0], ['D', 1, 1], ['F', 0, 1], ['D', -1, 1], ['S', -1, 0],
 const dirOf = (v) => DIRS[(Math.round((Math.atan2(v.y, v.x) / TAU) * 8) + 8) % 8];
 const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU / 8); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 45도씩 n번 돈 방향
 
-const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8, dodge: 1.5 }; // dodge: 회피를 다시 쓸 때까지의 시간(초)
+const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8, dodge: 1.5, breath: 1 }; // dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
 const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d']; // 자리마다 다른 색. 0번이 플레이어
 const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 캐릭터도 있다
 
@@ -130,7 +130,7 @@ class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
     Object.assign(this, { kit, slot, ctl, human: ctl instanceof Human, hp: RULES.hp, mp: 60, lives: RULES.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
-    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
+    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     const d = Math.hypot(this.x, this.y) || 1;
     this.turnTo({ x: -this.x / d, y: -this.y / d });
     this.show('idle', 0);
@@ -161,7 +161,7 @@ class Hero extends Actor {
   tryActions() {
     const { ctl } = this, a = this.act, isAtk = a && this.name.startsWith('atk');
     if (this.air) { // 공중에서는 공격 한 번만
-      if (!a && !this.airUsed && ctl.take('attack', 0.2)) { this.airUsed = true; this.turnTo(ctl.aim(this, true)); this.start('airAtk'); }
+      if (!a && !this.airUsed && this.tired <= 0 && ctl.take('attack', 0.2)) { this.airUsed = true; this.turnTo(ctl.aim(this, true)); this.start('airAtk'); }
       return;
     }
     if ((!a || this.t > a.chain) && ctl.take('jump')) {
@@ -188,7 +188,7 @@ class Hero extends Actor {
       this.turnTo(ctl.aim(this, false)); this.vx = this.vy = 0; this.start(s); this.step = 0;
       return;
     }
-    if ((!a || this.t >= a.chain) && (ctl.take('attack', 0.3) || ctl.held('attack'))) {
+    if ((!a || this.t >= a.chain) && this.tired <= 0 && (ctl.take('attack', 0.3) || ctl.held('attack'))) {
       this.turnTo(ctl.aim(this, true));
       this.step = (isAtk || this.stepT > 0) && this.step < 4 ? this.step + 1 : 1;
       this.start('atk' + this.step);
@@ -198,6 +198,7 @@ class Hero extends Actor {
   update(dt) {
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
     if (this.more && (this.more.t -= dt) <= 0) { const m = this.more; this.more = null; m.end?.(this); }
+    this.tired = this.name === 'atk4' ? RULES.breath : this.tired - dt; // 마지막 타가 끝난 때부터 센다
     this.dodgeCd -= dt; this.safe -= dt; this.stepT -= dt; this.st += dt; this.bar -= dt; this.byT -= dt;
     this.white = Math.max(0, this.white - dt);
     this.lag = Math.max(this.hp / RULES.hp, this.lag - dt * 0.35);
@@ -248,7 +249,7 @@ class Hero extends Actor {
     const blocked = gliding && a.halt && World.targets.some((f) => { const dx = f.x - this.x, dy = f.y - this.y, far = dx * this.look.x + dy * this.look.y; return f !== this && f.exposed && far > -4 && far < 30 && Math.abs(dy * this.look.x - dx * this.look.y) < 22; });
     if (gliding && !blocked) { const k = (a.glide[2] * dt) / (a.glide[1] - a.glide[0]); this.x += this.look.x * k; this.y += this.look.y * k; }
     if (((this.name === 'dodge' && this.t < 0.22) || gliding) && (this.ghostT -= dt) <= 0) { this.ghostT = 0.033; FX.ghost(this, this.kit.trail?.(this.name) || 'ghost', this.pose); }
-    if (this.t >= a.dur || (this.ctl.mv.on && this.t >= a.free)) { this.stepT = 0.3; this.stopAct(); }
+    if (this.t >= a.dur || (this.ctl.mv.on && this.t >= a.free)) { this.stepT = this.name.startsWith('atk') ? RULES.breath : Math.max(this.stepT, 0.3); this.stopAct(); } // 세 번만 치고 잠깐 멈춰도 콤보는 이어진다
   }
 
   // 봇의 공격 예고. 붉은 범위가 다 차면 공격이 나온다.

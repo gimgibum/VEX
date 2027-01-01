@@ -87,7 +87,7 @@ class Bot {
     if (Math.abs(T.z) > 30) return null;
     for (const [name, near, far, p, dur, wide = 99] of h.kit.ai) {
       const def = h.kit.skills[name];
-      if (d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp || h.mute > 0 || (typeof h.kit.when?.[name] === 'function' && !h.kit.when[name](h, T)) || h.more?.name === name)) || !this.sure(h, name, { x: T.x - h.x, y: T.y - h.y }) || rand() > p) continue;
+      if ((name === 'attack' && h.tired > 0) || d < near || d > far || Math.abs(off) > wide || (def && (h.cd[name] > 0 || h.mp < def.mp || h.mute > 0 || (typeof h.kit.when?.[name] === 'function' && !h.kit.when[name](h, T)) || h.more?.name === name)) || !this.sure(h, name, { x: T.x - h.x, y: T.y - h.y }) || rand() > p) continue;
       return { name, dur };
     }
     return null;
