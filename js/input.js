@@ -84,7 +84,7 @@ addEventListener('keydown', (e) => {
   if (action) e.preventDefault();
   if (e.repeat) return;
   if (Input.onAny && Input.onAny()) return;
-  if ((Game.mode === 'select' || Game.mode === 'result') && Menu.key(e)) { e.preventDefault(); return; }
+  if (['select', 'stage', 'result'].includes(Game.mode) && Menu.key(e)) { e.preventDefault(); return; }
   if (action) Input.press(action);
 });
 addEventListener('keyup', (e) => { const a = Keys.action(e.code); if (a) Input.release(a); });

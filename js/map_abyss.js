@@ -1,23 +1,15 @@
 'use strict';
-// 맵 목록. 맵을 더 만들려면 MAPS 에 같은 모양의 항목을 하나 더한다.
-//   rim    바닥의 가장자리 [x, y] 목록(가운데에서 모두 보이는 모양). 이 밖은 낭떠러지다
-//   posts  부딪히는 기둥 { x, y, r, h }, flames 불꽃 { x, y, z }, spawns 시작 자리
-//   look   빛과 어둠의 색, lights 늘 켜진 빛, build 입체 모양과 무늬
+// 나락 투기장: 관중석으로 둘러싸인, 낭떠러지 위의 둥근 바닥
 
-const hash = (i, j, k = 0) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-// 0~1 의 부드러운 얼룩. per 마다 되풀이된다
-function blot(x, y, size, per, seed = 0) {
-  const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, n = Math.round(per / size), at = (a, b) => hash(((a % n) + n) % n, ((b % n) + n) % n, seed), s = (t) => t * t * (3 - 2 * t);
-  return lerp(lerp(at(i, j), at(i + 1, j), s(f)), lerp(at(i, j + 1), at(i + 1, j + 1), s(f)), s(g));
-}
-
-const MAPS = [(() => {
+MAPS.push((() => {
   const N = 72, near = (a, b, w) => { const d = Math.abs(((a - b + 540) % 360) - 180); return d < w ? 1 - d / w : 0; };
   // 둥근 바닥의 세 곳이 무너져 내려 안쪽으로 파여 있다
   const rim = ringOf(N, (a, i) => { const g = (a / TAU) * 360; return 214 - 46 * near(g, 22, 15) ** 0.6 - 36 * near(g, 168, 12) ** 0.6 - 40 * near(g, 262, 13) ** 0.6 - ((near(g, 22, 20) || near(g, 168, 17) || near(g, 262, 18)) ? hash(i, 3) * 9 : hash(i, 7) * 1.5); });
   const posts = [45, 135, 225, 315].map((g) => { const a = (g / 360) * TAU; return { x: Math.cos(a) * 178, y: Math.sin(a) * 178, r: 11, h: 34 }; });
   return {
-    id: 'abyss', name: '나락 투기장', rim, posts,
+    id: 'abyss', name: '나락 투기장', about: '관중이 지켜보는 둥근 바닥. 장애물이 적어 실력으로 겨루기 좋습니다.', open: true,
+    floors: [{ pts: rim, skirt: -460, taper: 0.86 }],
+    blocks: posts.map((p) => ({ ...p, ghost: 1, pieces: [[[13, 0], [13, 5], [13, p.h - 1], [13, p.h + 4]].flatMap(([r, z]) => ringOf(8, r, 0.5).map(([x, y]) => [p.x + x, p.y + y, z]))] })),
     flames: posts.map((p, i) => ({ x: p.x, y: p.y, z: p.h + 5, seed: i * 0.37 })),
     spawns: [[-92, 46], [92, -46], [70, 78], [-70, -78]],
     look: { top: [0.5, 0.47, 0.62], side: [0.27, 0.25, 0.4], deep: [0.052, 0.03, 0.085], ember: [0.85, 0.24, 0.16] },
@@ -33,7 +25,7 @@ const MAPS = [(() => {
       const P = { a: '#8b8296', b: '#7c7389', c: '#978ea1', line: '#3d354a', lit: '#aba2b4', shade: '#665d74', crack: '#332c40', gold: '#c79a5a', gold2: '#8a6437', red: '#a82a46', red2: '#7c1e36', core: '#4c4259', rim: '#b9b0c2' };
       const rings = [[58, 1], [64, 0], [104, 16, 0], [146, 24, 0.5], [190, 32, 0], [240, 40, 0.5]]; // [바깥 반지름, 나눈 수, 어긋남]
       const floor = bake(S, S, (px, py) => {
-        const x = px - S / 2 + 0.5, y = py - S / 2 + 0.5, r = Math.hypot(x, y), a = Math.atan2(y, x), e = Arena.edgeOf(rim, x, y);
+        const x = px - S / 2 + 0.5, y = py - S / 2 + 0.5, r = Math.hypot(x, y), a = Math.atan2(y, x), e = starDist(rim, x, y);
         if (e < -3) return P.shade;
         if (cracks.has(Math.round(x) + ',' + Math.round(y))) return P.crack;
         if (e < 2) return P.rim;
@@ -55,12 +47,7 @@ const MAPS = [(() => {
         const tone = hash(i, k, 2) * 0.7 + dust * 0.6;
         return tone > 0.95 ? P.shade : tone > 0.62 ? P.b : tone > 0.28 ? P.a : P.c;
       });
-      const brick = (w, h, bw, bh, pal, seed) => bake(w, h, (x, y) => {
-        const j = Math.floor(y / bh), q = (x + (j & 1 ? bw / 2 : 0)) % w, i = Math.floor(q / bw), u = q % bw, v = y % bh;
-        if (u < 1 || v < 1) return pal[3]; if (v < 2) return pal[0];
-        const t = hash(i, j, seed) * 0.6 + blot(x, y, 8, w, seed) * 0.5 + (bayer(x, y) - 0.5) * 0.15;
-        return t > 0.75 ? pal[2] : t > 0.35 ? pal[1] : pal[0];
-      });
+      const { brick } = PAINT;
       const rock = bake(128, 128, (x, y) => { // 벼랑: 세로로 갈라진 바위
         const s = blot(x, y * 0.25, 8, 128, 11) * 0.5 + blot(x, y, 16, 128, 12) * 0.35 + blot(x, y, 4, 128, 13) * 0.25 + (bayer(x, y) - 0.5) * 0.1;
         return s > 0.72 ? '#9c8fa3' : s > 0.56 ? '#7e7288' : s > 0.42 ? '#61566d' : s > 0.33 ? '#483e55' : '#2e2739';
@@ -95,12 +82,12 @@ const MAPS = [(() => {
       });
       const chain = bake(16, 8, (x, y) => { const a = Math.hypot((x - 4) / 4.6, (y - 3.5) / 3.4), b = x > 7 && x < 16 && y > 2 && y < 5; return a < 1 && a > 0.5 ? (y < 4 ? '#a79fb6' : '#5f566f') : b ? (y === 3 ? '#8d849d' : '#544b64') : null; });
       const torch = bake(16, 16, (x, y) => { const k = x >> 3, u = (x & 7) - 3.5 + (k ? 0.6 : -0.4) * (y < 6), w = y < 10 ? (y + 1) * 0.33 : 3.6 - (y - 10) * 0.35; return Math.abs(u) < w ? (Math.abs(u) < w * 0.45 && y > 6 ? '#fff0b8' : Math.abs(u) < w * 0.75 ? '#ffb347' : '#e8582a') : null; });
-      const mist = bake(128, 128, (x, y) => { const v = Math.round((blot(x, y, 32, 128, 21) * 0.6 + blot(x, y, 16, 128, 22) * 0.4) * 255).toString(16).padStart(2, '0'); return '#' + v + v + v; });
+      const mist = PAINT.noise();
       return { floor, rock, brick: brick(64, 64, 16, 8, ['#a399ad', '#8a8096', '#786e85', '#453c52'], 5), seat: brick(64, 32, 32, 16, ['#8b8197', '#776d83', '#6a6077', '#40384c'], 6), crowd, arch, banner, chain, torch, mist };
     },
 
     build(m) {
-      const up = [0, 0, 1], C = 256;
+      const up = UP, C = 256;
       for (let i = 0; i < N; i++) { const a = rim[i], b = rim[(i + 1) % N]; m.tri('floor', [0, 0, 0], [...a, 0], [...b, 0], up, [[C, C], [a[0] + C, a[1] + C], [b[0] + C, b[1] + C]]); }
       // 바닥판의 옆면과 그 아래로 끝없이 내려가는 바위기둥
       const inset = (k, j) => rim.map(([x, y], i) => { const q = k - hash(i, j) * 0.05; return [x * q, y * q]; }), r1 = inset(0.97, 1), r2 = inset(0.9, 2), r3 = inset(0.84, 3);
@@ -143,93 +130,4 @@ const MAPS = [(() => {
     kinds: { rock2: 1, brick2: 1, seat: 1, crowd: 1, arch: 1, banner: 1, torch: 1, mist: 2 },
     slide: { crowd: (t) => [0, (t * 2.6) % 2 < 1 ? 0 : 32], torch: (t) => [(t * 7) % 2 < 1 ? 0 : 8, 0] },
   };
-})()];
-
-/* 지금 맵의 바닥, 가장자리, 기둥 */
-const Arena = {
-  map: null,
-
-  // 가장자리까지의 거리. 안쪽이 +, 낭떠러지 쪽이 -
-  sector(rim, x, y) { // 가운데에서 본 방향의 가장자리 선분
-    const n = rim.length, a = Math.atan2(y, x), g = Math.round((((a / TAU) * n) % n + n) % n) % n;
-    for (const i of [g, (g + n - 1) % n, (g + 1) % n, (g + n - 2) % n]) { const p = rim[i], q = rim[(i + 1) % n]; if (p[0] * y - p[1] * x >= -1e-6 && x * q[1] - y * q[0] >= -1e-6) return [p, q]; }
-    return [rim[g], rim[(g + 1) % n]];
-  },
-  edgeOf(rim, x, y) { const [p, q] = this.sector(rim, x, y), dx = q[0] - p[0], dy = q[1] - p[1]; return (dx * (y - p[1]) - dy * (x - p[0])) / Math.hypot(dx, dy); },
-  edge(x, y) { return this.edgeOf(this.map.rim, x, y); },
-  inside(o) { return this.edge(o.x, o.y) > 0; },
-  shift(o, by) { const [p, q] = this.sector(this.map.rim, o.x, o.y), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); o.x -= (dy / l) * by; o.y += (dx / l) * by; },
-  keepIn(o, m = 5) { for (let i = 0; i < 2; i++) { const e = this.edge(o.x, o.y); if (e < m) this.shift(o, m - e); } },
-  keepOut(o, m = 9) { const e = this.edge(o.x, o.y); if (e > -m) this.shift(o, -m - e); },
-  // 부딪히는 것: 기둥과, 다른 사람이 세운 벽
-  solids(o) { return World.walls.length ? [...this.map.posts, ...World.walls.filter((w) => w.owner !== o)] : this.map.posts; },
-  // 가장자리에서 안쪽을 가리키는 방향
-  inward(x, y) { const [p, q] = this.sector(this.map.rim, x, y), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return { x: -dy / l, y: dx / l }; },
-  // 기둥에 부딪힌다. 날아가던 중이면 튕긴다
-  collide(o, bounce = false) {
-    for (const c of World.cages) { // 가시 우리: 안에 있던 상대는 못 나가고 밖에 있던 상대는 못 들어온다. 세운 쪽은 지나다닌다
-      if (c.owner === o) continue;
-      const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1, inner = c.inside.has(o), k = inner ? d - (c.r - 12) : c.r + 12 - d;
-      if (k <= 0 || (!inner && d < c.r - 30)) continue;
-      const s = inner ? -1 : 1, nx = (dx / d) * s, ny = (dy / d) * s, v = o.vx * nx + o.vy * ny;
-      o.x += nx * k; o.y += ny * k; if (v < 0) { o.vx -= nx * v * 1.3; o.vy -= ny * v * 1.3; } c.touch?.(o);
-    }
-    for (const p of this.solids(o)) {
-      const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1, k = p.r + 9 - d;
-      if (k <= 0 || (o.z || 0) > p.h) continue;
-      const nx = dx / d, ny = dy / d, v = o.vx * nx + o.vy * ny;
-      o.x += nx * k; o.y += ny * k;
-      if (v < 0) { const e = bounce ? 1.5 : 1; o.vx -= nx * v * e; o.vy -= ny * v * e; if (bounce && v < -90) { FX.debris(p.x + nx * p.r, p.y + ny * p.r, ['#9c8fa3', '#61566d', '#483e55'], 8); FX.shake = Math.max(FX.shake, 3); Sound.land(); } }
-    }
-  },
-
-  load(map) {
-    this.map = map;
-    if (!GL.gl) return;
-    const list = map.textures(), m = new Mesh();
-    for (const k in list) GL.texture(k, list[k]);
-    for (const k in map.alias) GL.tex[k] = GL.tex[map.alias[k]];
-    map.build(m);
-    GL.load(m, map.kinds, map.slide);
-  },
-
-  draw(g, time, dark) {
-    const { map } = this, lights = [];
-    for (const l of map.lights) { const f = 1 + Math.sin(time * 9 + l.seed * 5) * 0.05 + Math.sin(time * 23 + l.seed) * 0.04; lights.push({ ...l, r: l.r * f, k: l.k * f }); }
-    for (const l of FX.lights) { const k = 1 - l.t / l.dur; lights.push({ x: l.x, y: l.y, r: l.r * (0.6 + 0.5 * k), color: l.color, k: l.glow * k * 3 }); }
-    if (GL.gl) { GL.draw(map.look, lights, time, dark); return; }
-    // WebGL 을 쓸 수 없는 브라우저: 바닥만 평평하게 칠한다
-    const path = (z) => { g.beginPath(); for (const [x, y] of map.rim) { const p = Cam.project(x, y, z); g.lineTo(p.x, p.y); } g.closePath(); };
-    g.fillStyle = COLOR.ink; g.fillRect(0, 0, View.w, View.h);
-    g.fillStyle = '#2a2338'; for (let z = -60; z < 0; z += 6) { path(z); g.fill(); }
-    g.fillStyle = '#5a5168'; path(0); g.fill(); g.strokeStyle = '#a82a46'; g.lineWidth = 2; g.stroke();
-  },
-
-  clipFloor(g) { g.beginPath(); for (const [x, y] of this.map.rim) { const p = Cam.project(x, y); g.lineTo(p.x, p.y); } g.clip(); },
-  // 벼랑 너머로 떨어진 것을 가리는 바닥판의 모양을 지운다
-  erase(g) {
-    if (!GL.gl) return;
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
-    const { rim } = this.map, top = rim.map(([x, y]) => Cam.project(x, y, 0)), low = rim.map(([x, y]) => Cam.project(x * 0.86, y * 0.86, -460));
-    g.beginPath(); for (const p of top) g.lineTo(p.x, p.y); g.fill();
-    for (let i = 0; i < rim.length; i++) { const j = (i + 1) % rim.length; g.beginPath(); for (const p of [top[i], top[j], low[j], low[i]]) g.lineTo(p.x, p.y); g.fill(); }
-    g.globalCompositeOperation = 'source-over';
-  },
-  // 앞에 선 기둥에 가린 부분을 잘라 낸다. 돌려준 값이 참이면 다 그린 뒤 g.restore() 를 부른다
-  hide(g, at) {
-    const over = this.map.posts.filter((p) => { const q = Cam.project(p.x, p.y, 0); return q.d < at.d - 2 && Math.abs(q.x - at.x) < 90 && q.y > at.y - 20; });
-    if (!over.length) return false;
-    g.save(); g.beginPath(); g.rect(-50, -50, View.w + 100, View.h + 100);
-    for (const p of over) {
-      const pts = []; for (const [r, z] of [[13, 0], [13, 5], [13, p.h - 1], [13, p.h + 4]]) for (const [x, y] of ringOf(8, r, 0.5)) { const q = Cam.project(p.x + x, p.y + y, z); pts.push([q.x, q.y]); }
-      hull(pts).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
-    }
-    g.clip('evenodd');
-    return true;
-  },
-};
-function hull(pts) {
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const half = (l) => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0])) h.pop(); h.push(p); } h.pop(); return h; };
-  return [...half(pts), ...half([...pts].reverse())];
-}
+})());

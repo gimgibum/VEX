@@ -17,7 +17,7 @@ function orb(p, { mult = 1.9, r = 40 } = {}) {
 }
 const KICK = [[0, 0, 0, 0, 0], [0.03, 2, 1, 0, 1], [0.07, -6, 0, 0, -4], [0.16, -2, 0, 0, -1]]; // 총을 쏠 때의 반동
 // 광선이 닿는 거리. 기둥과 벽에서 막힌다
-function beamLength(p, v) { let best = 460; for (const q of Arena.solids(p)) { const dx = q.x - p.x, dy = q.y - p.y, a = dx * v.x + dy * v.y, b = Math.abs(dy * v.x - dx * v.y); if (a > 0 && b < q.r) best = Math.min(best, a - Math.sqrt(q.r * q.r - b * b)); } return best; }
+const beamLength = (p, v) => Arena.ray(p, p, v, 460, (p.base || 0) + (p.z || 0) + 20);
 castKit({
   id: 'nix', name: 'Nix', job: '현상금 사냥꾼 · 쌍 블래스터', about: '멀리서 쏘고, 장비로 길을 막습니다. 원반은 벽에 튕길수록 아프고, 포대는 세운 쪽으로 계속 쏩니다.',
   edge: '#9a7ab4', ghost: '#b82ce4', glow: '#ff62f0', sparks: NIX_COLORS, cadence: [3.6, 5.6],
@@ -25,7 +25,7 @@ castKit({
   shout: '출력 한계|돌파!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#140826', '#e01ad8', '#ff8af6', '#4fe8ff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '원반 세 개를 쏩니다. 투기장 가장자리와 기둥에서 튕기고, 튕길 때마다 더 아파집니다. 맞은 상대는 날아갑니다.',
+    skill1: '원반 세 개를 쏩니다. 맵 가장자리와 벽, 기둥에서 튕기고, 튕길 때마다 더 아파집니다. 맞은 상대는 날아갑니다.',
     skill2: '앞쪽에 포대를 세웁니다. 포대는 5초 남짓 버티며, 세울 때 바라본 쪽으로만 탄을 쏘아 상대를 밀어냅니다.',
     skill3: '둘레의 총알, 함정, 장판을 모두 지우고 상대를 밀어냅니다. 맞은 상대는 2.5초 동안 스킬을 쓸 수 없습니다.',
     ult: '힘을 모은 다음 끝까지 닿는 광선을 2.4초 동안 쏩니다. 이동 키로 광선의 방향을 천천히 돌릴 수 있습니다.',

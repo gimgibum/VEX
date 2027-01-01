@@ -2,7 +2,7 @@
 // 봇: 상대를 고르고, 다가가고, 붉은 범위로 예고한 다음 공격한다. 벼랑 끝은 피해 다니지만, 기술을 쓰는 사이에 상대가 움직이면 헛디디기도 한다.
 
 class Bot {
-  constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, facing: null, queue: new Map(), cd: rand(1.8, 3.4), target: null, think: 0, side: pick([-1, 1]), seen: null }); }
+  constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, facing: null, queue: new Map(), cd: rand(1.8, 3.4), target: null, think: 0, side: pick([-1, 1]), seen: null, memo: {}, wayT: 0, way: null }); }
   take(a) { return this.queue.delete(a); }
   held() { return false; }
   aim() { return null; }
@@ -42,24 +42,30 @@ class Bot {
     this.facing = to;
     if (this.evade(h)) return;
 
-    const off = this.drift(to, d), ready = this.cd <= 0 && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
+    if ((this.wayT -= dt) <= 0) { this.wayT = rand(0.15, 0.3); this.way = Arena.route(h, T, this.memo); } // 벽이나 벼랑이 막고 있으면 돌아가는 길
+    const way = this.way, off = this.drift(to, d), ready = !way && this.cd <= 0 && Arena.sees(h, T) && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
     if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
+    const risk = Arena.danger(h); if (risk) { this.mv = { ...risk, on: true }; this.run = true; this.facing = risk; return; }
+    if (way) { this.mv = { ...way, on: true }; this.run = d > 150; this.facing = way; this.hop(h, T, d); return; }
     const far = h.kit.range, want = far ? (ready ? far * 0.85 : far) : ready || d > 130 ? 40 : 84, go = { x: 0, y: 0 };
     const near = clamp((d - want) / 30, -1, 1);
     go.x += to.x * near; go.y += to.y * near;
     if (ready && far && Math.abs(off) > 6) { const k = Math.sign(off) * 0.9; go.x += to.y * k; go.y -= to.x * k; } // 멀리서 쏘는 캐릭터는 쏠 줄에 맞춰 선다
     if (!ready) { go.x += -to.y * this.side * 0.6; go.y += to.x * this.side * 0.6; }
-    const e = Arena.edge(h.x, h.y), R = Math.hypot(h.x, h.y) || 1;
-    if (e < 54) { const k = ((54 - e) / 54) * 1.7; go.x -= (h.x / R) * k; go.y -= (h.y / R) * k; }
-    for (const p of Arena.map.posts) { // 기둥은 옆으로 돌아간다
-      const px = h.x - p.x, py = h.y - p.y, q = Math.hypot(px, py) || 1;
+    const brink = Arena.map.brink || 54, e = Arena.edge(h.x, h.y);
+    if (e < brink) { const k = ((brink - e) / brink) * 1.7; go.x += Arena.inX * k; go.y += Arena.inY * k; }
+    for (const p of Arena.blocks) { // 기둥과 바위는 옆으로 돌아간다
+      if (!p.r || p.h <= (h.base || 0) + STAIR) continue; const px = h.x - p.x, py = h.y - p.y, q = Math.hypot(px, py) || 1;
       if (q < p.r + 32) { const s = Math.sign(px * go.y - py * go.x) || 1; go.x += (-py / q) * s * 0.9 + (px / q) * 0.6; go.y += (px / q) * s * 0.9 + (py / q) * 0.6; }
     }
     const l = Math.hypot(go.x, go.y);
     if (l > 0.22) { this.mv = { x: go.x / l, y: go.y / l, on: true }; this.run = d > 150 && e > 30; if (d > 110) this.facing = this.mv; }
+    this.hop(h, T, d);
   }
+  // 상대가 높은 단 위에 있으면 뛰어오른다
+  hop(h, T, d) { if ((T.base || 0) > (h.base || 0) + STAIR && T.z <= 2 && d < 78 && d > 20 && rand() < 0.06) { this.press('jump'); this.mv = { x: (T.x - h.x) / d, y: (T.y - h.y) / d, on: true }; } }
 
   // 받아치는 기술이 있으면 공격이 나오려는 순간에 가끔 쓴다
   parry(h) {

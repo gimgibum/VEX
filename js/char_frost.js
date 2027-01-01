@@ -32,7 +32,7 @@ castKit({
     skill1: '얼음을 깔며 미끄러집니다. 이동 키로 방향을 틀 수 있고, 마지막에 회전하며 둘레를 벱니다. 다시 누르면 바로 회전합니다. 얼음길 위에서 Frost는 빨라지고 상대는 느려집니다.',
     skill2: '앞쪽으로 얼음 가시가 줄지어 솟습니다. 맞은 상대는 높이 뜨고 냉기가 쌓입니다.',
     skill3: '길을 막는 얼음벽을 세웁니다. 상대도 공격도 지나가지 못합니다. 다시 누르거나 4초가 지나면 깨지며 터집니다.',
-    ult: '투기장 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨리면 크게 아프고 멀리 날아갑니다.',
+    ult: '맵 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨리면 크게 아프고 멀리 날아갑니다.',
   },
   skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 25, cd: 11 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 74, w: 15 }, skill1: { x0: 0, x1: 190, w: 22 }, skill2: { x0: 0, x1: 210, w: 20 }, skill3: { at: 58, r: 50 }, ult: { r: 200 } },
@@ -127,12 +127,12 @@ castKit({
       cues: [[0, (p) => { FX.darken(1.6); Sound.dark(); Sound.charge(0.55); FX.text('ABSOLUTE ZERO', p.x, p.y, -60, '#d4f2ff', 2, 1.4); FX.light(p.x, p.y, 240, '#88d0ff', 1.4, 0.5); FX.play('frost_flakes', p.x, p.y, { up: -6, dur: 0.8 }); for (let i = 0; i < 46; i++) { const a = rand(TAU), r = rand(20, 210); FX.parts.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, z: rand(40, 150), vx: rand(-16, 16), vy: rand(-16, 16), vz: rand(-90, -50), g: 0, life: rand(0.6, 1.6), t: 0, color: pick(FROST_COLORS), size: pick([1, 2, 2]) }); } }],
         [0.58, (p) => {
           const o = { x: p.x, y: p.y }, touched = new Set(), SPEED = 420, spots = [[o.x, o.y, 1, 0]]; FX.flash = 0.35; Sound.slam(); Sound.ice(); Sound.crackle(); p.jolt(10); FX.play('frost_nova', o.x, o.y + 1, { layer: 'under', dur: 1.2 });
-          for (let r = 46; r < 430; r += 46) { const n = Math.round(r / 11); for (let i = 0; i < n; i++) { const a = ((i + (r % 92 ? 0.5 : 0)) / n) * TAU, x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r; if (Arena.edge(x, y) > 20) spots.push([x, y, 1, r / SPEED]); } } iceFloor(spots, 6);
+          for (let r = 46; r < 700; r += 46) { const n = Math.round(r / 11); for (let i = 0; i < n; i++) { const a = ((i + (r % 92 ? 0.5 : 0)) / n) * TAU, x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r; if (Arena.edge(x, y) > 20) spots.push([x, y, 1, r / SPEED]); } } iceFloor(spots, 6);
           for (const [r, n] of [[74, 9], [140, 14], [206, 20]]) FX.after(r / SPEED, () => { Sound.ice(); ringOut({ ...o, look: p.look }, n, r, (x, y, v, i) => { if (Arena.edge(x, y) > 6) spike(x, y, layerAt(v), { dir: i & 1 ? 1 : -1, hold: 0.25 }); }, r); });
           FX.ring(o.x, o.y, 430, '#3c94e4', { dur: 1, w: 12 }); FX.ring(o.x, o.y, 400, '#88d0ff', { dur: 1, w: 6 });
           lay(p, { x: o.x, y: o.y, r: 1, life: 6, follow: null, each: (z) => {
             const R = z.t * SPEED; for (const f of World.targets) {
-              if (f.dead) continue; if (f.z < 8) slippery(p, f, z.t > 1); if (f === p || touched.has(f) || groundDist(f, o) > R || z.t > 1.1) continue; touched.add(f); if (f.z > 10 || !f.exposed) { if (f.human) FX.text('SAFE', f.x, f.y, 70, '#d4f2ff'); continue; }
+              if (f.dead) continue; if (f.z < 8) slippery(p, f, z.t > 1); if (f === p || touched.has(f) || groundDist(f, o) > R || z.t > 1.7) continue; touched.add(f); if (f.z > 10 || !f.exposed) { if (f.human) FX.text('SAFE', f.x, f.y, 70, '#d4f2ff'); continue; }
               f.thaw = 0; if (f.safe > 0) { if (f.human) f.justDodge(); continue; } strike(p, { only: [f], mult: 1.2, kb: 0, stun: 0.3, stop: 0.03, gain: 0 }); f.thaw = 0; if (f.freeze(p, 2.8, 5.6)) FX.play('frost_flakes', f.x, f.y, { up: -10, dur: 0.6 });
             }
           } });

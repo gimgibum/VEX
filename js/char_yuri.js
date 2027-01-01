@@ -27,7 +27,7 @@ castKit({
     skill1: '느리게 나아가는 돌개바람을 일으킵니다. 닿은 상대는 바람에 실려 떠내려가다가 내던져지며, 벼랑 너머로도 실려 갑니다.',
     skill2: '나비처럼 미끄러지며 벱니다. 1초 안에 다시 누르면 세 번까지 이어지고, 걸음마다 방향을 바꿀 수 있습니다.',
     skill3: '2초 동안 하늘로 떠올라 바닥 공격을 피하며 떠다닙니다. 아래로 꽃잎 칼날이 쏟아지고, 내려앉으며 꽃이 터집니다. 벼랑 밖에서 내려앉으면 떨어집니다.',
-    ult: '5초 동안 투기장 전체에 벚꽃 바람이 붑니다. Yuri가 바라보는 쪽으로 모두가 벼랑 밖까지 밀려나며, 그동안 자유롭게 싸울 수 있습니다.',
+    ult: '5초 동안 맵 전체에 벚꽃 바람이 붑니다. Yuri가 바라보는 쪽으로 모두가 벼랑 밖까지 밀려나며, 그동안 자유롭게 싸울 수 있습니다.',
   },
   skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 7 }, skill3: { mp: 30, cd: 11 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 58, w: 22 }, skill1: { x0: 0, x1: 170, w: 26 }, skill2: { x0: 0, x1: 110, w: 30 }, skill3: { r: 44 }, ult: { r: 90 } },
@@ -77,7 +77,7 @@ castKit({
         ...Array.from({ length: 8 }, (_, i) => [0.38 + i * 0.21, (p) => { Sound.swing(i % 3); const at = { x: p.x, y: p.y, z: 0 }; FX.play('yuri_spin', at.x, at.y + 2, { dir: i & 1 ? -1 : 1, up: -14, layer: 'under' }); FX.ring(at.x, at.y, 42, '#9455c8', { dur: 0.22, r0: 24, w: 3 }); strike(p, { at, r: 40, mult: 0.42, kb: 30, soft: true, stop: 0.02, shake: 1, gain: 0 }); }]),
         [2.24, (p) => { p.z = 0; Sound.slam(); Sound.sparkle(); FX.play('yuri_bloom', p.x, p.y, { up: 20 }); FX.ring(p.x, p.y, 76, '#cb94f4'); FX.light(p.x, p.y, 200, '#cb94f4', 0.4, 0.5); petals(p, 16); strike(p, { r: 62, mult: 1.5, kb: 215, launch: 130, stop: 0.1, shake: 6, big: true, gain: 0 }); }]],
     },
-    // 궁극기 벚꽃 폭풍: 투기장 전체에 바람이 분다. 바라보는 쪽을 바꾸면 바람도 따라 돈다
+    // 궁극기 벚꽃 폭풍: 맵 전체에 바람이 분다. 바라보는 쪽을 바꾸면 바람도 따라 돈다
     ult: {
       dur: 0.96, chain: 0.74, free: 0.78, safe: true, seq: [[0, 0.44, 'ult', 0, 2], [0.44, 0.74, 'ult', 3, 5], [0.74, 0.96, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.26, 0, 7, 0, 0], [0.5, 0, 0, 10, 0], [0.74, 0, 3, 0, 0], [0.96, 0, 0, 0, 0]],
       cues: [[0, (p) => { FX.darken(0.9); Sound.dark(); Sound.sparkle(); FX.text('CHERRY STORM', p.x, p.y, -60, '#ffd6ee', 2, 1.4); FX.light(p.x, p.y, 240, '#f7a6d6', 1, 0.5); FX.play('yuri_petals', p.x, p.y, { loop: true, dur: 0.9, fade: 0.14 }); }],
@@ -87,12 +87,12 @@ castKit({
             each(z, dt) {
               if (p.dead) return false; const k = 1 - Math.exp(-dt * 4); w.x = lerp(w.x, p.look.x, k); w.y = lerp(w.y, p.look.y, k);
               for (const f of World.targets) if (f !== p && f.exposed && !(f.safe > 0)) { f.x += w.x * 58 * dt; f.y += w.y * 58 * dt; f.rest = 0; f.blown = World.time + 0.1; }
-              for (let i = 0; i < 5; i++) { const a = rand(TAU), r = Math.sqrt(rand()) * 230; petal(Math.cos(a) * r - w.x * 70, Math.sin(a) * r - w.y * 70, rand(4, 110), w, rand(190, 340), rand(0.6, 1.1)); }
-              if ((z.tint = (z.tint || 0) - dt) <= 0) { z.tint = 0.5; FX.light(0, 0, 420, '#e97fc0', 0.8, 0.22); }
-              if (rand() < dt * 14) { const a = rand(TAU), r = rand(0, 190), x = Math.cos(a) * r, y = Math.sin(a) * r, h = rand(10, 90), v = { ...w }, n = rand(50, 110); FX.brush('over', 0.34, (g, t, q) => { const s = q * 130, A = Cam.project(x + v.x * s, y + v.y * s, h), B = Cam.project(x + v.x * (s + n), y + v.y * (s + n), h); dotLine(g, A.x, A.y, B.x, B.y, q < 0.5 ? '#ffe9f6' : '#cb94f4', 1, q * 0.6, 1); }); } // 바람결
+              for (let i = 0; i < 5; i++) { const a = rand(TAU), r = Math.sqrt(rand()) * 230; petal(Cam.x + Math.cos(a) * r - w.x * 70, Cam.y + Math.sin(a) * r - w.y * 70, rand(4, 110), w, rand(190, 340), rand(0.6, 1.1)); }
+              if ((z.tint = (z.tint || 0) - dt) <= 0) { z.tint = 0.5; FX.light(Cam.x, Cam.y, 420, '#e97fc0', 0.8, 0.22); }
+              if (rand() < dt * 14) { const a = rand(TAU), r = rand(0, 190), x = Cam.x + Math.cos(a) * r, y = Cam.y + Math.sin(a) * r, h = rand(10, 90), v = { ...w }, n = rand(50, 110); FX.brush('over', 0.34, (g, t, q) => { const s = q * 130, A = Cam.project(x + v.x * s, y + v.y * s, h), B = Cam.project(x + v.x * (s + n), y + v.y * (s + n), h); dotLine(g, A.x, A.y, B.x, B.y, q < 0.5 ? '#ffe9f6' : '#cb94f4', 1, q * 0.6, 1); }); } // 바람결
             },
             tick(z) { Sound.hiss(400, 1500, 0.3, 0.5, 0.7); for (const f of World.targets) if (f !== p && f.exposed && f.z < 60) { p.sting(f, 0.36, '#f7a6d6'); FX.sparks(f.x, f.y, 28, w, 5, BLOSSOM, 0.7); } },
-            end() { Sound.slam(); Sound.swing(3); FX.shake = Math.max(FX.shake, 7); for (const f of strike(p, { at: { x: 0, y: 0, z: 0 }, r: 330, dir: { ...w }, mult: 2.4, kb: 170, launch: 130, stop: 0.1, shake: 8, big: true, gain: 0, near: 0 })) FX.play('yuri_bloom', f.x, f.y, { up: 24 }); } });
+            end() { Sound.slam(); Sound.swing(3); FX.shake = Math.max(FX.shake, 7); for (const f of strike(p, { only: World.targets.filter((q) => q.z < 60), dir: { ...w }, mult: 2.4, kb: 170, launch: 130, stop: 0.1, shake: 8, big: true, gain: 0, near: 0 })) FX.play('yuri_bloom', f.x, f.y, { up: 24 }); } });
         }]],
     },
   },

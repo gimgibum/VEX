@@ -9,8 +9,9 @@ const Cam = {
   x: 0, y: 0, z: 0, yaw: 0, yawTo: 0, pitch: 0.66, zoom: 1, lift: 0, dist: 820,
   cy: 1, sy: 0, cp: 1, sp: 0,
   refresh() { this.cy = Math.cos(this.yaw); this.sy = Math.sin(this.yaw); this.cp = Math.cos(this.pitch); this.sp = Math.sin(this.pitch); },
-  // 바닥 좌표 → 화면의 도트 좌표. d 는 카메라까지의 거리라서 클수록 뒤에 있다.
-  project(x, y, z = 0) {
+  // 바닥 좌표 → 화면의 도트 좌표. d 는 카메라까지의 거리라서 클수록 뒤에 있다. project 의 z 는 그 자리 바닥에서 잰 높이, raw 의 z 는 맵 전체에서 잰 높이다.
+  project(x, y, z = 0) { return this.raw(x, y, z + Arena.floor(x, y)); },
+  raw(x, y, z = 0) {
     const rx = x - this.x, ry = y - this.y, rz = z - this.z, t = ry * this.cy - rx * this.sy, d = this.dist - t * this.cp - rz * this.sp, k = (this.dist * this.zoom) / Math.max(40, d);
     return { x: View.w / 2 + (rx * this.cy + ry * this.sy) * k, y: View.h / 2 + this.lift + (t * this.sp - rz * this.cp) * k, d, k };
   },
@@ -48,7 +49,7 @@ class Mesh {
 const ringOf = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n) * TAU, q = typeof r === 'function' ? r(a, i) : r; return [Math.cos(a) * q, Math.sin(a) * q]; });
 
 const GL = {
-  gl: null, canvas: null, tex: {}, batches: [], lights: [], MAX: 20,
+  gl: null, canvas: null, batches: [], MAX: 20,
 
   init(canvas) {
     this.canvas = canvas;
@@ -57,11 +58,11 @@ const GL = {
     const VS = `#version 300 es
       precision highp float;
       layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in vec3 c; layout(location=4) in float g;
-      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide;
+      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide; uniform vec3 move;
       out vec3 P; out vec3 N; out vec2 T; out vec3 C; out float G;
       void main() {
-        P = p; N = n; T = t + slide; C = c; G = g;
-        vec3 r = p - eye; float x = r.x * rot.x + r.y * rot.y, k = r.y * rot.x - r.x * rot.y, d = lens.x - k * rot.z - r.z * rot.w, F = lens.x * lens.y;
+        P = p + move; N = n; T = t + slide; C = c; G = g;
+        vec3 r = P - eye; float x = r.x * rot.x + r.y * rot.y, k = r.y * rot.x - r.x * rot.y, d = lens.x - k * rot.z - r.z * rot.w, F = lens.x * lens.y;
         float u = r.z * rot.z - k * rot.w;
         gl_Position = vec4(x * F * 2. / size.x, (u * F - lens.z * d) * 2. / size.y, (d * 3100. - 2. * 3000. * 100.) / 2900., d);
       }`;
@@ -69,7 +70,7 @@ const GL = {
       precision highp float;
       in vec3 P; in vec3 N; in vec2 T; in vec3 C; in float G;
       uniform sampler2D img; uniform vec2 dim; uniform vec4 lp[${this.MAX}]; uniform vec3 lc[${this.MAX}]; uniform int ln; uniform int kind;
-      uniform vec2 toward; uniform vec3 topAmb, sideAmb, deep, ember; uniform float dark, time;
+      uniform vec2 toward; uniform vec3 topAmb, sideAmb, deep, ember, sunDir, sunCol, haze, ramp[4]; uniform vec4 far, room, flow; uniform float dark, time, depth, veil, cut;
       out vec4 o;
       // 도트 무늬를 크게 봐도 또렷하고, 비스듬히 봐도 지글거리지 않게 읽는다
       vec4 read(vec2 t) {
@@ -82,12 +83,26 @@ const GL = {
           float a = texture(img, (T + vec2(time * 5., time * 2.)) / dim).r, b = texture(img, (T * 1.7 - vec2(time * 7., -time * 3.)) / dim).r;
           float m = smoothstep(.35, .95, a * .6 + b * .6) * G * smoothstep(345., 285., length(P.xy)); o = vec4(mix(C, vec3(.03, .015, .06), dark * .6), m); return;
         }
+        if (kind == 5) { // 물, 용암, 구름: 두 겹의 물결이 엇갈려 흐르고, 네 단계의 색으로 나뉜다
+          vec2 q = floor(T); float a = texture(img, (q + time * flow.xy) / dim).r, b = texture(img, (vec2(q.x * 1.13 + q.y * .31, q.y * 1.29 - q.x * .17) + time * flow.zw) / dim).r, m = a * .55 + b * .55 + (bayer(ivec2(q)) - .5) * .05;
+          vec3 c = m < .44 ? ramp[0] : m < .6 ? ramp[1] : m < .74 ? ramp[2] : ramp[3]; c = mix(c, mix(ramp[0], ramp[1], .6), clamp(fwidth(T.y) * .6 - .7, 0., .8));
+          c = mix(c * C, haze, smoothstep(far.x, far.y, length(P.xy)) * far.z); o = vec4(mix(c, vec3(.027, .016, .06), dark * .62), 1.); return;
+        }
+        if (kind == 6) { // 물가의 거품과 얕은 물
+          vec2 q = floor(P.xy); float d = texture(img, T / dim).r * 64. + sin(q.x * .09 + time * 1.1) * 1.7 + sin(q.y * .11 - time * .9) * 1.7, b = bayer(ivec2(q)), w = 5.5 + 3. * sin(time * 1.3), v = 17. + 5. * sin(time * .8 + 1.);
+          float gapy = sin(q.x * .21 + q.y * .17 + sin(q.y * .07) * 3.);
+          vec3 c = C; if (!(d < 2.2 || (d < w && d > w - 2.6) || (abs(d - v) < 1.1 && gapy > -.1))) { if (d > 34. || b < d / 34.) discard; c = ramp[2]; }
+          o = vec4(mix(c, vec3(.027, .016, .06), dark * .62), 1.); return;
+        }
+        if (kind == 3 && veil > bayer(ivec2(gl_FragCoord.xy) / 2) && P.z > cut) { vec2 q = P.xy - toward * 16.; if (q.x > room.x && q.x < room.z && q.y > room.y && q.y < room.w) discard; } // 방 앞쪽의 벽은 낮춘다
+        if (kind == 4 && veil > bayer(ivec2(gl_FragCoord.xy) / 2)) discard; // 지붕
         if (kind == 1 && dot(P.xy, toward) > 70. + 110. * bayer(ivec2(floor(T)))) discard; // 카메라 쪽 관중석은 걷어 내고 안을 보여 준다
         vec4 t = read(T);
         if (t.a < .5) discard;
         vec3 q = floor(P) + .5, n = normalize(N); // 빛도 도트 단위로 계산한다
         vec3 L = mix(sideAmb, topAmb, clamp(n.z, 0., 1.));
-        float down = clamp(-P.z / 330., 0., 1.);
+        float down = clamp(-P.z / depth, 0., 1.);
+        L += sunCol * max(0., dot(n, sunDir));
         L += ember * (1. - max(n.z, 0.)) * smoothstep(0., .6, down) * 1.5;
         for (int i = 0; i < ln; i++) {
           vec3 d = lp[i].xyz - q; float l = length(d), f = max(0., 1. - l / lp[i].w);
@@ -98,7 +113,7 @@ const GL = {
         vec3 c = t.rgb * C * L;
         c = mix(c, t.rgb * C, G);
         c = mix(c, deep, pow(down, .8));
-        c *= 1. - smoothstep(330., 620., length(P.xy)) * .55 * (1. - G);
+        c = mix(c, haze, smoothstep(far.x, far.y, length(P.xy)) * far.z * (1. - G * far.w));
         c = mix(c, vec3(.027, .016, .06), dark * .62);
         o = vec4(c, 1.);
       }`;
@@ -110,7 +125,7 @@ const GL = {
     return true;
   },
 
-  texture(name, canvas, smooth = false) {
+  texture(canvas) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -118,19 +133,19 @@ const GL = {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    this.tex[name] = { t, w: canvas.width, h: canvas.height, smooth };
+    return { t, w: canvas.width, h: canvas.height };
   },
 
-  // kinds: { 재질: 1 관중석(카메라 쪽을 걷어 냄), 2 안개 }, slide: { 재질: (시각) => [u, v] } 움직이는 무늬
-  load(mesh, kinds = {}, slide = {}) {
-    const gl = this.gl;
-    for (const b of this.batches) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.buf); }
-    this.batches = Object.entries(mesh.parts).map(([tex, list]) => {
-      const vao = gl.createVertexArray(), buf = gl.createBuffer();
-      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STATIC_DRAW);
+  // 맵의 입체 모양을 재질별로 묶어 올린다. 재질 이름 뒤의 # 은 같은 무늬를 쓰는 낱개 조각이라는 뜻이다(철망 한 칸처럼 따로 사라질 수 있다)
+  // kinds: { 재질: 1 카메라 쪽을 걷어 냄, 2 안개, [3, 방] 낮출 수 있는 벽, [4, 방] 지붕, 5 물, 6 물가 }, slide: { 재질: (시각) => [u, v] } 움직이는 무늬, move: { 재질: (시각) => [x, y, z] } 움직이는 조각
+  load(mesh, list, map) {
+    const gl = this.gl, tex = {}; for (const k in list) tex[k] = this.texture(list[k]);
+    return Object.entries(mesh.parts).map(([name, data]) => {
+      const vao = gl.createVertexArray(), buf = gl.createBuffer(), base = name.split('#')[0], [kind, room] = [map.kinds?.[base] || 0].flat();
+      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
       [3, 3, 2, 3, 1].reduce((at, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at); return at + n * 4; }, 0);
-      return { tex, vao, buf, n: list.length / 12, kind: kinds[tex] || 0, slide: slide[tex] };
-    }).sort((a, b) => a.kind === 2 ? 1 : b.kind === 2 ? -1 : 0);
+      return { name, tex: tex[map.alias?.[base] || base], vao, n: data.length / 12, kind, room, slide: map.slide?.[base], move: map.move?.[base] };
+    }).sort((a, b) => (a.kind === 2) - (b.kind === 2));
   },
 
   resize(w, h) {
@@ -138,21 +153,25 @@ const GL = {
     this.canvas.width = Math.round(w * k); this.canvas.height = Math.round(h * k);
   },
 
-  draw(look, lights, time, dark) {
-    const { gl, u } = this;
+  draw(map, lights, time, dark, arena) {
+    const { gl, u } = this, look = map.look, far = look.far || [330, 620, 0.55, 1], haze = look.haze || [0, 0, 0], sky = look.sky || look.deep;
     if (!gl) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(...look.deep.map((v) => v * (1 - dark * 0.5)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(...sky.map((v) => v * (1 - dark * 0.5)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(u.eye, Cam.x, Cam.y, Cam.z); gl.uniform4f(u.rot, Cam.cy, Cam.sy, Cam.cp, Cam.sp); gl.uniform4f(u.lens, Cam.dist, Cam.zoom, Cam.lift, 0); gl.uniform2f(u.size, View.w, View.h);
-    gl.uniform2f(u.toward, -Cam.sy, Cam.cy); gl.uniform1f(u.time, time); gl.uniform1f(u.dark, dark);
-    gl.uniform3fv(u.topAmb, look.top); gl.uniform3fv(u.sideAmb, look.side); gl.uniform3fv(u.deep, look.deep); gl.uniform3fv(u.ember, look.ember);
+    gl.uniform2f(u.toward, -Cam.sy, Cam.cy); gl.uniform1f(u.time, time); gl.uniform1f(u.dark, dark); gl.uniform1f(u.depth, look.depth || 330);
+    gl.uniform3fv(u.topAmb, look.top); gl.uniform3fv(u.sideAmb, look.side); gl.uniform3fv(u.deep, look.deep); gl.uniform3fv(u.ember, look.ember || [0, 0, 0]);
+    gl.uniform3fv(u.haze, haze); gl.uniform4fv(u.far, far); gl.uniform3fv(u.sunDir, look.sun || [0, 0, 1]); gl.uniform3fv(u.sunCol, look.sunlight || [0, 0, 0]);
+    gl.uniform3fv(u['ramp[0]'], (look.ramp || ['#000000', '#000000', '#000000', '#000000']).flatMap((c) => rgb(c).map((v) => v / 255))); gl.uniform4fv(u.flow, look.flow || [5, 2, -4, 3]);
     const n = Math.min(this.MAX, lights.length), lp = new Float32Array(this.MAX * 4), lc = new Float32Array(this.MAX * 3);
     for (let i = 0; i < n; i++) { const l = lights[i], c = rgb(l.color); lp.set([l.x, l.y, l.z ?? 26, l.r], i * 4); lc.set(c.map((v) => (v / 255) * l.k), i * 3); }
     gl.uniform4fv(u.lp, lp); gl.uniform3fv(u.lc, lc); gl.uniform1i(u.ln, n);
     for (const b of this.batches) {
-      const t = this.tex[b.tex];
+      if (arena.gone.has(b.name)) continue;
+      const t = b.tex, r = map.rooms?.[b.room];
+      if (r) { gl.uniform4f(u.room, r.x0 + 8, r.y0 + 8, r.x1 - 8, r.y1 - 8); gl.uniform1f(u.veil, arena.veils[b.room]); gl.uniform1f(u.cut, r.cut); }
       if (b.kind === 2) { gl.enable(gl.BLEND); gl.depthMask(false); }
-      gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.dim, t.w, t.h); gl.uniform1i(u.kind, b.kind); gl.uniform2fv(u.slide, b.slide ? b.slide(time) : [0, 0]);
+      gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.dim, t.w, t.h); gl.uniform1i(u.kind, b.kind); gl.uniform2fv(u.slide, b.slide ? b.slide(time) : [0, 0]); gl.uniform3fv(u.move, b.move ? b.move(time) : [0, 0, 0]);
       gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.n);
       if (b.kind === 2) { gl.disable(gl.BLEND); gl.depthMask(true); }
     }

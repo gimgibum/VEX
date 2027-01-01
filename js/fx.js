@@ -90,8 +90,8 @@ const FX = {
     if (this.split && (this.split.t += dt) > this.split.dur) this.split = null;
     for (const p of this.parts) {
       const was = p.z;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
-      if (p.z < 0 && was >= 0 && Arena.edge(p.x, p.y) > 0) { p.z = 0; p.vz = p.bounce ? -p.vz * 0.4 : 0; p.vx *= 0.5; p.vy *= 0.5; } // 벼랑 밖으로 나간 조각은 그대로 떨어진다
+      p.base ??= p.deep ? 0 : Arena.floor(p.x, p.y); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
+      if (p.z < 0 && was >= 0 && !p.deep && Arena.edge(p.x, p.y) > 0) { p.z = 0; p.vz = p.bounce ? -p.vz * 0.4 : 0; p.vx *= 0.5; p.vy *= 0.5; } // 벼랑 밖으로 나간 조각은 그대로 떨어진다
     }
     this.flash = Math.max(0, this.flash - dt * 6);
     this.darkT = Math.max(0, this.darkT - dt);
@@ -124,13 +124,13 @@ const FX = {
   drawGhosts(g) { for (const s of this.ghosts) { const p = Cam.project(s.x, s.y, s.z); drawFrame(g, s.kit, s.tone, s.pose, p.x, p.y, s.dir, { alpha: 0.55 * (1 - s.t / s.life), bend: s.bend }); } },
   drawParts(g) {
     for (const p of this.parts) {
-      if (p.leaf) { const c = Cam.project(p.x, p.y, p.z), l = Art.leaves[p.leaf]; if (p.life - p.t > 0.12 || ((p.t * 40) | 0) & 1) drawPart(g, l[((p.t * 11 + p.x) | 0) & 7], Math.round(c.x), Math.round(c.y)); continue; } // 나부끼는 꽃잎
+      const up = p.base ?? 0; if (p.leaf) { const c = Cam.raw(p.x, p.y, p.z + up), l = Art.leaves[p.leaf]; if (p.life - p.t > 0.12 || ((p.t * 40) | 0) & 1) drawPart(g, l[((p.t * 11 + p.x) | 0) & 7], Math.round(c.x), Math.round(c.y)); continue; } // 나부끼는 꽃잎
       if (p.t > p.life * 0.7 && ((p.t * 40) | 0) & 1) continue;
       g.fillStyle = p.color;
       if (p.streak && p.z > 0) {
         const n = 5, k = 0.022 / n;
-        for (let i = 0; i < n; i++) { const q = Cam.project(p.x - p.vx * k * i, p.y - p.vy * k * i, p.z - p.vz * k * i); g.fillRect(snap(q.x), snap(q.y), 1, 1); }
-      } else { const q = Cam.project(p.x, p.y, p.z), s = p.size || 1; g.fillRect(snap(q.x), snap(q.y), s, s); }
+        for (let i = 0; i < n; i++) { const q = Cam.raw(p.x - p.vx * k * i, p.y - p.vy * k * i, p.z - p.vz * k * i + up); g.fillRect(snap(q.x), snap(q.y), 1, 1); }
+      } else { const q = Cam.raw(p.x, p.y, p.z + up), s = p.size || 1; g.fillRect(snap(q.x), snap(q.y), s, s); }
     }
   },
   drawTexts(g) {

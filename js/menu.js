@@ -1,5 +1,5 @@
 'use strict';
-// 캐릭터 선택 화면과 결과 화면
+// 캐릭터 선택, 맵 선택, 결과 화면
 
 // 고른 캐릭터가 허수아비를 상대로 공격과 스킬을 차례로 보여 준다. only: 누른 스킬 하나만 되풀이한다(kit.demo 에 적힌 준비 동작이 있으면 함께)
 class Demo {
@@ -31,6 +31,7 @@ class Demo {
 
 const Menu = {
   pick: 'noir', cards: {}, tip: null, // tip: 설명을 보고 있는 스킬
+  map: MAPS[0].id, tiles: {}, train: false, wait: 0, // 고른 맵('any' 는 무작위), 훈련장으로 갈지
 
   init() {
     const box = document.getElementById('cards');
@@ -40,11 +41,19 @@ const Menu = {
       g.imageSmoothingEnabled = false; drawFrame(g, kit, 'base', pose, 22 - cx, 18 + cy, 1);
       b.append(face, name); box.append(b);
       b.addEventListener('click', () => this.choose(kit.id));
-      b.addEventListener('dblclick', () => Game.start(false));
+      b.addEventListener('dblclick', () => this.maps(false));
       this.cards[kit.id] = { b, kit };
     }
-    document.getElementById('go-brawl').addEventListener('click', () => Game.start(false));
-    document.getElementById('go-train').addEventListener('click', () => Game.start(true));
+    for (const m of [...MAPS, { id: 'any', name: '무작위' }]) {
+      const b = document.createElement('button'), name = document.createElement('b'); b.type = 'button'; b.className = 'map'; b.dataset.map = m.id; name.textContent = m.name;
+      if (m.id === 'any') { const q = document.createElement('i'); q.textContent = '?'; b.append(q, name); } else { const img = new Image(208, 117); img.src = `assets/maps/${m.id}.webp`; img.alt = ''; b.append(img, name); }
+      b.addEventListener('click', () => this.chart(m.id)); b.addEventListener('dblclick', () => Game.start(this.train)); document.getElementById('maps').append(b); this.tiles[m.id] = b;
+    }
+    document.getElementById('go-fight').addEventListener('click', () => Game.start(this.train));
+    document.getElementById('go-back').addEventListener('click', () => Game.select());
+    document.getElementById('change-map').addEventListener('click', () => this.maps(World.training));
+    document.getElementById('go-brawl').addEventListener('click', () => this.maps(false));
+    document.getElementById('go-train').addEventListener('click', () => this.maps(true));
     document.getElementById('again').addEventListener('click', () => Game.start(World.training));
     document.getElementById('change').addEventListener('click', () => Game.select());
     this.choose(this.pick, true);
@@ -75,26 +84,46 @@ const Menu = {
     World.clear(); World.heroes = [h]; World.dummies = [d]; h.turnTo(Cam.toWorld(1, 0)); prepare([h]);
   },
   step(n) { const ids = Object.keys(this.cards); this.choose(ids[(ids.indexOf(this.pick) + n + ids.length) % ids.length]); },
-  row() { const all = Object.values(this.cards).map((c) => c.b.offsetTop); return all.filter((y) => y === all[0]).length; }, // 한 줄에 놓인 수
+  row(list) { const all = list.map((b) => b.offsetTop); return all.filter((y) => y === all[0]).length; }, // 한 줄에 놓인 수
+
+  // 맵 선택 화면. train: 훈련장으로 갈지
+  maps(train) {
+    Sound.unlock(); Sound.swing(1); FX.clear(); World.clear(); World.player = null; World.training = false; Game.end = null; this.train = train;
+    document.querySelector('#go-fight span').textContent = train ? '훈련 시작' : '난투 시작'; Game.go('stage'); this.chart(this.map, true);
+  },
+  chart(id, quiet) {
+    if (!quiet && id !== this.map) Sound.swing(1); this.map = id; const m = MAPS.find((q) => q.id === id), put = (at, text) => { document.getElementById(at).textContent = text; };
+    for (const k in this.tiles) { this.tiles[k].classList.toggle('on', k === id); this.tiles[k].setAttribute('aria-pressed', k === id); }
+    put('map-name', m ? m.name : '무작위'); put('map-about', m ? m.about : '여덟 맵 가운데 하나가 시작할 때마다 새로 정해집니다.'.replace('여덟', ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][MAPS.length] || MAPS.length + '개'));
+    clearTimeout(this.wait); if (m && m !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'stage' && this.map === id) { FX.clear(); Arena.load(m); } }, quiet ? 0 : 130); // 빠르게 넘기는 동안에는 불러오지 않는다
+  },
+  // 싸울 맵. 무작위면 지금 맵이 아닌 것으로 고른다
+  field() { clearTimeout(this.wait); return MAPS.find((m) => m.id === this.map) || pick(MAPS.filter((m) => m !== Arena.map)); },
 
   key(e) { // 선택 화면과 결과 화면의 키
-    const a = Keys.action(e.code);
-    if (Game.mode === 'select') {
-      const at = document.activeElement;
-      if (['Enter', 'NumpadEnter', 'Space'].includes(e.code) && at.matches('#pick-skills button')) { at.click(); return true; } // Tab 으로 고른 스킬
-      if (a === 'left') this.step(-1); else if (a === 'right') this.step(1);
-      else if (a === 'up' || a === 'down') { if (this.row() < 8) this.step(a === 'up' ? -this.row() : this.row()); }
-      else if (e.code === 'Enter' || e.code === 'NumpadEnter' || a === 'attack' || a === 'jump') Game.start(false);
-      else if (a === 'spar') Game.start(true); else return false;
+    const a = Keys.action(e.code), enter = e.code === 'Enter' || e.code === 'NumpadEnter', at = document.activeElement;
+    if ((enter || e.code === 'Space') && at.matches('.go button:not(.main)')) { at.click(); return true; } // Tab 으로 고른 버튼
+    if (Game.mode === 'stage') {
+      const ids = Object.keys(this.tiles), n = this.row(Object.values(this.tiles)), go = { left: -1, right: 1, up: -n, down: n }[a];
+      if (go) { if (Math.abs(go) < ids.length) this.chart(ids[(ids.indexOf(this.map) + go + ids.length) % ids.length]); }
+      else if (enter || a === 'attack' || a === 'jump') Game.start(this.train); else if (e.code === 'Backspace') Game.select(); else return false;
       return true;
     }
-    if (e.code === 'Enter' || e.code === 'NumpadEnter' || a === 'reset') { Game.start(World.training); return true; }
+    if (Game.mode === 'select') {
+      if (['Enter', 'NumpadEnter', 'Space'].includes(e.code) && at.matches('#pick-skills button')) { at.click(); return true; } // Tab 으로 고른 스킬
+      if (a === 'left') this.step(-1); else if (a === 'right') this.step(1);
+      else if (a === 'up' || a === 'down') { const n = this.row(Object.values(this.cards).map((c) => c.b)); if (n < 8) this.step(a === 'up' ? -n : n); }
+      else if (enter || a === 'attack' || a === 'jump') this.maps(false);
+      else if (a === 'spar') this.maps(true); else return false;
+      return true;
+    }
+    if (enter || a === 'reset') { Game.start(World.training); return true; }
     return false;
   },
 
   result(win, place, kos) {
     document.getElementById('result-title').textContent = win ? '승리' : place + '위';
-    document.getElementById('result-text').textContent = (win ? '마지막까지 투기장에 남았습니다.' : '목숨을 모두 잃었습니다.') + (kos ? ` 쓰러뜨린 횟수 ${kos}번` : '');
+    document.getElementById('result-text').textContent = (win ? `마지막까지 ${Arena.map.name}에 남았습니다.` : '목숨을 모두 잃었습니다.') + (kos ? ` 쓰러뜨린 횟수 ${kos}번` : '');
     document.body.classList.toggle('won', win);
   },
 };

@@ -24,10 +24,11 @@ body {
 #toast.on { opacity: 1; }
 
 /* 캐릭터 선택과 결과 */
-#select, #result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; touch-action: auto; }
+#select, #stage, #result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; touch-action: auto; }
 .select #select { display: flex; justify-content: safe flex-end; overflow-y: auto; background: linear-gradient(#0b081200 34%, #0b0812c0 62%); }
 .result #result { display: flex; justify-content: flex-end; padding-bottom: 12vh; background: linear-gradient(#0b081200 30%, #0b0812d9 85%); }
-#select h1 { position: absolute; top: 20px; left: 28px; font-size: 26px; color: #fff; text-shadow: 0 2px 0 #0b0812; }
+.stage #stage { display: flex; justify-content: safe flex-end; overflow-y: auto; background: linear-gradient(#0b081200 46%, #0b0812c8 74%); }
+:is(#select, #stage) h1 { position: absolute; top: 20px; left: 28px; font-size: 26px; color: #fff; text-shadow: 0 2px 0 #0b0812; }
 #select > p { max-width: 560px; color: #e6e4f2; text-shadow: 0 1px 3px #000; word-break: keep-all; }
 #result h1 { font-size: 64px; line-height: 1; font-weight: 800; color: #e6e8ff; text-shadow: 0 4px 0 #0b0812; }
 .won #result h1 { color: #e8c878; }
@@ -51,6 +52,17 @@ body {
 .char b { font-weight: 600; font-size: 14px; }
 .char:hover canvas, .char.on canvas { opacity: 1; }
 .char.on { color: #fff; border-color: #e6e8ff; border-bottom-color: #dc2a50; background: #43142a; transform: translateY(-5px); }
+/* 맵 선택 */
+#map-info { padding: 9px 26px; background: #100c15e0; border: 2px solid #55516a; border-bottom: 4px solid #dc2a50; }
+#map-info strong { font-size: 24px; line-height: 1.2; color: #fff; }
+#map-info p { max-width: 640px; word-break: keep-all; }
+#maps { display: grid; grid-template-columns: repeat(9, 116px); gap: 8px; }
+.map { padding: 0 0 4px; font: inherit; color: #cbc9d8; cursor: pointer; background: #17111ee0; border: 2px solid #55516a; border-bottom-color: #6f2a40; transition: transform .12s; }
+.map img, .map i { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-bottom: 3px; image-rendering: pixelated; opacity: .75; }
+.map i { display: grid; place-items: center; font-size: 30px; font-style: normal; font-weight: 800; background: #43142a; color: #ff9aa2; }
+.map b { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.map:hover :is(img, i), .map.on :is(img, i) { opacity: 1; }
+.map.on { color: #fff; border-color: #e6e8ff; border-bottom-color: #dc2a50; background: #43142a; transform: translateY(-5px); }
 .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .go button { min-height: 48px; padding: 0 22px; transform: skewX(-12deg); background: #221c2a; border: 2px solid #8f8da6; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .go button:hover { background: #352c40; }
@@ -58,12 +70,18 @@ body {
 .go button.main:hover { background: #f0406a; }
 .go kbd { margin-left: 8px; padding: 1px 6px; font: inherit; font-size: 12px; background: #0b081266; }
 .touch .go kbd { display: none; }
-:is(#select, #result) :focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }
+:is(#select, #stage, #result) :focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }
 /* 좁은 화면: 얼굴을 네 개씩 두 줄로 놓는다 */
+@media (max-width: 1140px) { #maps { grid-template-columns: repeat(5, 116px); } }
 @media (max-width: 920px) { #cards { grid-template-columns: repeat(4, minmax(0, 102px)); } }
 @media (max-width: 680px), (max-height: 560px) {
-  #select { gap: 9px; padding: 10px; }
-  #select h1 { top: 12px; font-size: 20px; }
+  #select, #stage { gap: 9px; padding: 10px; }
+  #maps { grid-template-columns: repeat(3, minmax(0, 128px)); gap: 6px; }
+  .map b { font-size: 12px; }
+  .map.on { transform: none; }
+  #map-info { padding: 7px 14px; }
+  #map-info strong { font-size: 19px; }
+  :is(#select, #stage) h1 { top: 12px; font-size: 20px; }
   #select > p { font-size: 12px; line-height: 1.4; }
   #picked { flex-direction: column; align-items: stretch; gap: 8px; padding: 9px 12px; }
   #picked strong { font-size: 20px; }
@@ -82,6 +100,9 @@ body {
 }
 /* 옆으로 눕힌 휴대폰: 왼쪽은 캐릭터가 움직이는 자리로 비우고 오른쪽에 메뉴를 모은다 */
 @media (max-height: 560px) and (min-width: 561px) {
+  .stage #stage { justify-content: safe center; left: 50%; background: #0b0812a8; gap: 7px; }
+  #stage h1 { display: none; }
+  #maps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .select #select { align-items: stretch; justify-content: safe center; left: 50%; background: #0b0812a8; }
   #select h1, #select > p { display: none; }
   #cards { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
@@ -93,13 +114,14 @@ body {
 #side { position: fixed; left: 24px; bottom: 18px; font-size: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .play #side { opacity: 1; }
 .play.cutin :is(#side, #pad, #toast) { opacity: 0; transition: none; } /* 궁극기 컷인이 떠 있는 동안 */
+#help { padding: 6px 10px 6px 5px; background: #0b08128c; } /* 밝은 맵에서도 읽히게 */
 #help div { display: flex; gap: 10px; padding: 1px 0; }
 #help dt { width: 92px; padding-left: 8px; border-left: 2px solid #dc2a50; color: #b9b7c9; }
 #help dd { color: #fff; }
 #slots { display: grid; gap: 5px; margin-top: 16px; padding-left: 5px; }
-#slots div { display: flex; align-items: center; gap: 8px; text-shadow: 0 1px 2px #000; }
+#slots div { display: flex; align-items: center; gap: 8px; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; }
 #slots kbd { font: inherit; font-weight: 700; color: #fff; }
-#slots b { width: 58px; font-weight: 500; color: #b9b7c9; }
+#slots b { width: 58px; font-weight: 500; color: #e2e0ee; }
 #slots .ult b { color: #ff8c7a; }
 .card { position: relative; width: calc(34 * var(--u)); height: calc(26 * var(--u)); overflow: hidden; transform: skewX(-16deg); background: #17111e; border: 1.5px solid #8f8da6; border-bottom-color: #dc2a50; box-shadow: 0 0 0 1px #0b0812; }
 .ult .card { border-color: #dc2a50; }
