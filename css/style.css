@@ -90,6 +90,7 @@ body {
 /* 왼쪽 아래: 위에 도움말, 그 아래에 기술 칸을 세로로 놓는다 */
 #side { position: fixed; left: 24px; bottom: 18px; font-size: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .play #side { opacity: 1; }
+.play.cutin :is(#side, #pad, #toast) { opacity: 0; transition: none; } /* 궁극기 컷인이 떠 있는 동안 */
 #help div { display: flex; gap: 10px; padding: 1px 0; }
 #help dt { width: 92px; padding-left: 8px; border-left: 2px solid #dc2a50; color: #b9b7c9; }
 #help dd { color: #fff; }

@@ -13,6 +13,7 @@ castKit({
   // 맞은 자리: 휘어진 낫자국과 튀는 독
   hitFx(f, x, y, up, v, big) { const q = Cam.toView(v), a = Math.atan2(q.y, q.x) + rand(-0.5, 0.5) + 1.2; FX.cut(x, y, up, a, big ? 92 : 58, { w: big ? 8 : 5, dur: big ? 0.3 : 0.22, bow: 16, colors: ['#3f9e36', '#fdfff2'] }); if (big) { FX.cut(x, y, up, a + 1.5, 74, { w: 6, dur: 0.32, bow: -14, wait: 0.05, colors: ['#3f9e36', '#d8fa94'] }); FX.play('thorn_splash', f.x, f.y + 1, { layer: 'under' }); } FX.sparks(x, y, up, v, big ? 14 : 7, THORN_COLORS, 0.7); },
   names: { attack: '낫', skill1: '수확', skill2: '회전 낫', skill3: '독버섯', ult: '가시 우리', dodge: '회피' },
+  shout: '아무도|못 나가!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '낫을 크게 한 바퀴 돌립니다. 독에 걸린 상대는 남은 독을 한꺼번에 거두어 크게 아프고, Thorn은 체력을 되찾습니다.',
     skill2: '낫을 던집니다. 낫은 먼 곳에서 잠시 돌며 계속 갈아 내고, 지나온 길로 손에 돌아옵니다.',

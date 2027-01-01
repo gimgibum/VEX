@@ -9,7 +9,7 @@ const Game = {
     this.mode = mode;
     for (const m of ['title', 'select', 'play', 'result']) document.body.classList.toggle(m, m === mode);
     document.body.classList.toggle('training', World.training);
-    Input.buffer.clear();
+    Input.buffer.clear(); Cutin.stop();
   },
   select() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); },
 
@@ -25,7 +25,7 @@ const Game = {
     this.intro = training ? 1 : 0; this.end = null; this.spot = { x: World.player.x, y: World.player.y };
     prepare(World.heroes);
     Hud.init(mine);
-    this.go('play');
+    this.go('play'); Cutin.ready(mine);
     if (training) toast('훈련장입니다. ' + (document.body.classList.contains('touch') ? '대련 버튼으로' : Keys.show('spar') + ' 키로') + ' 대련 상대를 부를 수 있습니다');
   },
   // 목숨을 모두 잃었을 때
@@ -89,6 +89,7 @@ function update(dt) {
     if (Input.take('camR')) Cam.yawTo += TAU / 8;
     if (Input.take('spar')) { if (World.training) toggleSpar(); else toast('대련 상대는 훈련장에서 부를 수 있습니다'); }
   }
+  if (Cutin.on) { Cutin.update(dt); return; } // 궁극기 컷인이 떠 있는 동안은 멈춘다
   FX.shake = Math.max(0, FX.shake - dt * 22);
   if (World.stop > 0) { World.stop -= dt; return; }
   World.update(dt);
@@ -200,7 +201,7 @@ function render() {
   FX.drawTexts(g);
 
   if (Game.mode === 'play') {
-    Hud.draw(g, w, h);
+    Hud.draw(g, w, h); Cutin.draw(g, w, h);
     if (Game.intro < 1) {
       const k = Game.intro, go = k > 0.55, s = go ? 6 : 4;
       if (!go || k < 0.8 || ((t * 30) | 0) & 1) drawText(g, go ? 'FIGHT!' : 'READY', w / 2, h * 0.3, go ? COLOR.ember : COLOR.white, { scale: s, align: 0.5 });

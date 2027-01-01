@@ -156,6 +156,7 @@ async function loadArt() {
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
   for (const kit of Object.values(CHARS)) kit.art?.(); // 캐릭터가 직접 그려 쓰는 그림
+  await Promise.all(Object.values(CHARS).map(async (kit) => { kit.cut = await loadImage(`assets/cutin/${kit.id}.png`).catch(() => null); })); // 궁극기 컷인의 얼굴
   Art.logo = await loadImage('assets/logo.png'); Art.icons = await loadImage('assets/sprites/icons.png');
 }
 

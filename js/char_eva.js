@@ -45,18 +45,77 @@ function drawChain(g, ax, ay, bx, by, t, sag = 8) {
   for (let i = 0; i < n; i++) { const [x, y] = at((i + 0.5) / n), wide = i & 1; g.fillStyle = '#150b34'; g.fillRect(x - 3, y - 3, 7, wide ? 7 : 5); g.fillStyle = '#8a58f6'; if (wide) { g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = '#150b34'; g.fillRect(x, y, 1, 1); } else g.fillRect(x - 2, y - 1, 5, 2); g.fillStyle = '#dcc8ff'; g.fillRect(x - 1, y - (wide ? 2 : 1), 2, 1); }
   for (let j = 0; j < 3; j++) { const [x, y] = at(1 - ((t * 0.9 + j / 3) % 1)); g.fillStyle = '#a274ff'; g.fillRect(x - 3, y - 2, 7, 5); g.fillRect(x - 2, y - 3, 5, 7); g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 3, 3); }
 }
+/* 팽이: 채찍에 감긴 상대가 풀려나며 제자리에서 돌고, 바라보던 쪽으로 미끄러진다. 부딪힌 상대는 날아가고, 힘이 다하면 비틀거리다 쓰러진다 */
+const TOP = { wrap: 0.17, spin: 0.95, again: 0.8, whips: 2, speed: 215 }; // 감겨 있는 시간, 도는 시간, 다시 치면 적어도 더 도는 시간, 다시 칠 수 있는 횟수, 미끄러지는 속력
+function spinTop(p, f) {
+  const q = { f, v: { ...p.look }, speed: 0, a: Math.atan2(-Cam.toView(p.look).y, -Cam.toView(p.look).x), t: 0, end: TOP.wrap + TOP.spin, left: TOP.whips, bump: new Map(), tick: 0, path: [], over: false };
+  const more = () => { if (q.left > 0) p.more = { name: 'skill1', t: q.end - q.t, act: 'whipTop', use: () => q.t > TOP.wrap + 0.45 && rand() < 0.012 }; };
+  if (!strike(p, { only: [f], mult: 0.5, kb: 0, stun: 0.3, stop: 0.05, gain: 0 }).length) return false;
+  const ok = f.hold(p, q.end, (o, k, t) => {
+    const dt = t - q.t, was = q.t; q.t = t; f.grip.dur = q.end;
+    if (t < TOP.wrap) { f.turnTo?.(Cam.toWorld(Math.cos(q.a), Math.sin(q.a))); f.show?.('hurt', 0.2); return; }
+    if (was < TOP.wrap) { // 잡아채는 순간
+      q.speed = TOP.speed; Sound.whip(); Sound.swing(1); p.jolt(4); more(); FX.sparks(f.x, f.y, 26, q.v, 14, EVA_COLORS, 1); FX.light(f.x, f.y, 130, '#a274ff', 0.3, 0.45);
+      q.pool = FX.play('eva_whirl', 0, -1, { follow: f, layer: 'ground', loop: true, dur: 9, fade: 0.12 });
+    }
+    const left = q.end - t, tired = clamp(1 - left / 0.45, 0, 1); // 힘이 다해 가는 정도
+    q.speed *= Math.exp(-1.15 * dt); q.a += lerp(31, 13, tired) * dt;
+    f.x += q.v.x * q.speed * dt; f.y += q.v.y * q.speed * dt;
+    for (const s of Arena.solids(p)) { const d = Math.hypot(f.x - s.x, f.y - s.y) || 1, nx = (f.x - s.x) / d, ny = (f.y - s.y) / d, hit = q.v.x * nx + q.v.y * ny; if (d < s.r + 11) { f.x = s.x + nx * (s.r + 11); f.y = s.y + ny * (s.r + 11); if (hit < 0) { q.v = { x: q.v.x - 2 * hit * nx, y: q.v.y - 2 * hit * ny }; Sound.punch(false); FX.sparks(f.x, f.y, 20, q.v, 8, EVA_COLORS, 0.7); } } } // 기둥과 벽에서는 튕긴다
+    if (Arena.edge(f.x, f.y) < 7) Arena.keepIn(f, 7); // 벼랑 끝에서는 멈춰서 돌다가, 쓰러지며 떨어진다
+    f.turnTo?.(Cam.toWorld(Math.cos(q.a), Math.sin(q.a))); f.show?.('idle', 0); if (f.kit) f.bend = { lean: Math.sin(t * 15) * (2 + tired * 7), drop: 0, x: 0, up: 0 }; else f.sway = Math.sin(q.a) * 12;
+    q.path.push([f.x, f.y, t]); while (t - q.path[0][2] > 0.5) q.path.shift();
+    if ((q.tick += dt) > 0.3) { q.tick = 0; p.sting(f, 0.25, '#a274ff'); FX.dust(f.x, f.y); }
+    for (const o of World.targets) { // 부딪힌 상대
+      if (o === f || o === p || !o.exposed || Math.abs(o.z) > 30 || groundDist(o, f) > 34 || t < (q.bump.get(o) || 0)) continue;
+      q.bump.set(o, t + 0.7); const d = groundDist(o, f) || 1, n = { x: (o.x - f.x) / d + q.v.x, y: (o.y - f.y) / d + q.v.y }, l = Math.hypot(n.x, n.y) || 1;
+      if (strike(p, { only: [o], dir: { x: n.x / l, y: n.y / l }, mult: 1, kb: 170, launch: 110, stop: 0.07, shake: 5, big: true, gain: 0 }).length) { q.speed *= 0.8; FX.play('eva_crack', (o.x + f.x) / 2, (o.y + f.y) / 2, { up: 6 }); }
+    }
+  }, () => { // 쓰러진다
+    q.over = true; if (q.pool) q.pool.dur = q.pool.t + 0.12; if (p.more?.act === 'whipTop') p.more = null;
+    strike(p, { only: [f], dir: q.v, mult: 0.9, kb: 60, launch: 110, stop: 0.1, shake: 6, big: true, gain: 0 });
+    FX.play('eva_boom', f.x, f.y, { up: 6, dur: 0.5 }); FX.play('eva_daze', 0, 1, { follow: f, up: -24, loop: true, dur: 1.5, fade: 0.1 }); Sound.slam();
+  });
+  if (!ok) return false;
+  q.whip = (v) => { // 도는 팽이를 한 번 더 친다
+    q.left--; q.v = { ...v }; q.speed = TOP.speed * 1.25; q.end = Math.max(q.end, q.t + TOP.again); q.bump.clear(); p.sting(f, 0.6, '#dcc8ff'); World.hitStop(0.05); p.jolt(4); more();
+    FX.play('eva_crack', f.x, f.y, { dir: Cam.toView(v).x < 0 ? -1 : 1, up: 2 }); FX.sparks(f.x, f.y, 26, v, 14, EVA_COLORS, 1); FX.light(f.x, f.y, 130, '#a274ff', 0.25, 0.45);
+  };
+  p.top = q; Sound.vine();
+  FX.light(f.x, f.y, 130, '#a274ff', 0.3, 0.4);
+  FX.brush('over', TOP.wrap, (g) => { if (q.over || q.t >= TOP.wrap) return false; const [hx, hy] = handOf(p), [bx, by] = bodyAt(f, 24), pts = []; for (let i = 0; i <= 10; i++) { const s = i / 10; pts.push([lerp(hx, bx, s), lerp(hy, by, s) - Math.sin(s * Math.PI) * 6]); } drawWhip(g, pts, 1, 6); });
+  // 몸을 감은 줄. 감겨 있을 때는 조여 있고, 돌 때는 풀리며 바람처럼 휘돈다. 뒤쪽 절반은 몸 뒤에 그린다
+  const coils = (front) => (g) => {
+    if (q.over || f.state !== 'held') return false; const c = Cam.project(f.x, f.y, f.z), loose = clamp((q.t - TOP.wrap) / 0.25, 0, 1), dim = clamp((q.end - q.t) / 0.4, 0.25, 1);
+    for (let i = 0; i < 4; i++) {
+      const up = 10 + i * 10, R = lerp(10, 15 + i * 2.5, loose), a0 = q.a * 1.15 + i * 1.7, span = lerp(TAU, 3.6 * dim, loose), pts = [];
+      for (let j = 0; j <= 18; j++) { const s = j / 18, a = a0 - s * span, y = Math.sin(a); if (y > 0 !== front) { if (pts.length > 1) band(g, pts); pts.length = 0; continue; } pts.push([c.x + Math.cos(a) * R, c.y - up + y * R * 0.36, lerp(3, 3.4 * (1 - s), loose)]); }
+      if (pts.length > 1) band(g, pts);
+    }
+  };
+  const band = (g, pts) => { dotPath(g, pts.map(([x, y, w]) => [x, y, Math.max(1, w)]), '#150b34', 2); dotPath(g, pts.map(([x, y, w]) => [x, y, Math.max(1, w)]), '#a274ff'); dotPath(g, pts.map(([x, y, w]) => [x, y - 1, w * 0.5]), '#f0e6ff'); };
+  FX.brush('over', 9, coils(true)); FX.brush('under', 9, coils(false));
+  FX.brush('ground', 9, (g) => { if (q.over) return false; const l = q.path; if (l.length < 3) return; const pts = l.map(([x, y], i) => { const c = Cam.project(x, y); return [c.x, c.y, 1 + (i / l.length) * 5]; }); dotPath(g, pts, '#36198c', 2); dotPath(g, pts.map(([x, y, w]) => [x, y, w * 0.5]), '#a274ff'); }); // 지나온 자국
+  return true;
+}
+// 손에서 상대의 몸까지 채찍을 휘둘러 친다
+function whipTo(p, f) {
+  if (!f) return; Sound.whip(); const act = p.act, side = pick([-1, 1]);
+  FX.brush('over', 0.24, (g, t) => { if (p.act !== act) return false; const [hx, hy] = handOf(p), [bx, by] = bodyAt(f, 24), e = easeOut(Math.min(1, t / 0.08)), back = clamp((t - 0.13) / 0.11, 0, 1), L = e * (1 - back * 0.9), d = Math.hypot(bx - hx, by - hy), pts = []; for (let i = 0; i <= 14; i++) { const s = (i / 14) * L; pts.push([lerp(hx, bx, s), lerp(hy, by, s) - Math.sin(s * Math.PI) * side * d * 0.28 * (1 - e * 0.55)]); } drawWhip(g, pts, 1, 6); });
+}
 const bodyAt = (f, up = 26) => { const c = Cam.project(f.x, f.y, f.z); return [c.x, c.y - up]; };
 castKit({
-  id: 'eva', name: 'Eva', job: '술사 · 마력 채찍', about: '채찍 끝으로 맞힐수록 아픕니다. 상대를 붙잡아 내던지고, 사슬로 묶어 생명력을 빼앗습니다.',
+  id: 'eva', name: 'Eva', job: '술사 · 마력 채찍', about: '채찍 끝으로 맞힐수록 아픕니다. 상대를 채찍으로 감아 팽이처럼 돌리고, 사슬로 묶어 생명력을 빼앗습니다.',
   edge: '#7f6aa8', ghost: '#6d3cea', glow: '#a274ff', sparks: EVA_COLORS, cadence: [3.6, 5.4],
-  names: { attack: '채찍', skill1: '메치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 손아귀', dodge: '회피' },
+  names: { attack: '채찍', skill1: '팽이치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 손아귀', dodge: '회피' },
+  shout: '심연이|널 부른다!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '채찍으로 앞의 상대를 휘감아 머리 위로 넘겨 등 뒤에 내리꽂습니다. 떨어지는 자리에 있던 상대도 함께 맞습니다.',
+    skill1: '채찍으로 앞의 상대를 감아 잡아채 팽이처럼 돌립니다. 부딪힌 상대는 날아갑니다. 도는 동안 다시 누르면 바라보는 쪽으로 두 번까지 더 칠 수 있습니다.',
     skill2: '둘레의 상대에게 사슬을 겁니다. 4초 동안 느려지고 체력을 빼앗기며, Eva는 그만큼 회복합니다. 멀리 벗어나면 끊어집니다.',
     skill3: '채찍을 걸고 앞쪽 먼 곳까지 그네처럼 날아가 내려찍습니다.',
     ult: '심연을 열어 둘레의 상대를 모두 공중으로 들어 올린 다음, 그때 바라보는 쪽으로 한꺼번에 내던집니다.',
   },
-  skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 30, cd: 11 }, skill3: { mp: 20, cd: 7 }, ult: { mp: 60, cd: 20 } },
+  skills: { skill1: { mp: 25, cd: 8 }, skill2: { mp: 30, cd: 11 }, skill3: { mp: 20, cd: 7 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 104, w: 16 }, skill1: { x0: 0, x1: 128, w: 16 }, skill2: { r: 120 }, skill3: { at: 150, r: 48 }, ult: { r: 150 } },
   range: 84,
   ai: [['ult', 0, 130, 0.25, 0.6], ['skill1', 0, 118, 0.14, 0.45, 18], ['skill2', 0, 110, 0.1, 0.5], ['skill3', 120, 185, 0.06, 0.5, 30], ['attack', 30, 100, 0.25, 0.48, 18]],
@@ -77,24 +136,16 @@ castKit({
     airAtk: { dur: 0.46, chain: 0.46, free: 0.46, ...beat('basic', 0.05, 0.44, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); }], [0.04, (p) => lash(p, p.look, 94)], [0.15, (p) => strike(p, { x0: -10, x1: 98, w: 17, mult: 1.1, kb: 100, launch: 60, far: [62, 1.5], stop: 0.06, shake: 3 })]] },
     dodge: SLIP,
 
-    // 메치기: 휘감은 상대를 머리 위로 넘겨 등 뒤에 꽂는다. 던진 상대로 다른 상대까지 친다
+    // 팽이치기: 휘감은 상대를 잡아채 팽이처럼 돌린다. 도는 동안 다시 누르면 채찍으로 쳐서 바라보는 쪽으로 몰 수 있다
     skill1: {
-      dur: 1.06, chain: 0.84, free: 0.88, seq: [[0, 0.16, 'skill1', 0, 0], [0.16, 0.34, 'skill1', 1, 2], [0.34, 0.5, 'skill1', 3, 3], [0.5, 0.58, 'skill1', 4, 4], [0.58, 0.84, 'skill1', 5, 5], [0.84, 1.06, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.34, 10, 5, 0, 7], [0.5, -4, 0, 4, 0], [0.68, -13, 8, 0, -7], [0.84, -10, 7, 0, -6], [1.06, 0, 0, 0, 0]],
+      dur: 0.84, chain: 0.56, free: 0.6, seq: [[0, 0.16, 'skill1', 0, 0], [0.16, 0.32, 'skill1', 1, 2], [0.32, 0.46, 'skill1', 3, 3], [0.46, 0.62, 'skill1', 5, 5], [0.62, 0.84, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.3, 10, 5, 0, 7], [0.42, -13, 4, 0, -9], [0.6, -8, 5, 0, -6], [0.84, 0, 0, 0, 0]],
       cues: [[0.08, (p) => { p.rope = lash(p, p.look, 126, { dur: 0.36, sweep: 36, crack: false }); }], [0.2, (p) => {
-        const v = { ...p.look }, near = World.targets.filter((f) => { const dx = f.x - p.x, dy = f.y - p.y; return f !== p && f.exposed && dx * v.x + dy * v.y > -6 && dx * v.x + dy * v.y < 138 && Math.abs(dy * v.x - dx * v.y) < 17 + f.r; }).sort((a, b) => groundDist(a, p) - groundDist(b, p))[0];
+        const v = p.look, near = World.targets.filter((f) => { const dx = f.x - p.x, dy = f.y - p.y; return f !== p && f.exposed && dx * v.x + dy * v.y > -6 && dx * v.x + dy * v.y < 138 && Math.abs(dy * v.x - dx * v.y) < 17 + f.r; }).sort((a, b) => groundDist(a, p) - groundDist(b, p))[0];
         if (!near) { if (p.human) FX.text('MISS', p.x, p.y, 62, COLOR.silver); return; }
-        const d0 = Math.max(30, groundDist(near, p)), y0 = (near.y - p.y) * v.x - (near.x - p.x) * v.y, side = tilted(v, 90), o = { x: p.x, y: p.y };
-        const ok = near.hold(p, 0.5, (f, k) => { // 포물선을 그리며 넘어간다
-          const e = k * k * (3 - 2 * k), a = Math.PI * e, r = lerp(d0, 76, e); f.x = o.x + v.x * Math.cos(a) * r + side.x * y0 * (1 - e); f.y = o.y + v.y * Math.cos(a) * r + side.y * y0 * (1 - e); f.z = Math.sin(a) * 84;
-        }, (f) => {
-          f.z = 1; Sound.slam(); Sound.crumble(); p.jolt(9); FX.play('eva_boom', f.x, f.y); FX.play('land', f.x, f.y, { layer: 'under' }); FX.ring(f.x, f.y, 62, '#a274ff'); FX.debris(f.x, f.y, ['#9c8fa3', '#61566d', '#6d3cea'], 16); FX.light(f.x, f.y, 190, '#a274ff', 0.4, 0.6);
-          const at = { x: f.x, y: f.y, z: 0 }, back = { x: -v.x, y: -v.y }; strike(p, { only: [f], dir: back, mult: 2.4, kb: 70, launch: 110, stop: 0.14, shake: 9, big: true, gain: 0 }); strike(p, { at, r: 46, skip: [f], mult: 1.5, kb: 170, launch: 120, big: true, gain: 0 });
-        });
-        if (!ok) return;
-        p.rope.t = p.rope.dur; Sound.vine(); World.hitStop(0.05); FX.light(near.x, near.y, 130, '#a274ff', 0.3, 0.4);
-        FX.brush('over', 0.54, (g, t) => { if (near.state !== 'held') return false; const [hx, hy] = handOf(p), [bx, by] = bodyAt(near, 24), pts = []; for (let i = 0; i <= 10; i++) { const s = i / 10; pts.push([lerp(hx, bx, s), lerp(hy, by, s) - Math.sin(s * Math.PI) * 10]); } drawWhip(g, pts, 1, 6); for (let i = 0; i < 3; i++) dotLine(g, bx - 9, by - 6 + i * 6, bx + 9, by - 3 + i * 6, i & 1 ? '#dcc8ff' : '#a274ff', 2); });
+        if (spinTop(p, near)) { p.rope.t = p.rope.dur; World.hitStop(0.05); }
       }]],
     },
+    whipTop: { dur: 0.46, chain: 0.26, free: 0.32, ...beat('skill1', 0.07, 0.46, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => whipTo(p, p.top?.f)], [0.11, (p) => { const q = p.top; if (!q || q.over) return; q.whip(p.look); }]] },
 
     // 영혼 사슬: 둘레의 상대와 사슬로 이어져 생명력을 빨아들인다. 상대는 느려지고, 멀리 벗어나면 끊어진다
     skill2: {

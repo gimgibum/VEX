@@ -155,7 +155,7 @@ class Hero extends Actor {
   burst(name, ahead, o) { FX.aim(name, this, this.look, ahead, { layer: Cam.toView(this.look).y < -0.1 ? this : 'over', ...o }); }
   hitFront(spec) { const at = this.ahead(34); FX.light(at.x, at.y, 96, this.kit.glow || COLOR.violet, 0.18, 0.25); return strike(this, spec); }
 
-  start(name) { this.act = this.kit.actions[name]; this.name = name; this.t = 0; this.cue = 0; this.turn = 1; this.tell = null; this.from = { x: this.x, y: this.y }; }
+  start(name) { this.act = this.kit.actions[name]; this.name = name; this.t = 0; this.cue = 0; this.turn = 1; this.tell = null; this.from = { x: this.x, y: this.y }; if (name === 'ult' && this.human && Game.mode === 'play') Cutin.show(this.kit); }
   stopAct() { this.act = null; this.name = ''; this.turn = 1; }
 
   tryActions() {

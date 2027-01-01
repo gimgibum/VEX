@@ -68,6 +68,9 @@ const Sound = {
   card() { this.hiss(2600, 6800, 0.42, 0.09, 2.6); this.tone('triangle', 1400, 2100, 0.1, 0.07); },
   sparkle() { [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.2, 0.22, i * 0.05)); },
   ice() { [2200, 2900, 3700].forEach((f, i) => this.tone('triangle', f, f * 0.82, 0.16, 0.16, i * 0.025)); this.hiss(5200, 1500, 0.5, 0.2, 1.6); },
+  skate() { this.hiss(3800, 6400, 0.16, 0.16, 3); },
+  cutin() { this.hiss(300, 6000, 1, 0.24, 0.7); this.tone('sawtooth', 110, 620, 0.4, 0.2); this.tone('sine', 120, 34, 1.3, 0.5, 0.2); this.hiss(1400, 120, 1, 0.4, 0.5, 0.2); this.hiss(900, 7000, 0.7, 0.2, 0.9, 1.06); }, // 궁극기 컷인
+  shout(big) { this.hiss(big ? 1800 : 2600, 300, big ? 0.9 : 0.4, 0.07, 0.8); this.tone('square', big ? 190 : 260, 60, big ? 0.4 : 0.18, 0.08); },
   crackle() { this.hiss(6200, 900, 0.8, 0.28, 1); this.tone('square', 1900, 300, 0.12, 0.14); },
   whip() { this.hiss(700, 5200, 0.5, 0.1, 1.6); this.hiss(7000, 1800, 1, 0.07, 0.8, 0.1); this.tone('square', 1500, 180, 0.2, 0.06, 0.1); },
   vine() { this.hiss(240, 1300, 0.7, 0.2, 1); this.tone('sawtooth', 90, 210, 0.22, 0.18); },
