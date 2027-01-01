@@ -1,0 +1,89 @@
+'use strict';
+/* 시작 화면: 천천히 도는 3D 맵 위로 빛줄기가 비스듬히 갈라지고, 그 안에서 캐릭터가 한 명씩 나타난다. 캐릭터가 바뀔 때마다 뒤의 맵도 바뀐다.
+   빛줄기와 캐릭터 그림은 궁극기 컷인(js/cutin.js)의 것을 함께 쓴다 */
+const Title = {
+  STAY: 4.6, // 한 명이 머무는 시간(초)
+  n: 0, t: 0, list: null, maps: null, made: null, next: null, ready: false,
+
+  first() { this.maps = shuffled(MAPS); this.list = shuffled(Object.values(CHARS).filter((k) => k.cut)); return this.maps[0]; },
+  stop() { if (!this.made) return; const { g } = Cutin; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.made = this.next = null; Cutin.made = null; },
+
+  // 캐릭터 한 명의 그림을 화면 크기에 맞춰 만든다
+  build(kit) {
+    const cw = innerWidth, ch = innerHeight, r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (cw * ch))), W = Math.round(cw * r), H = Math.round(ch * r), wide = W > H, tone = kit.cutTone, at = Cutin.FACE[kit.id] || { x: 0.5, y: 0.45 };
+    const slope = wide ? 1.75 : 0.42, L = Math.hypot(1, slope), thick = wide ? Math.min(H * 0.29, W * 0.2) : Math.min(H * 0.16, W * 0.36), cx = wide ? W * 0.715 : W / 2, cy = wide ? H / 2 : H * 0.43; // 빛이 지나는 띠: 가로 화면은 오른쪽에 가파르게, 세로 화면은 가운데에 눕혀서
+    const tall = wide ? Math.min(H * 1.02, W * 0.62) : Math.min(H * 0.58, W * 1.12), k = tall / kit.cut.height, iw = Math.ceil(kit.cut.width * k), ih = Math.ceil(tall), x = cx - iw * (wide ? 0.54 : 0.52), y = wide ? H - ih + 2 : H * 0.72 - ih;
+    const m = { key: [cw, ch, devicePixelRatio].join(), kit, W, H, r, wide, tone, slope, cx, cy, half: thick * L, unit: thick / 0.31, x, y, iw, ih, head: { x: cx, y: wide ? H * 0.42 : cy }, L, thick, ...Cutin.cast(kit.cut, iw, ih, tall, tone) };
+    Object.assign(m, this.word(m), this.logo(m)); m.faces = this.faces(m); return m;
+  },
+  // 띠를 따라 눕혀 쓴 커다란 이름
+  word({ kit, unit, tone }) {
+    const s = Math.round(unit * 0.5), font = `900 ${s}px ${getComputedStyle(document.body).fontFamily}`, [, q] = makeCanvas(4, 4); q.font = font; const text = kit.name.toUpperCase(), w = Math.ceil(q.measureText(text).width + s * 0.5), [name, g] = makeCanvas(w, Math.ceil(s * 1.2));
+    g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = tone[2] + '38'; g.fillText(text, s * 0.2, s * 0.62); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.5, s * 0.012); g.strokeText(text, s * 0.2, s * 0.62); return { name };
+  },
+  // 로고와 그 뒤로 번지는 빛
+  logo({ W, H, wide, tone }) {
+    const L = Art.logo, room = wide ? Math.min(W * 0.46, H * 0.95) : W * 0.86, k = Math.max(1, Math.floor((room / L.width) * 2) / 2), w = Math.round(L.width * k), h = Math.round(L.height * k), pad = Math.round(h * 0.5), [sign, g] = makeCanvas(w + pad * 2, h + pad * 2), solid = silhouette(L, tone[1]), far = w * 3;
+    g.imageSmoothingEnabled = false; for (const [blur, color] of [[0.42, tone[1]], [0.16, tone[1]], [0.05, tone[2]]]) { g.shadowColor = color; g.shadowBlur = h * blur; g.shadowOffsetX = far; g.drawImage(solid, pad - far, pad, w, h); }
+    g.shadowColor = 'transparent'; g.drawImage(L, pad, pad, w, h);
+    return { sign, pad, lw: w, lh: h, lx: wide ? Math.max(W * 0.045, W * 0.27 - w / 2) : (W - w) / 2, ly: wide ? H * 0.4 - h / 2 : H * 0.055 };
+  },
+  // 아래에 늘어놓는 여덟 얼굴. [어두운 그림, 밝은 그림]
+  faces({ W, H, wide, lw, lx }) {
+    const n = this.list.length, all = wide ? Math.min(lw * 1.02, W * 0.5) : W * 0.9, gap = all * 0.012, w = (all - gap * (n - 1)) / n, h = Math.min(w * 1.25, H * 0.15), cut = w * 0.22, x0 = wide ? lx + lw / 2 - all / 2 : (W - all) / 2, y = wide ? H * 0.66 : H * 0.76;
+    return this.list.map((kit, i) => {
+      const at = Cutin.FACE[kit.id] || { x: 0.5, y: 0.45 }, [c, g] = makeCanvas(Math.ceil(w + cut), Math.ceil(h)), s = (w * 2.5) / kit.cut.width, q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, kit.cutTone[0]); q.addColorStop(1, kit.cutTone[1]);
+      g.beginPath(); for (const [a, b] of [[cut, 0], [w + cut, 0], [w, h], [0, h]]) g.lineTo(a, b); g.closePath(); g.clip(); g.fillStyle = q; g.fillRect(0, 0, w + cut, h); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(kit.cut, (w + cut) / 2 - kit.cut.width * s * at.x, h * 0.5 - kit.cut.height * s * at.y, kit.cut.width * s, kit.cut.height * s);
+      return { kit, img: c, x: x0 + i * (w + gap) - cut / 2, y, w, h, cut, on: 0 };
+    });
+  },
+
+  draw(dt) {
+    if (!this.list?.length) return; const key = [innerWidth, innerHeight, devicePixelRatio].join();
+    if (this.made?.key !== key) { this.made = this.build(this.list[this.n]); this.next = null; Cutin.size(this.made.W, this.made.H); }
+    this.t += dt; if (!this.next && this.t > 1.2) this.next = this.build(this.list[(this.n + 1) % this.list.length]); // 다음 캐릭터는 미리 만들어 둔다
+    if (this.t > 1.3 && !this.ready) this.ready = Arena.warm(this.maps[1], 6); // 다음 맵도 조금씩 구워 둔다. 다 되지 않았으면 이번에는 맵을 그대로 둔다
+    if (this.t >= this.STAY && this.next) { // 띠가 닫힌 사이에 맵을 바꾼다
+      const on = this.made.faces.map((f) => f.on); this.n = (this.n + 1) % this.list.length; this.t = 0; this.made = this.next; this.next = null; this.made.faces.forEach((f, i) => { f.on = on[i]; });
+      if (this.ready) { this.maps.push(this.maps.shift()); Arena.load(this.maps[0]); Game.last = performance.now(); } this.ready = false;
+    }
+    const m = this.made, { t } = this, out = clamp((t - this.STAY + 0.3) / 0.28, 0, 1), into = 1 - easeOut(clamp((t - 0.06) / 0.34, 0, 1)), open = easeOut(clamp(t / 0.16, 0, 1)) * (1 - out * out);
+    Cutin.beams(t < 0.3 ? t : 0.3 + (t - 0.3) * 0.34, Math.min(open, 0.955), 0, m); this.paint(m, t, dt, { open, out, into });
+  },
+  paint(m, t, dt, { open, out, into }) {
+    const { g } = Cutin, { W, H, wide, tone, slope, cx, cy, half, unit, L, face, halo, pad, shade, white } = m, a = -Math.atan(slope), lit = clamp(t / 0.6, 0, 1);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+    // 맵을 바꿀 때 어두워졌다 밝아진다. 로고와 글자 뒤는 늘 조금 어둡다
+    const q = wide ? g.createLinearGradient(0, 0, W * 0.62, 0) : g.createLinearGradient(0, H, 0, 0); for (const [s, v] of wide ? [[0, 'b8'], [0.55, '80'], [1, '00']] : [[0, 'f0'], [0.3, 'a0'], [0.6, '00'], [0.8, '00'], [1, '70']]) q.addColorStop(s, '#0b0812' + v);
+    const band = () => { g.beginPath(); for (const [x, s] of [[0, -1], [W, -1], [W, 1], [0, 1]]) g.lineTo(x, cy - (x - cx) * slope + half * open * s); g.closePath(); };
+    const veil = Math.max(out, 1 - lit); g.save(); if (Cutin.gl) { g.beginPath(); g.rect(0, 0, W, H); g.moveTo(0, cy + cx * slope - half * open); for (const [x, s] of [[W, -1], [W, 1], [0, 1]]) g.lineTo(x, cy - (x - cx) * slope + half * open * s); g.closePath(); g.clip('evenodd'); } // 띠 안쪽은 비워 둔다
+    g.fillStyle = q; g.fillRect(0, 0, W, H); if (veil > 0) { g.globalAlpha = veil; g.fillStyle = '#0b0812'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } g.restore();
+    if (open > 0.01) {
+      g.save(); band(); g.clip();
+      if (!Cutin.gl) { const c = g.createLinearGradient(cx - half * 0.5, 0, cx + half * 0.5, 0); c.addColorStop(0, tone[0]); c.addColorStop(0.5, tone[1]); c.addColorStop(1, tone[0]); g.fillStyle = c; g.fillRect(0, 0, W, H); }
+      g.translate(cx, cy); g.rotate(a); g.globalAlpha = 0.5 * lit; const n = m.name, go = (t * unit * 0.05) % n.width; g.globalCompositeOperation = 'lighter'; // 띠를 따라 흐르는 이름
+      for (let i = -2; i < 3; i++) g.drawImage(n, i * n.width + go, wide ? -m.thick * 0.98 : -m.thick * 0.95); g.restore();
+    }
+    // 캐릭터
+    const drift = (t - 2) * unit * 0.008, far = into * unit * 0.5 + out * out * unit * -0.5, x = m.x + (far + drift) / L, y = m.y - (wide ? 0 : ((far + drift) * slope) / L), show = (t > 0.06 ? 1 : 0) * (1 - out);
+    if (show > 0) {
+      const put = (img, d, v) => { g.globalAlpha = v * show; g.drawImage(img, x + d, y - (wide ? 0 : d * slope), m.iw, m.ih); };
+      g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * show; g.drawImage(halo, x - pad, y - pad); g.globalCompositeOperation = 'source-over';
+      const d = unit * (0.03 + into * 0.14); put(shade, d * 2, 0.22); put(shade, d, 0.4); put(t < 0.16 ? white : face, 0, 1);
+      if (t >= 0.16 && t < 0.42) { g.globalCompositeOperation = 'lighter'; put(white, 0, 0.9 * (1 - (t - 0.16) / 0.26) ** 2); g.globalCompositeOperation = 'source-over'; }
+    }
+    g.globalAlpha = 1; if (!wide) { const c = g.createLinearGradient(0, H * 0.56, 0, H * 0.75); c.addColorStop(0, '#0b081200'); c.addColorStop(1, '#0b0812f0'); g.fillStyle = c; g.fillRect(0, H * 0.56, W, H * 0.44); }
+    // 로고: 빛이 숨 쉬듯 밝아진다
+    g.imageSmoothingEnabled = false; g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16 + 0.16 * Math.sin(t * 2.4) + 0.6 * (1 - lit); g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'source-over';
+    // 얼굴 여덟: 지금 나온 캐릭터가 밝다
+    for (const f of m.faces) {
+      const here = f.kit === m.kit && !out; f.on += ((here ? 1 : 0) - f.on) * (1 - Math.exp(-dt * 12)); const up = f.on * f.h * 0.1, sx = Math.round(f.x), sy = Math.round(f.y - up);
+      g.beginPath(); for (const [u, v] of [[f.cut, 0], [f.w + f.cut, 0], [f.w, f.h], [0, f.h]]) g.lineTo(sx + u, sy + v); g.closePath(); g.fillStyle = '#0b0812'; g.fill(); g.globalAlpha = 0.5 + 0.5 * f.on; g.drawImage(f.img, sx, sy); g.globalAlpha = 1; g.lineWidth = Math.max(1, unit * (0.0016 + f.on * 0.0026)); g.strokeStyle = f.on > 0.5 ? '#ffffff' : '#8f8da6'; g.stroke();
+      if (f.on > 0.05) { g.globalAlpha = f.on; g.fillStyle = f.kit.cutTone[1]; g.fillRect(sx, sy + f.h + unit * 0.008, f.w * clamp(t / this.STAY, 0, 1), Math.max(2, unit * 0.006)); g.globalAlpha = 1; }
+    }
+    // 이름과 하는 일
+    if (wide) { const c = g.createRadialGradient(W, H, 0, W, H, H * 0.42); c.addColorStop(0, '#0b0812e0'); c.addColorStop(0.45, '#0b0812a0'); c.addColorStop(1, '#0b081200'); g.fillStyle = c; g.fillRect(W - H * 0.42, H * 0.58, H * 0.42, H * 0.42); }
+    const s = Math.round(Math.max(unit * 0.03, 13 * m.r)), e = (1 - into) * (1 - out); g.font = `800 ${s * 1.5}px ${this.font ||= getComputedStyle(document.body).fontFamily}`; g.textAlign = wide ? 'right' : 'center'; g.textBaseline = 'alphabetic'; g.globalAlpha = e; g.shadowColor = '#000'; g.shadowBlur = s * 0.5; g.fillStyle = '#ffffff';
+    const tx = wide ? W - s * 2 : W / 2, ty = wide ? H - s * 3.2 : H * 0.735; g.fillText(m.kit.name, tx, ty - (wide ? 0 : s * 0.2)); g.font = `600 ${s * 0.95}px ${this.font}`; g.fillStyle = tone[2]; if (wide) g.fillText(m.kit.job, tx, ty + s * 1.5); g.shadowBlur = 0; g.globalAlpha = 1; g.textAlign = 'left';
+  },
+};

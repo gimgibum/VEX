@@ -6,10 +6,13 @@
 //   holes   바닥에 뚫린 둥근 구멍 { x, y, r }
 //   blocks  부딪히는 것 { x, y, r } 또는 { x, y, hw, hd, turn } 와 높이 h
 //           top: 위에 올라설 수 있다, wall: 공격을 막는 벽, hc: 그림보다 높게 막을 때의 높이, breaks: 세게 부딪히면 부서진다(part 는 함께 사라질 조각의 이름)
+//           roams: 돌아다니는 것(봇의 길에서 뺀다), spring: 부딪히면 튕겨 내는 빠르기
 //           z0 바닥에서 떠 있는 높이, mask: false 면 캐릭터를 가리지 않는다, ghost: 가려진 캐릭터를 지우는 정도(1 이면 완전히)
 //   rooms   안에 들어갈 수 있는 건물 { x0, y0, x1, y1 }. 누가 들어가거나 가려지면 지붕을 걷고 앞쪽 벽을 낮춘다
 //   pads    밟으면 튀어 오르는 자리 { x, y, r, vz }
 //   spawns  시작 자리, center 캐릭터 시범과 훈련장의 가운데, near 카메라가 캐릭터를 따라가는 정도 [x, y], brink 봇이 가장자리를 꺼리는 거리
+//   gravity 중력의 세기(적지 않으면 1), tilt(t, run) 바닥이 기운 쪽과 정도 { x, y }
+//   begin() 판마다 새로 만드는 상태 run. run.bombs 봇이 피할 자리 { x, y, r } 또는 { x, y, hw, hd }, run.gaps 지금 뚫려 있는 네모난 자리
 //   slip    얼음 바닥의 미끄러운 정도(0~1), sea 떨어지면 닿는 높이와 그때 할 일, tick(dt) 매 순간 할 일
 //   look    빛과 안개의 색, lights 늘 켜진 빛, air 떠다니는 것, textures 무늬, build 입체 모양
 

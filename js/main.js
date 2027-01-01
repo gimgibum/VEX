@@ -9,7 +9,7 @@ const Game = {
     this.mode = mode;
     for (const m of ['title', 'select', 'stage', 'play', 'result']) document.body.classList.toggle(m, m === mode);
     document.body.classList.toggle('training', World.training);
-    Input.buffer.clear(); Cutin.stop();
+    Input.buffer.clear(); Cutin.stop(); Title.stop();
   },
   select() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; if (Arena.map !== MAPS[0]) Arena.load(MAPS[0]); this.mx = this.my = undefined; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); }, // 캐릭터 시범은 늘 첫 맵에서 보여 준다
 
@@ -99,9 +99,10 @@ function update(dt) {
 }
 
 function camera(dt) {
+  Cam.roll = 0;
   if (Game.mode === 'title' || Game.mode === 'stage') { // 맵을 천천히 돌며 비춘다
-    const pick = Game.mode === 'stage', side = pick && View.w > View.h * 1.5 && innerHeight < 560, yaw = World.time * 0.07 + 0.3, x = side ? Math.cos(yaw) * View.w * 0.3 : 0, y = side ? Math.sin(yaw) * View.w * 0.3 : 0;
-    Object.assign(Cam, { yaw, pitch: pick ? 0.55 : 0.4, zoom: Math.max(pick ? 0.6 : 0.74, Math.min(1, View.w / 900)) * (pick ? 0.92 : 1), x, y, z: 36, lift: View.h * (!pick ? 0.16 : side ? 0 : View.h > View.w ? -0.2 : -0.19) });
+    const pick = Game.mode === 'stage', side = pick && View.w > View.h * 1.5 && innerHeight < 560, yaw = World.time * 0.07 + 0.3, off = side ? 0.3 : !pick && View.w > View.h ? 0.16 : 0, x = Math.cos(yaw) * View.w * off, y = Math.sin(yaw) * View.w * off; // 메뉴나 캐릭터가 없는 쪽에 맵이 오게 한다
+    Object.assign(Cam, { yaw, pitch: pick ? 0.55 : 0.5, zoom: Math.max(pick ? 0.6 : 0.74, Math.min(1, View.w / 900)) * (pick ? 0.92 : 1), x, y, z: 36, lift: View.h * (!pick ? 0.06 : side ? 0 : View.h > View.w ? -0.2 : -0.19) });
     Cam.refresh(); return;
   }
   if (Game.mode === 'select') { // 시범을 보이는 캐릭터를 메뉴에 가리지 않는 자리에 비춘다
@@ -116,7 +117,8 @@ function camera(dt) {
   Cam.yaw = lerp(Cam.yaw, Cam.yawTo, 1 - Math.exp(-dt * 7));
   const shakeW = s ? Cam.toWorld(rand(-s, s), rand(-s, s)) : { x: 0, y: 0 };
   Game.cx = lerp(Game.cx ?? ox, lerp(ox, Game.spot.x, nx), k); Game.cy = lerp(Game.cy ?? oy, lerp(oy, Game.spot.y, ny), k); Game.cz = lerp(Game.cz ?? 0, p.dead ? 0 : (p.base || 0) * 0.7, k);
-  Object.assign(Cam, { pitch: 0.66, zoom: 1, lift: 0, x: Game.cx + shakeW.x, y: Game.cy + shakeW.y, z: 14 + Game.cz });
+  const tip = Arena.map.tilt ? Cam.toView(Arena.map.tilt(World.time, Arena.run)) : null; Cam.roll = tip ? tip.x : 0; // 기우는 맵: 낮아지는 쪽과 기운 정도
+  Object.assign(Cam, { pitch: 0.66 + (tip ? tip.y : 0), zoom: 1, lift: 0, x: Game.cx + shakeW.x, y: Game.cy + shakeW.y, z: 14 + Game.cz });
   Cam.refresh();
 }
 
@@ -221,9 +223,6 @@ function render() {
       if (!go || k < 0.8 || ((t * 30) | 0) & 1) drawText(g, go ? 'FIGHT!' : 'READY', w / 2, h * 0.3, go ? COLOR.ember : COLOR.white, { scale: s, align: 0.5 });
     }
   }
-  if (Game.mode === 'title') {
-    const L = Art.logo; g.drawImage(L, snap(w / 2 - L.width / 2), snap(h * (h > w ? 0.1 : 0.05)), L.width, L.height);
-  }
 }
 
 function frame(now) {
@@ -232,7 +231,7 @@ function frame(now) {
   Game.acc = Settings.open ? 0 : Game.acc + dt;
   while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }
   if (!Settings.open) camera(dt);
-  render();
+  render(); if (Game.mode === 'title') Title.draw(dt);
   requestAnimationFrame(frame);
 }
 
@@ -241,7 +240,7 @@ async function boot() {
   View.g = View.canvas.getContext('2d');
   if (!GL.init(document.getElementById('scene'))) toast('이 브라우저에서는 3D 맵을 쓸 수 없어 간단한 바닥으로 보여 줍니다');
   await loadArt();
-  Arena.load(MAPS[0]);
+  Arena.load(Title.first());
   resize();
   addEventListener('resize', resize);
   Settings.init();

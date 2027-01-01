@@ -265,7 +265,7 @@ class Hero extends Actor {
 
   // 점프: 올라갔다가 내려오고, 닿으면 먼지를 일으킨다. 바닥이 없으면 그대로 떨어진다.
   fly(dt) {
-    this.vz -= 900 * dt; this.z += this.vz * dt;
+    this.vz -= 900 * Arena.pull * dt; this.z += this.vz * dt;
     if (this.z > 0) return;
     this.air = false; if (this.name === 'airAtk') this.stopAct();
     if (Arena.edge(this.x, this.y) < -3) { this.fallOff(); return; }
@@ -336,12 +336,12 @@ class Hero extends Actor {
   }
   melt(hit) { this.thaw = 3.5; this.deep = 0; FX.play('frost_shatter', this.x, this.y, { dir: this.dir, up: this.z, dur: hit ? 0.6 : 0.4 }); Sound.crackle(); }
   in_frozen(dt) {
-    this.slide(dt, 5); if (this.z > 0) { this.vz -= 900 * dt; this.z = Math.max(0, this.z + this.vz * dt); }
+    this.slide(dt, 5); if (this.z > 0) { this.vz -= 900 * Arena.pull * dt; this.z = Math.max(0, this.z + this.vz * dt); }
     if (this.st >= this.stun) { this.melt(false); this.to('free'); }
   }
 
   in_tumble(dt) {
-    this.vz -= 620 * dt; this.z += this.vz * dt; this.slide(dt, this.z > 0 ? 1.1 : 6);
+    this.vz -= 620 * Arena.pull * dt; this.z += this.vz * dt; this.slide(dt, this.z > 0 ? 1.1 : 6);
     this.show('tumble', clamp(0.5 - this.vz / 260, 0, 1));
     if (this.z > 0) return;
     if (Arena.edge(this.x, this.y) < -3) { this.fallOff(); return; }
@@ -378,7 +378,7 @@ class Hero extends Actor {
     Sound.near = this.human ? 1 : 0.7; Sound.fall();
   }
   in_fall(dt) {
-    this.vz -= 620 * dt; this.z += this.vz * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.vx *= Math.exp(-1.5 * dt); this.vy *= Math.exp(-1.5 * dt);
+    this.vz -= 620 * Arena.pull * dt; this.z += this.vz * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.vx *= Math.exp(-1.5 * dt); this.vy *= Math.exp(-1.5 * dt);
     Arena.keepOut(this, 9); this.show('flail', this.st);
     const sea = Arena.map.sea; if (sea && this.z < sea.z) { sea.hit(this); this.lose(); } else if (this.z < -520) this.lose();
   }
@@ -537,7 +537,7 @@ class Dummy extends Actor {
     this.swayV += (-this.sway * 210 - this.swayV * 7) * dt;
     this.sway = clamp(this.sway + this.swayV * dt, -16, 16);
     if (this.z > 0 || this.vz > 0) {
-      this.vz -= 620 * dt; this.z += this.vz * dt;
+      this.vz -= 620 * Arena.pull * dt; this.z += this.vz * dt;
       if (this.z <= 0) { this.z = 0; this.vz = 0; FX.dust(this.x, this.y, 2); }
     }
   }

@@ -23,12 +23,16 @@ const Cutin = {
     if (q.t >= this.LEN) this.stop();
   },
 
+  // 캔버스 둘의 크기. 시작 화면(js/title.js)도 같은 캔버스를 쓴다
+  size(W, H) {
+    if (!this.g) { this.g = document.getElementById('cut').getContext('2d'); this.gl = this.light(document.getElementById('beam')); }
+    for (const c of [this.g.canvas, this.gl?.canvas]) if (c) { c.width = W; c.height = H; }
+  },
   // 미리 만들어 둔다. 화면 크기나 캐릭터가 바뀌면 다시 만든다
   ready(kit) {
     const cw = innerWidth, ch = innerHeight, key = [kit.id, cw, ch, devicePixelRatio].join(); if (this.made?.key === key || !kit.cut) return;
     const r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (cw * ch))), W = Math.round(cw * r), H = Math.round(ch * r), wide = W > H, tone = kit.cutTone;
-    if (!this.g) { this.g = document.getElementById('cut').getContext('2d'); this.gl = this.light(document.getElementById('beam')); }
-    for (const c of [this.g.canvas, this.gl?.canvas]) if (c) { c.width = W; c.height = H; }
+    this.size(W, H);
     // 빛줄기가 지나는 띠: 가로 화면은 전부, 세로 화면은 가운데
     const slope = wide ? 0.17 : 0.13, cy = wide ? H / 2 : H * 0.44, half = wide ? H / 2 + (W / 2) * slope + 20 : Math.min(H * 0.36, W * 0.66), unit = wide ? H : half * 2;
     const at = this.FACE[kit.id] || { x: 0.5, y: 0.45 }, tall = unit * (at.size || 1) * (wide ? 1 : 0.92), k = tall / kit.cut.height, iw = Math.ceil(kit.cut.width * k), ih = Math.ceil(tall);
@@ -133,9 +137,9 @@ const Cutin = {
     gl.at = {}; for (const n of ['size', 'mid', 'face', 'view', 'dir', 'deep', 'tone', 'lite', 'side', 'back']) gl.at[n] = gl.getUniformLocation(pg, n);
     canvas.addEventListener('webglcontextlost', () => { this.gl = null; }); gl.useProgram(pg); gl.bindVertexArray(gl.createVertexArray()); return gl;
   },
-  beams(t, open, out) {
-    const { gl, made: m } = this; if (!gl) return; const u = gl.at, L = Math.hypot(1, m.slope), c = (n, v) => gl.uniform3f(u[n], ...rgb(v).map((q) => (q / 255) ** 1.6));
-    gl.viewport(0, 0, m.W, m.H); gl.uniform2f(u.size, m.W, m.H); gl.uniform2f(u.mid, m.W / 2, m.H - m.cy); gl.uniform2f(u.face, m.head.x, m.H - m.head.y); gl.uniform4f(u.view, t + out * 0.12, open, m.half, m.unit); gl.uniform2f(u.dir, 1 / L, m.slope / L); gl.uniform1f(u.back, m.wide ? 0 : 1);
+  beams(t, open, out, m = this.made) {
+    const { gl } = this; if (!gl) return; const u = gl.at, L = Math.hypot(1, m.slope), c = (n, v) => gl.uniform3f(u[n], ...rgb(v).map((q) => (q / 255) ** 1.6));
+    gl.viewport(0, 0, m.W, m.H); gl.uniform2f(u.size, m.W, m.H); gl.uniform2f(u.mid, m.cx ?? m.W / 2, m.H - m.cy); gl.uniform2f(u.face, m.head.x, m.H - m.head.y); gl.uniform4f(u.view, t + out * 0.12, open, m.half, m.unit); gl.uniform2f(u.dir, 1 / L, m.slope / L); gl.uniform1f(u.back, m.wide ? 0 : 1);
     m.tone.forEach((v, i) => c(['deep', 'tone', 'lite', 'side'][i], v)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
 

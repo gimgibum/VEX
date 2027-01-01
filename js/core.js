@@ -37,16 +37,20 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 
 // 픽셀마다 fn(x, y) 를 불러 색(#rrggbb)이나 null 을 받아 캔버스로 굽는다.
+// bake.later 가 목록이면 바로 굽지 않고 거기에 일거리로 넣는다. step(끝낼 시각) 을 불러 나누어 굽는다(다 구우면 true)
 function bake(w, h, fn) {
-  const [c, g] = makeCanvas(w, h);
-  const img = g.createImageData(w, h);
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-    const col = fn(x, y);
-    if (!col) continue;
-    const [r, gg, b] = rgb(col);
-    img.data[i] = r; img.data[i + 1] = gg; img.data[i + 2] = b; img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
+  const [c, g] = makeCanvas(w, h), img = g.createImageData(w, h); let y = 0, done = false;
+  const step = (until) => {
+    for (; y < h && !done; y++) {
+      if (performance.now() > until) return false;
+      for (let x = 0, i = y * w * 4; x < w; x++, i += 4) {
+        const col = fn(x, y); if (!col) continue;
+        const [r, gg, b] = rgb(col); img.data[i] = r; img.data[i + 1] = gg; img.data[i + 2] = b; img.data[i + 3] = 255;
+      }
+    }
+    if (!done) { done = true; g.putImageData(img, 0, 0); } return true;
+  };
+  if (bake.later) { bake.later.push(step); c.getContext = (...a) => { step(Infinity); delete c.getContext; return c.getContext(...a); }; } else step(Infinity); // 누가 먼저 읽으려 하면 그때 마저 굽는다
   return c;
 }
 

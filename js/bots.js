@@ -47,7 +47,7 @@ class Bot {
     if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
-    const risk = Arena.danger(h); if (risk) { this.mv = { ...risk, on: true }; this.run = true; this.facing = risk; return; }
+    const risk = Arena.danger(h); if (risk?.hop) this.press('jump'); else if (risk) { if (risk.jump) this.press('jump'); this.mv = { ...risk, on: true }; this.run = true; this.facing = risk; return; }
     if (way) { this.mv = { ...way, on: true }; this.run = d > 150; this.facing = way; this.hop(h, T, d); return; }
     const far = h.kit.range, want = far ? (ready ? far * 0.85 : far) : ready || d > 130 ? 40 : 84, go = { x: 0, y: 0 };
     const near = clamp((d - want) / 30, -1, 1);

@@ -7,20 +7,20 @@ const snap = (v) => Math.round(v * View.scale) / View.scale; // 도트 그림은
 
 const Cam = {
   x: 0, y: 0, z: 0, yaw: 0, yawTo: 0, pitch: 0.66, zoom: 1, lift: 0, dist: 820,
-  cy: 1, sy: 0, cp: 1, sp: 0,
+  cy: 1, sy: 0, cp: 1, sp: 0, roll: 0, // roll: 화면이 옆으로 기운 정도(흔들리는 배)
   refresh() { this.cy = Math.cos(this.yaw); this.sy = Math.sin(this.yaw); this.cp = Math.cos(this.pitch); this.sp = Math.sin(this.pitch); },
   // 바닥 좌표 → 화면의 도트 좌표. d 는 카메라까지의 거리라서 클수록 뒤에 있다. project 의 z 는 그 자리 바닥에서 잰 높이, raw 의 z 는 맵 전체에서 잰 높이다.
   project(x, y, z = 0) { return this.raw(x, y, z + Arena.floor(x, y)); },
   raw(x, y, z = 0) {
     const rx = x - this.x, ry = y - this.y, rz = z - this.z, t = ry * this.cy - rx * this.sy, d = this.dist - t * this.cp - rz * this.sp, k = (this.dist * this.zoom) / Math.max(40, d);
-    return { x: View.w / 2 + (rx * this.cy + ry * this.sy) * k, y: View.h / 2 + this.lift + (t * this.sp - rz * this.cp) * k, d, k };
+    const sx = (rx * this.cy + ry * this.sy) * k; return { x: View.w / 2 + sx, y: View.h / 2 + this.lift + (t * this.sp - rz * this.cp) * k + sx * this.roll, d, k };
   },
   // 화면의 방향(오른쪽 a, 아래 b) ↔ 바닥의 방향
   toWorld(a, b) { return { x: a * this.cy - b * this.sy, y: a * this.sy + b * this.cy }; },
   toView(v) { return { x: v.x * this.cy + v.y * this.sy, y: v.y * this.cy - v.x * this.sy }; },
   // 화면의 도트 좌표가 가리키는, 높이 z 의 바닥 좌표
   ground(sx, sy, z = 0) {
-    const a = sx - View.w / 2, b = sy - View.h / 2 - this.lift, F = this.dist * this.zoom, rz = z - this.z;
+    const a = sx - View.w / 2, b = sy - View.h / 2 - this.lift - a * this.roll, F = this.dist * this.zoom, rz = z - this.z;
     const t = (b * (this.dist - rz * this.sp) + rz * this.cp * F) / (this.sp * F + b * this.cp), w = this.toWorld((a * (this.dist - t * this.cp - rz * this.sp)) / F, t);
     return { x: w.x + this.x, y: w.y + this.y };
   },
@@ -58,13 +58,14 @@ const GL = {
     const VS = `#version 300 es
       precision highp float;
       layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in vec3 c; layout(location=4) in float g;
-      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide; uniform vec3 move;
+      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide; uniform vec3 move, spin;
       out vec3 P; out vec3 N; out vec2 T; out vec3 C; out float G;
       void main() {
-        P = p + move; N = n; T = t + slide; C = c; G = g;
+        P = p; N = n; T = t + slide; C = c; G = g;
+        if (spin.z != 0.) { mat2 m = mat2(cos(spin.z), sin(spin.z), -sin(spin.z), cos(spin.z)); P.xy = m * (P.xy - spin.xy) + spin.xy; N.xy = m * N.xy; } P += move;
         vec3 r = P - eye; float x = r.x * rot.x + r.y * rot.y, k = r.y * rot.x - r.x * rot.y, d = lens.x - k * rot.z - r.z * rot.w, F = lens.x * lens.y;
         float u = r.z * rot.z - k * rot.w;
-        gl_Position = vec4(x * F * 2. / size.x, (u * F - lens.z * d) * 2. / size.y, (d * 3100. - 2. * 3000. * 100.) / 2900., d);
+        gl_Position = vec4(x * F * 2. / size.x, (u * F - x * F * lens.w - lens.z * d) * 2. / size.y, (d * 3100. - 2. * 3000. * 100.) / 2900., d);
       }`;
     const FS = `#version 300 es
       precision highp float;
@@ -137,14 +138,14 @@ const GL = {
   },
 
   // 맵의 입체 모양을 재질별로 묶어 올린다. 재질 이름 뒤의 # 은 같은 무늬를 쓰는 낱개 조각이라는 뜻이다(철망 한 칸처럼 따로 사라질 수 있다)
-  // kinds: { 재질: 1 카메라 쪽을 걷어 냄, 2 안개, [3, 방] 낮출 수 있는 벽, [4, 방] 지붕, 5 물, 6 물가 }, slide: { 재질: (시각) => [u, v] } 움직이는 무늬, move: { 재질: (시각) => [x, y, z] } 움직이는 조각
+  // kinds: { 재질: 1 카메라 쪽을 걷어 냄, 2 안개, [3, 방] 낮출 수 있는 벽, [4, 방] 지붕, 5 물, 6 물가 }, slide: { 재질: (시각) => [u, v] } 움직이는 무늬, move: { 재질: (시각, # 뒤의 번호) => [x, y, z] } 움직이는 조각, spin: { 재질: (시각) => [가운데 x, 가운데 y, 각도] } 도는 조각
   load(mesh, list, map) {
     const gl = this.gl, tex = {}; for (const k in list) tex[k] = this.texture(list[k]);
     return Object.entries(mesh.parts).map(([name, data]) => {
-      const vao = gl.createVertexArray(), buf = gl.createBuffer(), base = name.split('#')[0], [kind, room] = [map.kinds?.[base] || 0].flat();
+      const vao = gl.createVertexArray(), buf = gl.createBuffer(), [base, part] = name.split('#'), [kind, room] = [map.kinds?.[base] || 0].flat();
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
       [3, 3, 2, 3, 1].reduce((at, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at); return at + n * 4; }, 0);
-      return { name, tex: tex[map.alias?.[base] || base], vao, n: data.length / 12, kind, room, slide: map.slide?.[base], move: map.move?.[base] };
+      return { name, tex: tex[map.alias?.[base] || base], vao, n: data.length / 12, kind, room, slide: map.slide?.[base], move: map.move?.[base], spin: map.spin?.[base], part: +part };
     }).sort((a, b) => (a.kind === 2) - (b.kind === 2));
   },
 
@@ -158,7 +159,7 @@ const GL = {
     if (!gl) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...sky.map((v) => v * (1 - dark * 0.5)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniform3f(u.eye, Cam.x, Cam.y, Cam.z); gl.uniform4f(u.rot, Cam.cy, Cam.sy, Cam.cp, Cam.sp); gl.uniform4f(u.lens, Cam.dist, Cam.zoom, Cam.lift, 0); gl.uniform2f(u.size, View.w, View.h);
+    gl.uniform3f(u.eye, Cam.x, Cam.y, Cam.z); gl.uniform4f(u.rot, Cam.cy, Cam.sy, Cam.cp, Cam.sp); gl.uniform4f(u.lens, Cam.dist, Cam.zoom, Cam.lift, Cam.roll); gl.uniform2f(u.size, View.w, View.h);
     gl.uniform2f(u.toward, -Cam.sy, Cam.cy); gl.uniform1f(u.time, time); gl.uniform1f(u.dark, dark); gl.uniform1f(u.depth, look.depth || 330);
     gl.uniform3fv(u.topAmb, look.top); gl.uniform3fv(u.sideAmb, look.side); gl.uniform3fv(u.deep, look.deep); gl.uniform3fv(u.ember, look.ember || [0, 0, 0]);
     gl.uniform3fv(u.haze, haze); gl.uniform4fv(u.far, far); gl.uniform3fv(u.sunDir, look.sun || [0, 0, 1]); gl.uniform3fv(u.sunCol, look.sunlight || [0, 0, 0]);
@@ -171,7 +172,7 @@ const GL = {
       const t = b.tex, r = map.rooms?.[b.room];
       if (r) { gl.uniform4f(u.room, r.x0 + 8, r.y0 + 8, r.x1 - 8, r.y1 - 8); gl.uniform1f(u.veil, arena.veils[b.room]); gl.uniform1f(u.cut, r.cut); }
       if (b.kind === 2) { gl.enable(gl.BLEND); gl.depthMask(false); }
-      gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.dim, t.w, t.h); gl.uniform1i(u.kind, b.kind); gl.uniform2fv(u.slide, b.slide ? b.slide(time) : [0, 0]); gl.uniform3fv(u.move, b.move ? b.move(time) : [0, 0, 0]);
+      gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform2f(u.dim, t.w, t.h); gl.uniform1i(u.kind, b.kind); gl.uniform2fv(u.slide, b.slide ? b.slide(time) : [0, 0]); gl.uniform3fv(u.move, b.move ? b.move(time, b.part) : [0, 0, 0]); gl.uniform3fv(u.spin, b.spin ? b.spin(time) : [0, 0, 0]);
       gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.n);
       if (b.kind === 2) { gl.disable(gl.BLEND); gl.depthMask(true); }
     }

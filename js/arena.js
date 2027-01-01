@@ -15,6 +15,7 @@ const Arena = {
       const [x0, y0, x1, y1] = f.box; if (-Math.max(x0 - x, x - x1, y0 - y, y - y1) <= best) continue;
       const e = rimDist(f.pts, x, y); if (e > best) { best = e; this.inX = Rim.nx; this.inY = Rim.ny; }
     }
+    for (const h of this.run?.gaps || []) { const d = this.gap(h, x, y); if (d < best) { best = d; this.inX = this.gx; this.inY = this.gy; } } // 무너져 내린 네모난 자리
     for (const h of this.map.holes || []) { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy) || 1e-6; if (d - h.r < best) { best = d - h.r; this.inX = dx / d; this.inY = dy / d; } }
     return best;
   },
@@ -72,11 +73,12 @@ const Arena = {
     }
     const z = (o.z || 0) + (o.base || 0);
     for (const p of this.solids(o)) {
-      if (z >= (p.hc ?? p.h) - (p.top ? STAIR : 0)) continue;
+      if (p.hw === 0 || z >= (p.hc ?? p.h) - (p.top ? STAIR : 0)) continue;
       const k = 9 - this.gap(p, o.x, o.y), nx = this.gx, ny = this.gy; if (k <= 0) continue;
       const v = o.vx * nx + o.vy * ny;
       if (p.breaks && v < -p.breaks && (bounce || o.state === 'hurt')) { this.smash(p, o); o.vx *= 0.8; o.vy *= 0.8; continue; } // 철망은 세게 부딪히면 뚫린다
       o.x += nx * k; o.y += ny * k;
+      if (p.spring && v < -20) { const e = Math.max(p.spring, -v * (bounce || o.state === 'hurt' ? 0.95 : 0.6)); o.vx += nx * (e - v); o.vy += ny * (e - v); p.hit = World.time; FX.sparks(o.x - nx * 9, o.y - ny * 9, 16, { x: nx, y: ny }, 9, p.chips || this.map.chips, 0.8); Sound.near = o.human ? 1 : 0.4; Sound.jump(); Sound.near = 1; continue; } // 말랑한 것에 부딪히면 튕겨 나온다
       if (v < 0) { const e = bounce ? 1.5 : 1; o.vx -= nx * v * e; o.vy -= ny * v * e; if (bounce && v < -90) { FX.debris(o.x - nx * 9, o.y - ny * 9, this.map.chips || ['#9c8fa3', '#61566d', '#483e55'], 8); FX.shake = Math.max(FX.shake, 3); Sound.land(); } }
     }
   },
@@ -105,7 +107,14 @@ const Arena = {
     this.map.tick?.(dt, this.run);
   },
   // 이 자리에 곧 떨어질 것이 있으면 피할 방향
-  danger(o) { for (const b of this.run?.bombs || []) { const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (d < b.r + 16) return d > 1 ? { x: dx / d, y: dy / d } : { x: 1, y: 0 }; } return null; },
+  danger(o) { for (const b of this.run?.bombs || []) { if (b.hop) { if (b.hop(o)) return { hop: true }; continue; } if (b.hw) { const e = this.gap(b, o.x, o.y); if (e < 18 && !(b.base < (o.base || 0))) return { x: this.gx, y: this.gy, jump: b.base > 0 && e > -14 }; continue; } const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (d < b.r + 16) return d > 1 ? { x: dx / d, y: dy / d } : { x: 1, y: 0 }; } return null; },
+  // 바닥이 움직이는 자리: 발을 붙이고 있는 캐릭터를 (vx, vy) 의 빠르기로 옮긴다
+  carry(o, vx, vy, dt) { if (o.z > 0 || o.dead || ['fall', 'gone', 'out', 'drop', 'held', 'win'].includes(o.state)) return false; o.x += vx * dt; o.y += vy * dt; return true; },
+  // 맵의 장치에 맞았다. test(f) 가 참인 것만 맞고, 방향은 dir(f)
+  smack(test, dir, { mult = 1.5, kb = 260, launch = 200, rest = 1 } = {}) {
+    for (const f of World.targets) { if (!f.exposed || f.state === 'win' || (f.smackT || 0) > World.time || !test(f)) continue; f.smackT = World.time + rest; const d = dir(f), dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (!f.hurt(dmg, d, { kb, launch, big: true, gain: 0 }, null)) continue; Sound.near = f.human ? 1 : 0.5; Sound.slam(); Sound.near = 1; FX.sparks(f.x, f.y, 26, d, 16, ['#ffffff', '#ffd76a', '#ff7a3c'], 1); if (f.human) FX.shake = Math.max(FX.shake, 6); FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : COLOR.white, f.human ? 2 : 1); }
+  },
+  get pull() { return this.map.gravity ?? 1; }, // 중력의 세기
   // 누구의 것도 아닌 폭발
   blast(x, y, r, { mult = 1.5, kb = 190, launch = 190 } = {}) {
     for (const f of World.targets) { const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy) || 1; if (!f.exposed || f.state === 'win' || d > r + f.r || f.z > 60) continue; const dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (f.hurt(dmg, { x: dx / d, y: dy / d }, { kb, launch, big: true, gain: 0 }, null)) FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : COLOR.white, f.human ? 2 : 1); }
@@ -120,7 +129,7 @@ const Arena = {
   chart() {
     const { map } = this; this.nav = null; if (map.open) return;
     const C = 14, box = map.floors.reduce((b, f) => [Math.min(b[0], f.box[0]), Math.min(b[1], f.box[1]), Math.max(b[2], f.box[2]), Math.max(b[3], f.box[3])], [1e9, 1e9, -1e9, -1e9]), w = Math.ceil((box[2] - box[0]) / C) + 1, h = Math.ceil((box[3] - box[1]) / C) + 1, ok = new Uint8Array(w * h), z = new Float32Array(w * h);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = box[0] + i * C, y = box[1] + j * C, k = j * w + i, q = (z[k] = this.floor(x, y)); ok[k] = this.edge(x, y) > (map.brink ? 12 : 16) && !(map.blocks || []).some((b) => (b.hc ?? b.h) > q + STAIR && !this.gone.has(b.part) && this.gap(b, x, y) < 10) ? 1 : 0; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = box[0] + i * C, y = box[1] + j * C, k = j * w + i, q = (z[k] = this.floor(x, y)); ok[k] = this.edge(x, y) > (map.brink ? 12 : 16) && !(map.blocks || []).some((b) => !b.roams && (b.hc ?? b.h) > q + STAIR && !this.gone.has(b.part) && this.gap(b, x, y) < 10) ? 1 : 0; }
     this.nav = { C, x0: box[0], y0: box[1], w, h, ok, z };
   },
   cell(x, y, seek = true, z = 1e9) { // 그 자리에서 가장 가까운, 설 수 있는 칸. z: 지금 선 높이. 그보다 높은 단 위의 칸은 고르지 않는다
@@ -149,7 +158,13 @@ const Arena = {
   place([x, y]) { if (!this.nav || (this.nav.ok[this.cell(x, y, false)] && this.edge(x, y) > 14)) return [x, y]; const n = this.nav; let best = [x, y], low = 1e9; for (let k = 0; k < n.ok.length; k++) { if (!n.ok[k]) continue; const u = n.x0 + (k % n.w) * n.C, v = n.y0 + ((k / n.w) | 0) * n.C, d = Math.hypot(u - x, v - y); if (d < low) { low = d; best = [u, v]; } } return best; },
 
   /* ---- 불러오기와 그리기 ---- */
-  scenes: {},
+  scenes: {}, soon: null,
+  // 다음 맵의 무늬를 한 번에 ms 만큼씩 미리 굽는다. 다 되었으면 true
+  warm(map, ms) {
+    if (!GL.gl || this.scenes[map.id]) return true;
+    if (this.soon?.map !== map) { const jobs = (bake.later = []); try { this.soon = { map, list: map.textures(), jobs }; } finally { bake.later = null; } return false; }
+    const { jobs } = this.soon, until = performance.now() + ms; while (jobs.length) { if (!jobs[0](until)) return false; jobs.shift(); } return true;
+  },
   load(map) {
     this.map = map;
     for (const f of map.floors) if (!f.box) { f.pts = loopOf(f.pts); const X = f.pts.map((p) => p[0]), Y = f.pts.map((p) => p[1]); f.box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
@@ -157,7 +172,7 @@ const Arena = {
       if (b.turn) { b.c = Math.cos(b.turn); b.s = Math.sin(b.turn); } const q = outline(b), X = q.map((p) => p[0]), Y = q.map((p) => p[1]); b.box = b.r ? [b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r] : [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
       b.pieces ||= [[...outline(b, b.fat || 0).map((p) => [...p, b.z0 || 0]), ...outline(b, b.fat || 0).map((p) => [...p, b.h])]]; // 캐릭터를 가리는 모양
     }
-    if (GL.gl && !this.scenes[map.id]) { const m = new Mesh(), list = map.textures(); map.build(m); this.scenes[map.id] = GL.load(m, list, map); }
+    if (GL.gl && !this.scenes[map.id]) { const m = new Mesh(), list = this.soon?.map === map ? this.soon.list : map.textures(); if (this.soon?.map === map) { for (const job of this.soon.jobs) job(Infinity); this.soon = null; } map.build(m); this.scenes[map.id] = GL.load(m, list, map); }
     GL.batches = this.scenes[map.id] || []; this.reset(); this.chart();
   },
   // 부서진 것을 되돌리고 처음 상태로
@@ -184,21 +199,21 @@ const Arena = {
     const c = map.plain || ['#2a2338', '#5a5168', '#a82a46'], path = (pts, z) => { g.beginPath(); for (const [x, y] of pts) { const p = Cam.raw(x, y, z); g.lineTo(p.x, p.y); } g.closePath(); };
     g.fillStyle = COLOR.ink; g.fillRect(0, 0, View.w, View.h);
     for (const f of map.floors) { g.fillStyle = c[0]; for (let z = -60; z < 0; z += 6) { path(f.pts, z); g.fill(); } g.fillStyle = c[1]; path(f.pts, 0); g.fill(); g.strokeStyle = c[2]; g.lineWidth = 2; g.stroke(); }
-    for (const h of map.holes || []) { g.fillStyle = c[0]; path(ringOf(16, h.r).map(([x, y]) => [x + h.x, y + h.y]), 0); g.fill(); g.stroke(); }
-    for (const b of [...this.blocks].sort((p, q) => p.y - q.y)) { const o = outline(b); g.fillStyle = c[0]; for (let z = b.z0 || 0, top = Math.min(b.h, 40); z < top; z += 4) { path(o, z); g.fill(); } g.fillStyle = b.top ? c[1] : c[2]; path(o, Math.min(b.h, 40)); g.fill(); }
+    for (const h of [...(map.holes || []), ...(this.run?.gaps || [])]) { g.fillStyle = c[0]; path(outline(h, 0, 16), 0); g.fill(); g.stroke(); }
+    for (const b of this.blocks.filter((b) => b.hw !== 0).sort((p, q) => p.y - q.y)) { const o = outline(b); g.fillStyle = c[0]; for (let z = b.z0 || 0, top = Math.min(b.h, 40); z < top; z += 4) { path(o, z); g.fill(); } g.fillStyle = b.top ? c[1] : c[2]; path(o, Math.min(b.h, 40)); g.fill(); }
   },
 
   // 바닥 모양으로 자른다. 바닥에 붙는 이펙트가 허공에 그려지지 않게
   clipFloor(g) {
     g.beginPath(); const loop = (pts) => { pts.forEach(([x, y], i) => { const p = Cam.project(x, y); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); };
-    for (const f of this.map.floors) loop(f.pts); for (const h of this.map.holes || []) loop(ringOf(20, h.r).map(([x, y]) => [x + h.x, y + h.y]).reverse()); g.clip();
+    for (const f of this.map.floors) loop(f.pts); for (const h of [...(this.map.holes || []), ...(this.run?.gaps || [])]) loop(loopOf(outline(h, 0, 20)).reverse()); g.clip();
   },
 
   // (x, y) 에 선 것을 앞에서 가리는 모양들. [지우는 정도, 화면의 볼록한 둘레] 목록
   covers(x, y, wide = 46, tall = 96) {
     const at = Cam.project(x, y), tx = -Cam.sy, ty = Cam.cy, z = this.floor(x, y), out = [];
     for (const b of this.blocks) {
-      if (b.mask === false || (b.top && z >= b.h)) continue;
+      if (b.mask === false || b.hw === 0 || (b.top && z >= b.h)) continue;
       const d = this.gap(b, x, y); if (d > 150 || d < -4 || this.gx * tx + this.gy * ty > -0.02) continue; // 내 쪽이 카메라에 더 가깝다
       const low = b.room !== undefined && this.veils[b.room] > 0.5 && this.cut(b, tx, ty);
       for (const piece of b.pieces) {
@@ -218,6 +233,12 @@ const Arena = {
       if (rimDist(f.pts, o.x, o.y) > 0 || Rim.nx * tx + Rim.ny * ty < 0.02) continue;
       const k = f.taper ?? 1, [cx, cy] = f.mid || [0, 0], top = f.pts.map(([x, y]) => Cam.raw(x, y, 0)), low = f.pts.map(([x, y]) => Cam.raw(cx + (x - cx) * k, cy + (y - cy) * k, f.skirt ?? -460));
       out.push([1, top.map((p) => [p.x, p.y])]); for (let i = 0; i < top.length; i++) { const j = (i + 1) % top.length; out.push([1, hull([top[i], top[j], low[j], low[i]].map((p) => [p.x, p.y]))]); }
+    }
+    for (const h of [...(this.map.holes || []), ...(this.run?.gaps || [])]) { // 구멍 안으로 떨어질 때는 카메라 쪽 바닥이 가린다
+      const dx = o.x - h.x, dy = o.y - h.y, wide = h.r || Math.abs(tx) * h.hw + Math.abs(ty) * h.hd; if (h.r ? Math.hypot(dx, dy) > h.r + 4 : Math.abs(dx) > h.hw + 4 || Math.abs(dy) > h.hd + 4) continue;
+      if (this.edge(h.x + tx * (wide + 10), h.y + ty * (wide + 10)) < 0) continue; // 앞쪽이 트여 있다
+      const rim = outline(h, 0, 20).map(([x, y]) => { const q = Cam.raw(x, y, 0); return [q.x, q.y, (x - h.x) * tx + (y - h.y) * ty]; }), x0 = Math.min(...rim.map((p) => p[0])), x1 = Math.max(...rim.map((p) => p[0])), near = rim.filter((p) => p[2] >= -0.01).sort((a, b) => a[0] - b[0]).map((p) => [p[0], p[1]]);
+      out.push([1, [[x0 - 200, near[0][1]], ...near, [x1 + 200, near.at(-1)[1]], [x1 + 200, near[0][1] + 900], [x0 - 200, near[0][1] + 900]]]);
     }
     return out;
   },

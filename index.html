@@ -12,17 +12,17 @@
 <canvas id="beam" aria-hidden="true"></canvas>
 <canvas id="cut" aria-hidden="true"></canvas>
 
-<p id="prompt">아무 키나 화면을 누르면 시작합니다</p>
+<p id="prompt">아무 키나 화면을 눌러 시작</p>
 <p id="toast" role="status"></p>
 
 <section id="select" aria-labelledby="select-title">
   <h1 id="select-title">캐릭터 선택</h1>
   <div id="picked" aria-live="polite">
-    <div><strong id="pick-name"></strong><small id="pick-job"></small><p id="pick-about"></p></div>
+    <div><strong id="pick-name"></strong><small id="pick-job"></small><p id="pick-about"></p><div id="pick-hits"></div></div>
     <ul id="pick-skills"></ul>
   </div>
   <div id="cards"></div>
-  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고(걷다가, 회피하다가, 스킬을 쓰다가도 떨어집니다), 세 개를 모두 잃으면 탈락합니다.</p>
+  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다. 체력은 200입니다. 피해는 맞을 때마다 10% 안에서 오르내리고, 12% 확률로 치명타(×1.6)가 됩니다.</p>
   <div class="go"><button id="go-brawl" type="button" class="main">난투 맵 고르기 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
 </section>
 
@@ -96,6 +96,14 @@
 <script src="js/map_train.js"></script>
 <script src="js/map_sky.js"></script>
 <script src="js/map_lava.js"></script>
+<script src="js/map_ship.js"></script>
+<script src="js/map_metro.js"></script>
+<script src="js/map_plant.js"></script>
+<script src="js/map_space.js"></script>
+<script src="js/map_candy.js"></script>
+<script src="js/map_clock.js"></script>
+<script src="js/map_ruin.js"></script>
+<script src="js/map_toy.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/actors.js"></script>
@@ -111,6 +119,7 @@
 <script src="js/bots.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/cutin.js"></script>
+<script src="js/title.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/main.js"></script>

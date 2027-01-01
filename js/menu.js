@@ -76,6 +76,8 @@ const Menu = {
     const { kit } = this.cards[this.pick], put = (at, text) => { document.getElementById(at).textContent = text; }, cost = kit.skills[k]; this.tip = k;
     put('pick-name', k ? kit.names[k] : kit.name); put('pick-about', k ? kit.tips?.[k] || '' : kit.about);
     put('pick-job', k ? `${Keys.name(k)} · 마나 ${cost.mp} · 재사용 ${cost.cd}초` : kit.job);
+    const [sum, ...parts] = kit.hits[k || 'attack'], tag = (name, text) => { const el = document.createElement(name); el.textContent = text; return el; };
+    document.getElementById('pick-hits').replaceChildren(tag('b', (k ? '피해 ' : '평타 ') + sum), ...parts.map((q) => tag('span', q)));
     for (const s of document.querySelectorAll('#pick-skills button')) s.setAttribute('aria-pressed', s.dataset.tip === k);
     if (Game.mode === 'select') this.stage();
   },
