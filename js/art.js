@@ -88,27 +88,6 @@ function bakeDummy(armor) {
   });
 }
 
-const LOGO = [ // VEX
-  '#####......####...###########...#####....####',
-  '.####.......##.....###.....##....####.....##.',
-  '..###.......#......###......#.....###.....#..',
-  '..####.....##......###......#.....####...##..',
-  '...###.....#.......###...#.........###...#...',
-  '...####...##.......###...#..........###.##...',
-  '....###...#........###..##..........####.....',
-  '....####.##........#######...........###.....',
-  '.....###.#.........###..##..........#####....',
-  '.....#####.........###...#..........#.###....',
-  '......###..........###...#..#......##.####...',
-  '......###..........###......#......#...###...',
-  '......###..........###......#.....##...####..',
-  '.......#...........###.....##....##.....###..',
-  '.......#..........###########...####....#####',
-];
-function bakeLogo() {
-  return bake(LOGO[0].length, LOGO.length, (x, y) => (LOGO[y][x] !== '#' ? null : x >= 32 ? COLOR.crimson : y > 10 && bayer(x, y) < (y - 10) * 0.16 ? COLOR.silver : COLOR.moon));
-}
-
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -168,7 +147,7 @@ async function loadArt() {
   Art.dummy = bakeDummy(false);
   Art.dummyArmor = bakeDummy(true);
   Art.dummyFlash = silhouette(Art.dummy, COLOR.white);
-  Art.logo = bakeLogo(); Art.logoShade = silhouette(Art.logo, COLOR.ink);
+  Art.logo = await loadImage('assets/logo.png');
 }
 
 // 캐릭터 한 프레임. (x, y)는 화면에서 발이 닿는 도트 자리. 프레임 위치는 js/sprites.js 와 js/fighter.js 에 있다.

@@ -58,7 +58,7 @@
 | `js/input.js`, `js/settings.js`, `js/audio.js` | 입력(기본 키는 `Keys.LIST`), 설정 창, 코드로 합성하는 효과음 |
 | `js/art.js`, `js/fx.js` | 그림 읽기와 소품 굽기, 이펙트와 파티클 |
 | `js/sprites.js`, `js/fighter.js`, `js/effects.js` | 프레임 위치. `tools`가 만드는 파일이라 직접 고치지 않습니다 |
-| `assets/source` | Noir 원본 시트와 격투가 원본 그림 |
+| `assets/source` | 로고, Noir 시트, 격투가의 원본 그림 |
 | `assets/effects` | pixelfx.io에서 가져와 게임 색에 맞춘 이펙트 시트. 연기(`smoke`)만 Leira PixelFX입니다 |
 
 게임은 외부 라이브러리 없이 HTML5 Canvas, WebGL2와 JavaScript로만 만들었습니다. 시트를 다시 만들 때만 Node.js가 필요합니다.
@@ -66,6 +66,7 @@
 ```
 node tools/build_sprites.mjs    # Noir: 원본 시트에서 잘라 냅니다
 node tools/build_fighter.mjs    # 격투가: 자세를 계산해 도트로 그립니다 (20초쯤)
+node tools/build_logo.mjs       # 로고: 원본 그림을 도트 그림(assets/logo.png)으로 바꿉니다
 ```
 
 ## 맵 더하기

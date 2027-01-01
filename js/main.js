@@ -179,9 +179,7 @@ function render() {
     }
   }
   if (Game.mode === 'title') {
-    const L = Art.logo, s = Math.max(2, Math.min(7, Math.floor((w * 0.5) / L.width))), x = Math.round(w / 2 - (L.width * s) / 2), y = Math.round(h * 0.08);
-    g.globalAlpha = 0.5; g.drawImage(Art.logoShade, x + s, y + s, L.width * s, L.height * s); g.globalAlpha = 1;
-    g.drawImage(L, x, y, L.width * s, L.height * s);
+    const L = Art.logo; g.drawImage(L, snap(w / 2 - L.width / 2), snap(h * (h > w ? 0.1 : 0.05)), L.width, L.height);
   }
 }
 
