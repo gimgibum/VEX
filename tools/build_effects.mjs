@@ -190,7 +190,7 @@ for (const fx of LIST) {
   console.log(fx.name.padEnd(9), Object.values(faces).map((f) => f[1] + 'x' + f[2]).join(' '), idx.length + '장', (fs.statSync(at(src)).size / 1024).toFixed(0) + 'KB');
 }
 
-// 앨리스의 카드만은 pixelfx.io 에 없어서 기범의 시트에 있는 카드와 같은 크기, 같은 색으로 그린다. 돌면서 날아가는 여덟 장
+// 앨리스의 카드만은 pixelfx.io 에 없어서 원본 시트의 카드와 같은 크기, 같은 색으로 그린다. 돌면서 날아가는 여덟 장
 {
   const n = 8, S = 15, sheet = { w: S * n, h: S, data: Buffer.alloc(S * n * S * 4) };
   for (let k = 0; k < n; k++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
