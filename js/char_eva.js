@@ -2,11 +2,17 @@
 // 이브: 마력 채찍으로 붙잡아 내던지고 생명력을 빨아들이는 술사. 채찍과 사슬은 게임에서 도트로 그리고, 나머지 이펙트는 pixelfx.io 것이다. 기술 이름과 수치는 임시다.
 
 const EVA_COLORS = ['#dcc8ff', '#a274ff', '#ffffff', '#6d3cea'];
-// 그림마다 채찍을 쥔 손의 자리: [앞으로, 위로]. 적지 않은 그림과 위아래를 볼 때는 허리 앞으로 본다
-const HANDS = { basic3: [7, 23], basic4: [11, 22], basic5: [4, 19], skill10: [13, 21], skill11: [13, 21], skill12: [10, 25], skill13: [12, 37], skill14: [18, 24], skill15: [4, 14], skill31: [11, 21], skill32: [8, 33], skill33: [11, 44], skill34: [15, 41], skill35: [11, 37], ult4: [11, 27], ult5: [10, 26] };
+// 방향과 그림마다 채찍을 쥔 손의 자리: [앞으로(왼쪽을 볼 때는 뒤집는다), 위로]. 적지 않은 그림은 허리 앞으로 본다
+const HANDS = {
+  0: { basic3: [7, 23], basic4: [11, 22], basic5: [4, 19], skill10: [13, 21], skill11: [13, 21], skill12: [10, 25], skill13: [12, 37], skill14: [18, 24], skill15: [4, 14], skill31: [11, 21], skill32: [8, 33], skill33: [11, 44], skill34: [15, 41], skill35: [11, 37], ult4: [11, 27], ult5: [10, 26] },
+  1: { basic3: [13, 22], basic4: [9, 23], basic5: [6, 14], skill10: [9, 21], skill11: [9, 16], skill12: [12, 25], skill13: [10, 31], skill14: [12, 23], skill15: [13, 10], skill31: [9, 24], skill32: [7, 35], skill33: [9, 42], skill34: [7, 37], skill35: [5, 31], ult4: [6, 24], ult5: [5, 24] },
+  2: { basic3: [6, 23], basic4: [11, 20], basic5: [6, 23], skill10: [-8, 15], skill11: [-15, 13], skill12: [-15, 20], skill13: [-19, 29], skill14: [-4, 22], skill15: [-13, 18], skill31: [10, 26], skill32: [10, 41], skill33: [8, 41], skill34: [-14, 33], skill35: [13, 25], ult4: [13, 27], ult5: [11, 26] },
+  6: { basic3: [13, 32], basic4: [12, 30], basic5: [16, 29], skill10: [9, 14], skill11: [13, 22], skill12: [13, 27], skill13: [16, 31], skill14: [11, 33], skill15: [12, 18], skill31: [7, 33], skill32: [8, 42], skill33: [8, 45], skill34: [10, 40], skill35: [9, 36], ult4: [13, 27], ult5: [13, 31] },
+  7: { basic3: [11, 30], basic4: [11, 28], basic5: [11, 28], skill10: [9, 20], skill11: [11, 22], skill12: [10, 28], skill13: [12, 35], skill14: [17, 34], skill15: [14, 12], skill31: [10, 28], skill32: [7, 36], skill33: [12, 49], skill34: [15, 40], skill35: [11, 41], ult4: [9, 26], ult5: [8, 26] },
+};
 const handOf = (p) => { // 채찍을 쥔 손의 화면 자리
-  const c = Cam.project(p.x, p.y, p.z), v = Cam.toView(p.look), [, anim, d, n] = /^(\D+\d?)(\d)(\d)$/.exec(p.pose || '') || [], at = d % 4 !== 2 && HANDS[anim + n], b = p.bend || { lean: 0, x: 0, up: 0 };
-  return at ? [c.x + (d > 2 && d < 6 ? -at[0] : at[0]) + b.x + (b.lean * at[1]) / 50, c.y - at[1] - b.up] : [c.x + v.x * 9, c.y - 25 + v.y * 4];
+  const c = Cam.project(p.x, p.y, p.z), v = Cam.toView(p.look), [, anim, d, n] = /^(\D+\d?)(\d)(\d)$/.exec(p.pose || '') || [], left = d > 2 && d < 6, at = HANDS[left ? (12 - d) % 8 : d]?.[anim + n], b = p.bend || { lean: 0, x: 0, up: 0 };
+  return at ? [c.x + (left ? -at[0] : at[0]) + b.x + (b.lean * at[1]) / 50, c.y - at[1] - b.up] : [c.x + v.x * 9, c.y - 25 + v.y * 4];
 };
 // 굵다가 끝으로 갈수록 가늘어지는 채찍. pts: 손에서 끝까지의 화면 점 [x, y], k: 밝기(1 이면 또렷하게, 작으면 잔상)
 function drawWhip(g, pts, k = 1, thick = 6) {
