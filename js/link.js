@@ -22,16 +22,19 @@ class Wire {
   close() { this.done = true; clearInterval(this.beat); this.ws?.close(); }
 }
 
-// PeerJS 공개 서버. 이름이 겹치면 taken 을 부른다
+// PeerJS 공개 서버. 이름이 겹치면 taken 을 부른다. 서버가 쪽지를 검사해서 PeerJS 가 보내는 모양과 다르거나 connectionId 가 offer 의 것과 다르면 버리고, 보낸 사람은 src 에 적어 준다
 class PeerRoad {
-  constructor(base, name, { open, got, missing, taken }) {
-    const id = name; this.wire = new Wire(`${base}&id=${encodeURIComponent(id)}&token=${token()}`, null, () => {}, (data) => {
+  constructor(base, id, { open, got, missing, taken, who }) {
+    this.wire = new Wire(`${base}&id=${encodeURIComponent(id)}&token=${token()}`, null, () => {}, (data) => {
       let m; try { m = JSON.parse(data); } catch { return; }
-      if (m.type === 'OPEN') { this.wire.up(() => '{"type":"HEARTBEAT"}', 5000); open(); } else if (m.type === 'ID-TAKEN') { this.wire.close(); taken?.(); } else if (m.type === 'EXPIRE') missing?.(); else if (m.payload) got(m.payload);
+      if (m.type === 'OPEN') { this.wire.up(() => '{"type":"HEARTBEAT"}', 5000); open(); } else if (m.type === 'ID-TAKEN') { this.wire.close(); taken?.(); } else if (m.type === 'EXPIRE') missing?.(); else if (m.payload && typeof m.src === 'string') { const { sdp, candidate } = m.payload; got({ from: who(m.src), b: sdp ? { sdp } : { ice: candidate } }); }
     });
   }
   get ok() { return this.wire.ok; }
-  send(to, packet) { this.wire.put(JSON.stringify({ type: packet.b.sdp ? (packet.b.sdp.type === 'offer' ? 'OFFER' : 'ANSWER') : 'CANDIDATE', payload: packet, dst: to })); }
+  send(to, { pair, b: { sdp, ice } }) {
+    const offer = sdp?.type === 'offer', id = 'dc_' + pair, common = { type: 'data', connectionId: id, ...(offer ? { label: id, reliable: false, serialization: 'raw', browser: 'chrome' } : {}) };
+    this.wire.put(JSON.stringify({ type: offer ? 'OFFER' : sdp ? 'ANSWER' : 'CANDIDATE', payload: sdp ? { sdp, ...common } : { candidate: ice, ...common }, dst: to }));
+  }
   close() { this.wire.put('{"type":"LEAVE"}'); this.wire.close(); }
 }
 
@@ -66,15 +69,17 @@ class Signal {
   // me: 'host' 또는 손님마다 다른 이름. on: { ready 길이 하나라도 열렸을 때, got(from, body), missing 방장이 없을 때, taken 이미 쓰는 코드일 때 }
   constructor(code, me, on) {
     Object.assign(this, { code, me, on, roads: [], seen: new Set(), sent: [], done: false }); const test = Signal.test();
-    const name = (who) => `vex-noir-${code}${who === 'host' ? '' : '-' + who}`, got = (q) => this.receive(q);
-    const add = (make, to) => { const road = make({ got, open: () => { for (const [who, q] of this.sent) road.send(to(who), q); this.on.ready?.(); }, missing: () => this.on.missing?.(), taken: () => this.on.taken?.() }); road.to = to; this.roads.push(road); }; // 늦게 열린 길로도 지금까지의 쪽지를 모두 보낸다. 같은 쪽지는 받는 쪽에서 거른다
+    const base = 'vex-noir-' + code, name = (who) => base + (who === 'host' ? '' : '-' + who), who = (src) => (src === base ? 'host' : src.startsWith(base + '-') ? src.slice(base.length + 1) : ''), got = (q) => this.receive(q);
+    const add = (make, to) => { const road = make({ got, who, open: () => { for (const [who, q] of this.sent) road.send(to(who), q); this.on.ready?.(); }, missing: () => this.on.missing?.(), taken: () => this.on.taken?.() }); road.to = to; this.roads.push(road); }; // 늦게 열린 길로도 지금까지의 쪽지를 모두 보낸다. 같은 쪽지는 받는 쪽에서 거른다
     if (test.peer !== '') add((o) => new PeerRoad(test.peer || PEER_SERVER, name(me), o), name);
     if (crypto.subtle) roomLock(code).then((lock) => { if (!this.done) for (const url of test.relays || RELAYS) add((o) => new RelayRoad(url, me, lock, o), (who) => who); });
   }
   // 내 컴퓨터에서 시험할 때만 ?peer=ws://… 와 ?relay=ws://… 로 중개 서버를 바꿀 수 있다
   static test() { if (!['localhost', '127.0.0.1'].includes(location.hostname)) return {}; const q = new URLSearchParams(location.search); return { peer: q.get('peer') ?? undefined, relays: q.has('relay') ? q.getAll('relay').filter(Boolean) : undefined }; }
-  send(to, b) { const q = { i: token(12), from: this.me, b }; this.sent.push([to, q]); for (const r of this.roads) if (r.ok) r.send(r.to(to), q); }
-  receive(q) { if (!q || typeof q.i !== 'string' || typeof q.from !== 'string' || !q.b || this.seen.has(q.i)) return; this.seen.add(q.i); this.on.got(q.from, q.b); }
+  send(to, b) { const q = { from: this.me, pair: this.me === 'host' ? to : this.me, b }; /* pair: 방장과 짝이 된 손님 */ this.sent.push([to, q]); for (const r of this.roads) if (r.ok) r.send(r.to(to), q); }
+  receive(q) { // 여러 길로 온 같은 쪽지는 한 번만 전한다
+    const what = q?.b?.sdp?.type || q?.b?.ice?.candidate; if (typeof what !== 'string' || !q.from || typeof q.from !== 'string') return; const key = q.from + ' ' + what; if (this.seen.has(key)) return; this.seen.add(key); this.on.got(q.from, q.b);
+  }
   forget(who) { this.sent = this.sent.filter((s) => s[0] !== who); }
   close() { this.done = true; for (const r of this.roads) r.close(); this.roads = []; }
 }
