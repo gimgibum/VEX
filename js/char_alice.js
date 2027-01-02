@@ -29,36 +29,95 @@ const spot = (x, y) => ({ x, y, z: 0 });
 // 무늬마다의 효과. 스킬 1은 카드가 닿은 자리에서, 궁극기는 몸 둘레에서 나온다
 const boomAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_fire', x, y, { dur: 0.8 }); FX.ring(x, y, r + 10, '#ff9a4a'); FX.light(x, y, 210, '#ff9a4a', 0.4, 0.6); FX.debris(x, y, ['#ff9a4a', '#ffd8a0', '#6a4c4c'], 12); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 240, launch: 150, stop: 0.1, shake: 6, big: true, gain: 0, ...o }); };
 const boltAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_thunder', x, y); FX.ring(x, y, r, '#7fdcff', { dur: 0.3 }); FX.light(x, y, 230, '#dffbff', 0.3, 0.7); FX.flash = Math.max(FX.flash, 0.16); Sound.crackle(); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 150, stun: 1.1, stop: 0.08, shake: 5, big: true, gain: 0, ...o }); };
+/* 카드 병정. n 병정의 수, gap 병정 사이의 거리, up 카드에서 일어나는 데 걸리는 시간, go 돌격을 시작하는 시각, end 마지막으로 찌르는 시각, fast 달리는 속력, slow 상대를 밀고 갈 때의 속력 */
+const SQUAD = { n: 5, gap: 27, up: 0.26, go: 0.42, end: 1.24, fast: 230, slow: 92, cell: [40, 50, 19, 47] };
+const SQUAD_FACES = ['S', 'D', 'F', 'U', 'B'];
+// 병정 한 명의 도트. face: 보이는 쪽, i: 달리는 그림 네 장과 서 있는 그림 한 장, (x, y): 두 발 사이에서 잰 자리
+function soldierDot(kind, face, i, x, y) {
+  const back = face === 'U' || face === 'B', flat = face === 'F' || face === 'B', run = i < 4, half = { S: 5, D: 6, F: 7, U: 6, B: 7 }[face], Y = y + (run && i & 1 ? 2 : 0), hx = { S: 2, D: 1, F: 0, U: -1, B: 0 }[face];
+  const lean = run && !flat ? Math.round(Math.max(0, -Y - 9) * (face === 'S' ? 0.24 : 0.16)) : 0, X = x - lean; // 달릴 때는 앞으로 숙인다
+  if (y >= -10) for (const q of [1, -1]) { // 다리: 앞쪽 다리를 먼저 본다
+    const k = (y + 10) / 9, swing = run ? [5, 1, -5, -1][i] * q : q * 1.6, lift = run ? (flat ? [q > 0 ? 4 : 0, 2, q > 0 ? 0 : 4, 2][i] : [0, q > 0 ? 0 : 3, 0, q > 0 ? 3 : 0][i]) : 0, lx = flat ? q * 3.5 : q * 0.8 + swing * k, foot = -1 - lift; if (y > foot) continue;
+    const boot = y > foot - 4, w = boot ? 2.1 : 1.6, toe = boot && y > foot - 2 && !flat ? 1.4 : 0; if (x - lx > -w - 0.2 && x - lx < w + toe) return boot ? (y === foot - 3 ? '#ffd98a' : x - lx < 0 ? '#5a2848' : '#3c1a34') : q > 0 || flat ? '#4a3448' : '#2e1e2e';
+  }
+  const Xh = X - hx, r = Math.hypot(Xh, (Y + 32) * 0.96); // 투구와 깃털
+  if (r < 5.7 && Y < -26) {
+    const cx = face === 'F' ? 0 : face === 'D' ? 2 : 4; if (!back && Y >= -32 && Y <= -31 && Xh > (flat ? -4 : face === 'D' ? -3 : 0)) return (face === 'F' ? Math.abs(Xh) === 2 : face === 'D' ? Xh === 0 || Xh === 4 : Xh === 3) ? '#ffc2da' : '#160a14'; // 눈구멍과 눈빛
+    if (!back && Y > -31 && Math.abs(Xh - cx) < 0.6) return '#8a6a86'; if (Y === -35 && r < 5.2) return '#ffd98a'; return Xh + (Y + 32) * 0.7 < -3.4 ? '#8a6a86' : Xh > 2.6 ? '#2a1a2a' : '#4c3650';
+  }
+  { const t = (-37 - Y) / 6, bx = flat ? 0 : back && face !== 'U' ? 0 : -t * t * 5 - 1, w = flat ? 2.6 - t * 0.8 : 3 - t * 0.9; if (Y <= -37 && Y >= -43 && Math.abs(Xh - bx) < w) return Xh - bx < -0.4 ? '#ff90be' : '#c43a76'; if (!flat && Xh < -4 && Xh > -9 && Y > -41 + (-4 - Xh) * 0.5 && Y < -35 + (-4 - Xh) * 1.5) return Xh < -6 ? '#c43a76' : '#e2528e'; }
+  if (Y > -28 && Y <= -9 && Math.abs(X) <= half) { // 몸통은 카드 한 장
+    const ex = half - Math.abs(X), ey = Math.min(Y + 27, -9 - Y); if (ex + ey < 1) return null; if (!flat && X <= -half + 1) return X === -half ? '#8c5a76' : '#d9a8be'; if (!ex || !ey) return '#ffe6ee';
+    if (back) return ex < 2 || ey < 2 ? '#fff6f0' : (X + Y + 60) % 4 === 0 || (X - Y + 60) % 4 === 0 ? '#ffc2da' : '#c43a76';
+    const mid = lean && Math.round(9 * (face === 'S' ? 0.24 : 0.16)), u = Math.round((x - mid - (flat ? 0 : 1)) * { S: 1.4, D: 1.15, F: 1 }[face]), v = Y + 18; if (Math.abs(u) < 4 && Math.abs(v) < 4 && (SUIT_DOTS[kind][v + 3] >> (u + 3)) & 1) return SUIT_INK[kind];
+    return Y > -14 || X > half - 2 ? '#f3dfe4' : '#fffaf2';
+  }
+  return null;
+}
+function callSquad(p) {
+  const { n, gap, up, go, end, fast, slow, cell: [W, H, AX, AY] } = SQUAD, v = { ...p.look }, o = p.ahead(34), side = { x: -v.y, y: v.x }, next = new Map(); let far = 0, held = 0, step = 0;
+  const men = Array.from({ length: n }, (_, i) => { const l = i - (n - 1) / 2, m = new Actor(o.x + side.x * l * gap - v.x * Math.abs(l) * 11, o.y + side.y * l * gap - v.y * Math.abs(l) * 11); return Object.assign(m, { at: Math.abs(l) * 0.05, suit: SUITS[i % 4], ok: Arena.edge(m.x, m.y) > 3 && !Arena.touch(p, m.x, m.y, Arena.floor(m.x, m.y) + STAIR, 4), i }); });
+  const puff = (m, big) => { if (!m.ok) return; m.ok = false; FX.play(big ? 'alice_burst' : 'alice_poof', m.x, m.y, { layer: new Actor(m.x, m.y), up: big ? -6 : 0, dur: big ? 0.5 : 0.4 }); for (let i = 0; i < 5; i++) FX.parts.push({ x: m.x, y: m.y, z: fuzz(14, 34), vx: fuzz(-70, 70), vy: fuzz(-50, 50), vz: fuzz(60, 190), g: 420, life: fuzz(0.5, 0.9), t: 0, color: some(['#fffaf2', '#ff90be', SUIT_INK[m.suit]]), size: some([2, 3, 4]) }); };
+  FX.play('alice_circle', o.x, o.y, { layer: 'ground', dur: 0.7, fade: 0.12 }); FX.light(o.x, o.y, 190, '#ffd8e6', 0.5, 0.45); Sound.card(); Sound.sparkle();
+  const zone = lay(p, { x: o.x, y: o.y, r: 1, life: end, wait: 99,
+    each: (q, dt) => {
+      if (q.t < go) return; const row = held > World.time ? slow : fast, sp = row * Math.min(1, (q.t - go) / 0.12); far += sp * dt;
+      if ((step -= dt) <= 0) { step = 0.13; Sound.tone('square', 120, 90, 0.05, 0.12); for (const m of men) if (m.ok && m.i % 2 === 0) FX.dust(m.x, m.y, 1); }
+      for (const m of men) { if (!m.ok) continue; m.x += v.x * sp * dt; m.y += v.y * sp * dt; if (Arena.edge(m.x, m.y) < 4 || Arena.touch(p, m.x, m.y, Arena.floor(m.x, m.y) + STAIR, 5)) puff(m); } // 바닥이 끝나거나 벽에 막히면 카드로 흩어진다
+      for (const f of World.targets) {
+        if (f === p || !f.exposed || f.z > 20 || !men.some((m) => m.ok && Math.hypot(f.x - m.x - v.x * 12, f.y - m.y - v.y * 12) < 15 + f.r && Math.abs((f.base || 0) - Arena.floor(m.x, m.y)) < 30)) continue;
+        if ((next.get(f) ?? 0) <= World.time) { const first = !next.has(f); next.set(f, World.time + 0.24); if (!strike(p, { only: [f], dir: v, mult: first ? 0.9 : 0.35, kb: slow, stun: 0.34, soft: !first, stop: first ? 0.05 : 0, shake: first ? 3 : 1, gain: 0 }).length) { next.set(f, World.time + 9); continue; } }
+        if (next.get(f) < World.time + 1 && ['hurt', 'free'].includes(f.state)) { held = World.time + 0.1; f.vx = v.x * slow; f.vy = v.y * slow; } // 창끝에 걸린 상대를 밀고 간다
+      }
+    },
+    end: () => { // 마지막으로 함께 찌르고 카드로 흩어진다
+      const done = []; Sound.swing(3); Sound.slam(); Sound.card(); for (const m of men) if (m.ok) { FX.light(m.x, m.y, 110, '#ffd8e6', 0.25, 0.4); done.push(...strike(p, { at: { x: m.x + v.x * 16, y: m.y + v.y * 16, z: 0 }, r: 24, dir: v, skip: done, mult: 1.6, kb: 215, launch: 140, stop: 0.09, shake: 7, big: true, near: 50, gain: 0 })); puff(m, true); }
+    } });
+  const on = () => World.zones.includes(zone);
+  FX.brush('ground', end, (g, t) => { if (!on()) return false; for (const m of men) if (m.ok && t > m.at) { const c = Cam.project(m.x, m.y), k = Math.min(1, (t - m.at) / up); g.globalAlpha = 0.34; dotPath(g, [[c.x - 7 * k, c.y, 2], [c.x, c.y, 6 * k + 1], [c.x + 7 * k, c.y, 2]], '#1a0814'); g.globalAlpha = 1; } });
+  for (const m of men) FX.brush(m, end, (g, t) => {
+    if (!on()) { puff(m); return false; } if (!m.ok || t < m.at) return; m.cover = Arena.covers(m.x, m.y, 40);
+    const d = dirOf(Cam.toView(v)), row = SQUAD_FACES.indexOf(d.face), rise = clamp((t - m.at) / up, 0, 1), h = Math.round(H * easeOut(rise)), run = t > go, i = run ? ((t * 15 + m.i) | 0) % 4 : 4, c = Cam.project(m.x, m.y, rise < 1 ? 0 : run ? 0 : Math.max(0, Math.sin((t - m.at - up) / 0.12 * Math.PI)) * 3), x = snap(c.x), y = snap(c.y);
+    const low = easeOut(clamp((t - go + 0.12) / 0.14, 0, 1)), jab = t > end - 0.09 ? 10 : 0, spear = () => { // 창: 세워 들고 있다가 앞으로 겨눈다
+      if (rise < 0.6) return; const hand = [m.x + side.x * 8 + v.x * 3, m.y + side.y * 8 + v.y * 3, 18], tip = (r, z) => { const q = Cam.project(hand[0] + v.x * (r * low + jab), hand[1] + v.y * (r * low + jab), 0), z0 = hand[2]; return { x: q.x, y: q.y - (z0 + z * (1 - low)) * Cam.cp * q.k }; }, a = tip(-12, -13), b = tip(27, 30);
+      dotPath(g, [[a.x, a.y, 2], [b.x, b.y, 2]], '#3a1a30', 2); dotPath(g, [[a.x, a.y, 2], [b.x, b.y, 2]], '#ffd98a'); const s = Art.fx.alice_tips[m.suit]; g.drawImage(s, Math.round(b.x) - 5, Math.round(b.y) - 5); const e = tip(3, 2); g.fillStyle = '#3a1a30'; g.fillRect(Math.round(e.x) - 3, Math.round(e.y) - 3, 6, 6); g.fillStyle = '#8a6a86'; g.fillRect(Math.round(e.x) - 2, Math.round(e.y) - 2, 4, 4); g.fillStyle = '#ffc2da'; g.fillRect(Math.round(e.x) - 2, Math.round(e.y) - 2, 2, 2);
+    }, far = Cam.toView(side).y < -0.1 || Cam.toView(v).y < -0.5;
+    if (far) spear(); g.save(); g.translate(x, y); if (d.dir < 0) g.scale(-1, 1); if (h > 0) g.drawImage(Art.fx.alice_squad[m.suit], i * W, row * H, W, h, -AX, -AY + (rise < 1 ? H - h : 0) - (rise < 1 ? H - AY : 0), W, h); g.restore(); if (!far) spear();
+    if (rise < 1) { const k = Math.round(11 * (1 - rise * 0.4)); g.fillStyle = '#ffffff'; g.fillRect(Math.round(x) - k, Math.round(y) - 1, k * 2, 2); } // 카드에서 솟는 빛
+  });
+}
 const healUp = (p, n) => { p.heal(n); Sound.just(); for (let i = 0; i < 4; i++) FX.after(i * 0.07, () => FX.play('alice_heart', p.x + rand(-20, 20), p.y + rand(-8, 8), { up: 20 + i * 9 })); };
 castKit({
   id: 'alice', name: 'Alice', job: '마술사 · 마법 카드', about: '머리 위에 다음에 뽑을 카드가 보입니다. 무늬에 따라 꿰뚫고, 회복하고, 터지고, 번개가 칩니다.',
   edge: '#b07a92', ghost: '#e2528e', glow: '#ff90be', sparks: ALICE_COLORS, cadence: [3.6, 5.4], hit: 'alice_pop',
-  names: { attack: '카드', skill1: '카드 뽑기', skill2: '바꿔치기', skill3: '카드 함정', ult: '운명의 세 장', dodge: '회피' },
+  names: { attack: '카드', skill1: '카드 뽑기', skill2: '바꿔치기', skill3: '카드 병정', ult: '운명의 세 장', dodge: '회피' },
   shout: '자, 운명을|뽑아 볼까?', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#2a0620', '#f03a98', '#ffa2d0', '#ffd98a'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '머리 위에 보이는 카드를 던집니다. 스페이드는 꿰뚫고, 하트는 체력을 채우고, 다이아는 폭발하고, 클로버는 번개를 부릅니다.',
     skill2: '카드를 던지고 그 자리로 순간 이동합니다. 카드가 벼랑 밖으로 나가면 함께 떨어집니다. 원래 있던 자리에는 곧 터지는 가짜 카드가 남습니다.',
-    skill3: '앞쪽 바닥에 카드를 숨겨 둡니다. 상대가 밟으면 솟구쳐 높이 띄웁니다. 세 장까지 깔 수 있습니다.',
+    skill3: '바닥의 카드에서 창을 든 병정 다섯이 일어나 돌격합니다. 부딪친 상대를 밀고 가다가 마지막에 찔러 날립니다. 뛰어넘을 수 있습니다.',
     ult: '커다란 카드 세 장을 뽑아 나온 무늬의 효과를 모두 일으킵니다. 세 장이 같으면 대박이 터집니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다
     attack: ['8 → 8 → 6 × 2 → 6 × 5', '공중 6 × 3'],
     skill1: ['무늬마다 다름', '♠ 10 × 3', '♥ 12, 체력 24 회복', '♦ 3 + 폭발 23', '♣ 3 + 번개 17'],
     skill2: ['30', '카드 8', '가짜 카드 폭발 22'],
-    skill3: ['24', '한 장마다 24'],
+    skill3: ['32 안팎', '부딪칠 때 9', '밀고 가는 동안 3.5씩', '마지막 찌르기 16'],
     ult: ['무늬마다 다름', '♠ 20', '♥ 15, 체력 28 회복', '♦ 27', '♣ 21', '세 장이 같으면 ×1.7'],
   },
-  skills: { skill1: { mp: 18, cd: 3.5 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 20, cd: 5 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 180, w: 13 }, skill1: { x0: 0, x1: 180, w: 20 }, skill2: { x0: 0, x1: 170, w: 14 }, skill3: { at: 60, r: 26 }, ult: { r: 130 } },
+  skills: { skill1: { mp: 18, cd: 3.5 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 25, cd: 8 }, ult: { mp: 60, cd: 20 } },
+  reach: { attack: { x0: 0, x1: 180, w: 13 }, skill1: { x0: 0, x1: 180, w: 20 }, skill2: { x0: 0, x1: 170, w: 14 }, skill3: { x0: 20, x1: 200, w: 62 }, ult: { r: 130 } },
   range: 110,
-  ai: [['ult', 0, 120, 0.1, 0.65], ['skill2', 0, 70, 0.07, 0.35], ['skill3', 50, 150, 0.06, 0.35], ['skill1', 30, 165, 0.1, 0.5, 18], ['attack', 20, 170, 0.3, 0.44, 16]],
+  ai: [['ult', 0, 120, 0.1, 0.65], ['skill2', 0, 70, 0.07, 0.35], ['skill3', 40, 180, 0.07, 0.42, 50], ['skill1', 30, 165, 0.1, 0.5, 18], ['attack', 20, 170, 0.3, 0.44, 16]],
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill1', 'skill2'],
   demo: { skill1: ['skill1'] }, gap: { skill1: 90, skill2: 90 },
   art() {
     this.cards = Object.fromEntries([...SUITS, ''].map((k) => [k, { small: suitCard(k, 11, 15), big: suitCard(k, 29, 41) }]));
     const dots = (k) => suitCard(k, 15, 21).getContext('2d').getImageData(0, 0, 15, 21).data, back = dots('');
     const spin = (k) => { const front = k ? dots(k) : back; return Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * TAU, w = Math.cos(t), c = Math.cos(t * 0.5 + 0.5), s = Math.sin(t * 0.5 + 0.5), d = w < 0 ? back : front; return bake(27, 27, (x, y) => { const X = x - 13, Y = y - 13, u = Math.round((X * c + Y * s) / Math.max(0.16, Math.abs(w)) + 7), v = Math.round(-X * s + Y * c + 10), q = (v * 15 + u) * 4; return u < 0 || v < 0 || u > 14 || v > 20 || d[q + 3] < 128 ? null : '#' + [d[q], d[q + 1], d[q + 2]].map((n) => n.toString(16).padStart(2, '0')).join(''); }); }); }; // 빙글빙글 날아가는 카드
+    const [W, H, AX, AY] = SQUAD.cell; Art.fx.alice_squad = Object.fromEntries(SUITS.map((k) => [k, outlined(bake(W * 5, H * 5, (x, y) => soldierDot(k, SQUAD_FACES[(y / H) | 0], (x / W) | 0, (x % W) - AX, (y % H) - AY + 1)), '#3a1a30')])); // 병정: 가로로 달리는 네 장과 서 있는 한 장, 세로로 보이는 쪽
+    Art.fx.alice_tips = Object.fromEntries(SUITS.map((k) => [k, outlined(bake(11, 11, (x, y) => (Math.abs(x - 5) < 4 && Math.abs(y - 5) < 4 && (SUIT_DOTS[k][y - 2] >> (x - 2)) & 1 ? (y < 5 ? '#ffffff' : '#ffc2da') : null)), '#3a1a30')])); // 창끝
     for (const k of [...SUITS, '']) Art.fx['alice_' + (k ? 'of_' + k : 'joker')] = { faces: { S: spin(k) }, dur: 0.36 };
   },
   born: nextSuit, // 나올 때부터 다음 카드가 정해져 있다
@@ -98,23 +157,10 @@ castKit({
         } }, { mult: 0.8, kb: 0, stun: 0.5, gain: 0 });
       }]],
     },
-    // 카드 함정: 밟을 때까지 기다리는 카드를 바닥에 숨긴다
+    // 카드 병정: 바닥에 놓은 카드에서 병정들이 일어나 창을 겨누고 돌격한다
     skill3: {
-      dur: 0.5, chain: 0.32, free: 0.36, ...beat('skill3', 0.14, 0.5, 'throw'),
-      cues: [[0.14, (p) => {
-        const at = p.ahead(60); Arena.keepIn(at, 14); Sound.card(); FX.play('alice_pop', at.x, at.y, { up: -10, layer: 'under', dur: 0.3 }); p.traps = (p.traps || []).filter((z) => World.zones.includes(z)); if (p.traps.length > 2) p.traps.shift().life = 0;
-        const z = lay(p, { x: at.x, y: at.y, r: 22, life: 15, each: (q) => {
-          if (p.dead && q.t > 1) return false; if (q.t < 0.45) return; if (!World.targets.some((f) => f !== p && f.exposed && f.z < 14 && groundDist(f, q) < 20 + f.r)) return;
-          Sound.slam(); Sound.card(); FX.play('alice_circle', q.x, q.y, { layer: 'ground', dur: 0.5, fade: 0.1 }); FX.play('alice_burst', q.x, q.y, { up: -4 }); FX.ring(q.x, q.y, 60, '#ff90be'); FX.light(q.x, q.y, 200, '#ffd8e6', 0.4, 0.5);
-          for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; FX.parts.push({ x: q.x, y: q.y, z: 4, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, vz: rand(190, 260), g: 420, life: 1, t: 0, color: pick(['#fffaf2', '#ff90be']), size: 4 }); }
-          strike(p, { at: spot(q.x, q.y), r: 44, mult: 2.4, kb: 180, launch: 250, stop: 0.1, shake: 6, big: true, gain: 0 }); return false;
-        } });
-        p.traps.push(z); const u = tilted({ x: 1, y: 0 }, rand(-30, 30));
-        FX.brush('ground', 15, (g, t) => { // 바닥에 엎어 둔 카드
-          if (!World.zones.includes(z) && t > 0.05) return false; const corner = (a, b, e = 0) => { const q = Cam.project(z.x + u.x * a * (1 - e) - u.y * b * (1 - e), z.y + u.y * a * (1 - e) + u.x * b * (1 - e)); return [q.x, q.y]; }, quad = (e, c) => { g.fillStyle = c; g.beginPath(); for (const [a, b] of [[-9, -12], [9, -12], [9, 12], [-9, 12]]) g.lineTo(...corner(a, b, e)); g.fill(); };
-          g.globalAlpha = t < 0.45 ? 1 : 0.62 + Math.sin(t * 3) * 0.16; quad(-0.12, '#3a1a30'); quad(0, '#fffaf2'); quad(0.24, '#e2528e'); quad(0.62, '#ffd8e6'); g.globalAlpha = 1;
-        });
-      }]],
+      leap: [0.62, 200], dur: 0.74, chain: 0.5, free: 0.54, seq: [[0, 0.08, 'skill3', 0, 1], [0.08, 0.16, 'skill3', 2, 2], [0.16, 0.36, 'skill3', 3, 4], [0.36, 0.46, 'skill3', 5, 5], [0.46, 0.66, 'skill3', 6, 6], [0.66, 0.74, 'skill3', 7, 7]], sway: [[0, 0, 0, 0, 0], [0.12, 2, 4, 0, 0], [0.34, 2, 4, 0, 0], [0.5, 8, 1, 0, 4], [0.74, 0, 0, 0, 0]],
+      cues: [[0, () => Sound.card()], [0.18, (p) => callSquad(p)], [0.5, () => { for (const [i, h] of [660, 880, 990].entries()) FX.after(i * 0.07, () => Sound.tone('square', h, h, 0.09, 0.07)); }]],
     },
 
     /* 궁극기 운명의 세 장: 머리 위에서 카드 세 장이 돌다가 하나씩 멈추고, 나온 무늬의 효과가 차례로 일어난다 */
