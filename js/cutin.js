@@ -11,6 +11,7 @@ const Cutin = {
   FACE: {
     noir: { x: 0.635, y: 0.44 }, yuri: { x: 0.56, y: 0.42 }, nix: { x: 0.61, y: 0.45, size: 1.1, top: true }, alice: { x: 0.66, y: 0.47 },
     zero: { x: 0.63, y: 0.53, size: 1.06, top: true }, eva: { x: 0.61, y: 0.46, size: 1.04, top: true }, frost: { x: 0.58, y: 0.52 }, thorn: { x: 0.58, y: 0.52 },
+    fang: { x: 0.64, y: 0.42, size: 1.05 }, granite: { x: 0.6, y: 0.44, size: 1.05 },
   },
 
   show(kit) {

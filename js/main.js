@@ -124,7 +124,7 @@ function camera(dt) {
     Cam.refresh(); return;
   }
   const p = Game.seen, k = 1 - Math.exp(-dt * 5), s = FX.shake, tall = View.h > View.w;
-  if (!p.dead) Game.spot = { x: p.x + p.look.x * 18, y: p.y + p.look.y * 18 };
+  if (!p.dead) Game.spot = p.eye && p.name === 'ult' ? { x: p.eye.x, y: p.eye.y } : { x: p.x + p.look.x * 18, y: p.y + p.look.y * 18 }; // eye: 캐릭터가 이리저리 튀어 다니는 동안 화면이 볼 자리
   const [nx, ny] = (Arena.map.near || [0.6, 0.6]).map((v) => (tall ? Math.max(v, 0.9) : v)), [ox, oy] = Arena.map.center || [0, 0]; // 가운데 쪽으로 조금 당겨서 벼랑 둘레가 함께 보이게 한다
   if (Math.abs(Cam.yaw - Cam.yawTo) > 1e-4) { Cam.yaw = lerp(Cam.yaw, Cam.yawTo, 1 - Math.exp(-dt * 7)); Cam.refresh(); for (const h of World.heroes) if (h.state !== 'win') h.aspect(); } // 화면을 돌리면 서 있는 캐릭터도 함께 돌아 보인다
   const shakeW = s ? Cam.toWorld(rand(-s, s), rand(-s, s)) : { x: 0, y: 0 };

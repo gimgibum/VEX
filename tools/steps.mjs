@@ -5,8 +5,8 @@
 import { readPNG } from './png.mjs';
 import { tint } from './motions.mjs';
 
-const C = 128, G = 95; // 칸의 크기, 바닥 선(발바닥은 그 바로 위 줄까지)
-const lum = (v) => 0.3 * (v & 255) + 0.59 * ((v >> 8) & 255) + 0.11 * ((v >> 16) & 255);
+export const G = 95; const C = 128; // 바닥 선(발바닥은 그 바로 위 줄까지), 칸의 크기
+export const lum = (v) => 0.3 * (v & 255) + 0.59 * ((v >> 8) & 255) + 0.11 * ((v >> 16) & 255);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* 한 다리가 여덟 장 동안 지나는 길: [앞으로, 위로, 발끝이 들린 각도]. 다른 다리는 네 장 늦게 같은 길을 간다. hop: 몸이 오르내리는 도트 */
@@ -54,12 +54,12 @@ function legs(gait, k, turn, hip, o, tones) {
   return out;
 }
 
-// 그림 한 장에서 다리를 떼고, 여덟 장의 걸음을 만든다
-function cycle(base, o, gait, d) {
-  const turn = TURN[d], up = new Uint32Array(C * C), cutoff = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const i = y * C + x; if (!base[i]) continue; if (y + 0.5 < hemAt(o.hem, x + 0.5)) up[i] = base[i]; else if (y > 87) cutoff.push(base[i]); }
-  const byLight = cutoff.sort((p, q) => lum(p) - lum(q)), pick = (q) => byLight[Math.floor(q * (byLight.length - 1))], tones = o.tones || [pick(0.04), pick(0.35), pick(0.6), pick(0.8)];
+// 그림 한 장에서 다리를 떼고, 여덟 장의 걸음을 만든다. o.keep(색, x, y): 선 아래에서도 남길 도트, o.paint: 다리를 그리는 다른 방법
+export function cycle(base, o, gait, d) {
+  const turn = TURN[d], up = new Uint32Array(C * C), cutoff = []; for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const i = y * C + x; if (!base[i]) continue; if (y + 0.5 < hemAt(o.hem, x + 0.5) || o.keep?.(base[i], x, y)) up[i] = base[i]; else if (y > 87) cutoff.push(base[i]); }
+  const byLight = cutoff.length ? cutoff.sort((p, q) => lum(p) - lum(q)) : [0], pick = (q) => byLight[Math.floor(q * (byLight.length - 1))], tones = o.tones || [pick(0.04), pick(0.35), pick(0.6), pick(0.8)];
   const frames = []; for (let k = 0; k < gait.foot.length; k++) {
-    const hop = gait.hop[k] + (o.rise || 0), out = legs(gait, k, turn, o.hip, o, tones), beat = (k / 4) * Math.PI * 2, arm = (k / 8) * Math.PI * 2, side = Math.round(-Math.sin((turn * Math.PI) / 180) * Math.sin(((k + 0.5) / 8) * Math.PI * 2) * 0.8); // 앞뒤로 볼 때는 딛는 발 쪽으로 몸이 실린다
+    const hop = gait.hop[k] + (o.rise || 0), out = o.paint ? o.paint(gait, k, turn, hop) : legs(gait, k, turn, o.hip, o, tones), beat = (k / 4) * Math.PI * 2, arm = (k / 8) * Math.PI * 2, side = Math.round(-Math.sin((turn * Math.PI) / 180) * Math.sin(((k + 0.5) / 8) * Math.PI * 2) * 0.8); // 앞뒤로 볼 때는 딛는 발 쪽으로 몸이 실린다
     for (let y = 20; y < C; y++) for (let x = 0; x < C; x++) {
       const Y = y + hop, lean = Math.round((o.lean || 0) * clamp((84 - Y) / 18, 0, 1)), X = x - lean - side; let wx = 0, wy = 0;
       for (const q of o.tails || []) { const w = along(q, X, Y), [, , , , , ax, ay, lag = 0] = q; if (w) { const v = Math.sin(beat - lag - w * 1.4) * w; wx += ax * v; wy += ay * v; } }

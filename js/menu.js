@@ -23,7 +23,7 @@ class Demo {
     }
     this.n++; this.walk = 0; this.wait = this.only && this.n % this.list.length === 0 ? 1.2 : a.startsWith('atk') && a !== 'atk4' ? 0 : 0.7;
     if (!a.startsWith('atk') || a === 'atk1') this.face(h, d);
-    h.mp = RULES.mp; h.hp = RULES.hp * 0.6; h.dodgeCd = h.tired = 0; for (const k in h.cd) h.cd[k] = 0;
+    h.mp = RULES.mp; h.hp = h.max * 0.6; h.dodgeCd = h.tired = 0; for (const k in h.cd) h.cd[k] = 0;
     if (a.startsWith('atk')) { h.step = a.slice(-1) - 1; h.stepT = 1; this.want = 'attack'; } else this.want = a;
     const { parry, guards } = h.kit.actions[a]; // 받아치거나 막는 기술은 맞아야 보인다
     if (parry) FX.after(0.45, () => { if (h.act?.parry) h.hurt(0, { x: 1, y: 0 }, {}, d); });
@@ -144,7 +144,7 @@ const Menu = {
     if (Game.mode === 'select') {
       if (['Enter', 'NumpadEnter', 'Space'].includes(e.code) && at.matches('#pick-skills button')) { at.click(); return true; } // Tab 으로 고른 스킬
       if (a === 'left') this.step(-1); else if (a === 'right') this.step(1);
-      else if (a === 'up' || a === 'down') { const n = this.row(Object.values(this.cards).map((c) => c.b)); if (n < 8) this.step(a === 'up' ? -n : n); }
+      else if (a === 'up' || a === 'down') { const n = this.row(Object.values(this.cards).map((c) => c.b)); if (n < Object.keys(this.cards).length) this.step(a === 'up' ? -n : n); }
       else if (enter || a === 'attack' || a === 'jump') this.next(); else if (e.code === 'Backspace') this.back(); else return false;
       return true;
     }

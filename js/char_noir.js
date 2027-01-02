@@ -241,7 +241,7 @@ CHARS.noir = {
     skill3: ['35', '돌아간 자리 20', '떠난 자리 15'],
     ult: ['122', '파고들며 10', '회전 6 × 7', '폭발 50', '마무리 20'],
   },
-  icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], skill3: 7, ult: ['icon_ult'], dodge: ['icon_dodge'] },
+  icons: { attack: ['icon_attack'], skill1: ['icon_skill1'], skill2: ['icon_skill2'], skill3: 9, ult: ['icon_ult'], dodge: ['icon_dodge'] },
   skills: { skill1: { mp: 20, cd: 3 }, skill2: { mp: 40, cd: 9 }, skill3: { mp: 20, cd: 9 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 62, w: 20 }, skill1: { x0: 0, x1: 222, w: 22 }, skill2: { r: 78 }, skill3: { x0: 0, x1: 110, w: 20 }, ult: { r: 140 } },
   ai: [['ult', 0, 74, 0.3, 0.7], ['skill2', 0, 64, 0.45, 0.6], ['skill1', 62, 165, 0.06, 0.62], ['skill3', 0, 110, 0.05, 0.35], ['attack', 0, 52, 1, 0.44]],

@@ -141,7 +141,7 @@ const Room = {
   },
   chair(s, i) {
     const { state, host } = this, bot = !s && state.level !== 'none', box = el('div', 'seat' + (s ? '' : ' empty') + (s?.id === this.id ? ' mine' : '') + (s?.ready ? ' ready' : '')); box.style.setProperty('--c', SLOTS[i]);
-    if (s) box.append(this.face(s.char)); box.append(el('b', '', s ? s.name : bot ? '봇' : '빈자리')); box.append(el('small', '', s ? CHARS[s.char]?.name || '' : bot ? LEVELS[state.level].name : '기다리는 중'));
+    if (s) box.append(this.face(s.char)); box.append(el('b', '', s ? s.name : bot ? '봇' : '빈자리')); box.append(el('small', '', s ? CHARS[s.char].name + (CHARS[s.char].lives ? ` · 목숨 ${CHARS[s.char].lives}개` : '') : bot ? LEVELS[state.level].name : '기다리는 중'));
     if (s) box.append(el('em', '', s.id === 'host' ? '방장' : s.ready ? '준비 완료' : '고르는 중')); if (s && host && s.id !== 'host') { const x = el('button', 'out', '내보내기'); x.type = 'button'; x.addEventListener('click', () => { const l = this.links.get(s.id); l?.tell({ t: 'no', why: 'out' }); setTimeout(() => l?.close(), 300); this.part(s.id); }); box.append(x); }
     return box;
   },

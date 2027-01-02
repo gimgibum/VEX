@@ -28,6 +28,10 @@ const SCAR = ['#1c0408', '#610b16', '#bc1624', '#ff3c3c', '#ffa088', '#fff2ea'];
 const HEX = ['#150b34', '#36198c', '#6d3cea', '#a274ff', '#dcc8ff', '#ffffff']; // 이브
 const ICE = ['#0d2046', '#1d4f9a', '#3c94e4', '#88d0ff', '#d4f2ff', '#ffffff']; // 프로스트
 const VENOM = ['#0d2212', '#205428', '#3f9e36', '#8adf4a', '#d8fa94', '#fdfff2']; // 쏜
+const SILVER = ['#14122e', '#3c3d74', '#8a92cc', '#d3daf8', '#ffffff']; // 팽
+const CORONA = ['#2a1208', '#7a3410', '#e07a1c', '#ffc24a', '#fff0b8', '#ffffff']; // 팽의 월식
+const GORE = ['#26060c', '#6a0c1c', '#c81c34', '#ff5a66', '#ffc4c0', '#ffffff']; // 팽이 빼앗는 피
+const ROCK = ['#1a1822', '#35333f', '#565462', '#7f7d8c', '#aeacba', '#e2e0ea']; // 그래닛
 const SMOKE = ['#2c2148', '#443668', '#5c4d86', '#7a6ba6', '#a294c8'];
 const COLUMN = { id: 'fire/flame-pillar', list: [15, 17, 19, 21, 24, 28, 33, 40, 66, 70, 74, 80, 100, 118, 130], fps: 24, min: 0.45 };
 
@@ -128,6 +132,14 @@ for (const [who, ramp, list] of [
     skull: { id: 'critters/flying-skull', from: 0, to: 66, step: 6, fps: 16, min: 0.42, own: true, opts: { palette: ['#0d2212', '#173c1e', '#205428', '#2f7a2e', '#3f9e36', '#62c440', '#8adf4a', '#d8fa94', '#fdfff2'], bone: ['#10160f', '#2b3526', '#55604a', '#8a9478', '#bcc6a6', '#e6ecd0', '#fdfff2'], hover: 12, floor: false } },
     blaze: { id: 'fire/meteor', from: 24, to: 46, step: 2, fps: 27, min: 0.42, crop: [-96, 104, 0.72] },
     vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true } }],
+  ['fang', SILVER, {
+    hit: HIT,
+    moon: { id: 'shadow/eclipse', from: 0, to: 112, step: 8, fps: 10, ramp: CORONA, min: 0.55 },
+    blood: { id: 'shadow/life-steal', from: 1, to: 14, fps: 30, ramp: GORE, min: 0.4, at: 104 } }],
+  ['granite', ROCK, {
+    hit: { id: 'impacts/blunt-hit', from: 0, to: 18, fps: 34, min: 0.3, gain: 1.15 },
+    crash: { id: 'nature/boulder', from: 16, to: 52, step: 2, fps: 24, min: 0.35, at: 112, own: true },
+    burst: { id: 'explosions/dirt-explosion', list: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18], fps: 24, min: 0.72 } }],
 ]) for (const [name, fx] of Object.entries(list)) LIST.push({ name: who + '_' + name, ...(fx.own ? {} : { ramp }), ...fx });
 
 const readSheet = (dir) => {

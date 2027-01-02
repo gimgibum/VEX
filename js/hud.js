@@ -24,8 +24,8 @@ const Hud = {
     }
   },
   // 남은 목숨
-  pips(g, x, y, n, color) {
-    for (let i = 0; i < World.lives; i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
+  pips(g, x, y, h, color) {
+    const n = h.lives; for (let i = 0; i < (h.kit.lives || World.lives); i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
   },
 
   // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다. 캐릭터를 고를 때마다 다시 채운다.
@@ -85,18 +85,18 @@ const Hud = {
     const x = 8, y = 8, net = World.online;
     this.portrait(g, p, x, y, 46, 36, 12, STEEL);
     if (net) this.name(g, p.who, x + 52, y + 8, COLOR.white, 0, 66); else drawText(g, 'P1', x + 52, y, COLOR.white);
-    drawText(g, Math.ceil(p.hp) + '/' + RULES.hp, x + 154, y, COLOR.moon, { align: 1 });
-    this.bar(g, x + 44, y + 11, 118, 7, p.hp / RULES.hp, ['#ff8a96', COLOR.crimson, '#8f1536'], p.lag);
+    drawText(g, Math.ceil(p.hp) + '/' + p.max, x + 154, y, COLOR.moon, { align: 1 });
+    this.bar(g, x + 44, y + 11, 118, 7, p.hp / p.max, ['#ff8a96', COLOR.crimson, '#8f1536'], p.lag);
     this.bar(g, x + 41, y + 22, 88, 4, p.mp / RULES.mp, [COLOR.white, '#c3c2d4', STEEL]);
-    if (!World.training) this.pips(g, x + 40, y + 30, p.lives, COLOR.gold);
+    if (!World.training) this.pips(g, x + 40, y + 30, p, COLOR.gold);
   },
   foes(g, vw) {
     World.heroes.filter((h) => h !== World.player).forEach((h, i) => {
       const x = vw - 112, y = 8 + i * 25, c = SLOTS[h.slot];
       this.portrait(g, h, x, y, 28, 20, 7, c);
       if (World.online) this.name(g, h.who, x + 32, y + 7, h.state === 'out' ? STEEL : c, 0, 72); else drawText(g, 'C' + h.slot, x + 31, y, h.state === 'out' ? STEEL : c);
-      this.bar(g, x + 28, y + 9, 76, 4, h.hp / RULES.hp, [c, c, c], h.lag);
-      if (!World.training) this.pips(g, x + 27, y + 15, h.lives, COLOR.gold);
+      this.bar(g, x + 28, y + 9, 76, 4, h.hp / h.max, [c, c, c], h.lag);
+      if (!World.training) this.pips(g, x + 27, y + 15, h, COLOR.gold);
     });
   },
 
@@ -125,10 +125,10 @@ const Hud = {
   overhead(g) {
     for (const f of World.targets) {
       if (f.dead || f.state === 'drop' || f.z < -5) continue;
-      const p = Cam.project(f.x, f.y, f.z), x = Math.round(p.x), y = Math.round(p.y) - (f.kit ? 70 : 64);
+      const p = Cam.project(f.x, f.y, f.z), x = Math.round(p.x), y = Math.round(p.y) - (f.kit ? (f.kit.tall || 50) + 20 : 64);
       if (f.mine) { g.fillStyle = COLOR.ink; for (let j = 0; j < 5; j++) g.fillRect(x - 5 + j, y + j - 1, 11 - j * 2, 2); g.fillStyle = COLOR.gold; for (let j = 0; j < 4; j++) g.fillRect(x - 3 + j, y + j, 7 - j * 2, 1); continue; }
       if (World.online) this.name(g, f.who, x, y - (f.bar > 0 ? 4 : -2), SLOTS[f.slot], 1);
-      if (f.bar > 0) { const c = f.kit ? SLOTS[f.slot] : null, max = f.kit ? RULES.hp : f.max; this.bar(g, x - 17, y, 34, 3, f.hp / max, c ? [c, c, c] : [COLOR.white, '#c3c2d4', STEEL], f.kit ? f.lag : 0); }
+      if (f.bar > 0) { const c = f.kit ? SLOTS[f.slot] : null; this.bar(g, x - 17, y, 34, 3, f.hp / f.max, c ? [c, c, c] : [COLOR.white, '#c3c2d4', STEEL], f.kit ? f.lag : 0); }
     }
   },
   // 온라인 대전: 기다리는 중이거나 지켜보는 중일 때의 알림

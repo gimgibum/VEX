@@ -88,6 +88,11 @@ const Sound = {
   dark() { this.tone('sawtooth', 70, 40, 0.5, 0.9); this.hiss(200, 1600, 0.5, 0.7, 0.8); },
   warn() { this.tone('square', 520, 500, 0.14, 0.09); this.tone('square', 520, 500, 0.14, 0.09, 0.13); },
   hurt() { this.tone('square', 200, 70, 0.5, 0.22); this.hiss(900, 200, 0.7, 0.18); },
+  howl() { this.tone('sawtooth', 190, 470, 0.3, 0.34); this.tone('triangle', 196, 485, 0.5, 0.34); this.tone('sawtooth', 470, 400, 0.3, 0.6, 0.3); this.tone('triangle', 485, 412, 0.5, 0.62, 0.3); this.hiss(500, 1300, 0.3, 0.9, 1.4); },
+  growl() { this.tone('sawtooth', 120, 64, 0.5, 0.26); this.hiss(420, 160, 0.5, 0.24, 0.8); },
+  bite() { this.hiss(2400, 500, 0.7, 0.07, 1); this.tone('square', 240, 70, 0.34, 0.09); this.tone('sine', 300, 60, 0.5, 0.14, 0.03); },
+  rumble(t) { this.hiss(160, 70, 1.1, t, 0.5); this.tone('sine', 58, 36, 0.9, t); },
+  rock() { this.hiss(900, 140, 0.9, 0.16, 0.7); this.tone('square', 130, 48, 0.3, 0.12); this.tone('sine', 170, 50, 0.8, 0.18); },
   crumble() { this.hiss(1600, 120, 0.9, 0.5, 0.6); this.tone('triangle', 220, 60, 0.5, 0.3); },
   empty() { this.tone('square', 150, 120, 0.18, 0.08); },
 };

@@ -93,7 +93,7 @@ castKit({
           lay(p, { x: p.x, y: p.y, r: 1, life: 5.4, every: 0.45, wait: 0.3,
             each(z, dt) {
               if (p.dead) return false; const k = 1 - Math.exp(-dt * 4); w.x = lerp(w.x, p.look.x, k); w.y = lerp(w.y, p.look.y, k);
-              for (const f of World.targets) if (f !== p && f.exposed && !(f.safe > 0)) { f.x += w.x * 58 * dt; f.y += w.y * 58 * dt; f.rest = 0; f.blown = World.time + 0.1; }
+              for (const f of World.targets) if (f !== p && f.exposed && !(f.safe > 0)) { const k = 58 * (f.kit?.heft || 1) * dt; f.x += w.x * k; f.y += w.y * k; f.rest = 0; f.blown = World.time + 0.1; }
               for (let i = 0; i < 5; i++) { const a = rand(TAU), r = Math.sqrt(rand()) * 230; petal(Cam.x + Math.cos(a) * r - w.x * 70, Cam.y + Math.sin(a) * r - w.y * 70, rand(4, 110), w, rand(190, 340), rand(0.6, 1.1)); }
               if ((z.tint = (z.tint || 0) - dt) <= 0) { z.tint = 0.5; FX.light(Cam.x, Cam.y, 420, '#e97fc0', 0.8, 0.22); }
               if (rand() < dt * 14) { const a = rand(TAU), r = rand(0, 190), x = Cam.x + Math.cos(a) * r, y = Cam.y + Math.sin(a) * r, h = rand(10, 90), v = { ...w }, n = rand(50, 110); FX.brush('over', 0.34, (g, t, q) => { const s = q * 130, A = Cam.project(x + v.x * s, y + v.y * s, h), B = Cam.project(x + v.x * (s + n), y + v.y * (s + n), h); dotLine(g, A.x, A.y, B.x, B.y, q < 0.5 ? '#ffe9f6' : '#cb94f4', 1, q * 0.6, 1); }); } // 바람결

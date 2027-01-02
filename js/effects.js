@@ -81,5 +81,11 @@ const EFFECTS = {
   thorn_skull: {"src":"assets/effects/thorn_skull.png","n":12,"fps":16,"faces":{"S":[0,36,100,19,92,12]}},
   thorn_blaze: {"src":"assets/effects/thorn_blaze.png","n":12,"fps":27,"faces":{"S":[0,207,150,100,126,9]}},
   thorn_vine: {"src":"assets/effects/thorn_vine.png","n":19,"fps":22,"faces":{"S":[0,141,83,59,80,14]}},
+  fang_hit: {"src":"assets/effects/fang_hit.png","n":14,"fps":36,"faces":{"S":[0,97,57,10,55,14]}},
+  fang_moon: {"src":"assets/effects/fang_moon.png","n":15,"fps":10,"faces":{"S":[0,149,135,77,66,13]}},
+  fang_blood: {"src":"assets/effects/fang_blood.png","n":14,"fps":30,"faces":{"S":[0,56,54,26,52,14]}},
+  granite_hit: {"src":"assets/effects/granite_hit.png","n":19,"fps":34,"faces":{"S":[0,87,57,47,50,19]}},
+  granite_crash: {"src":"assets/effects/granite_crash.png","n":19,"fps":24,"faces":{"S":[0,153,87,67,78,13]}},
+  granite_burst: {"src":"assets/effects/granite_burst.png","n":14,"fps":24,"faces":{"S":[0,210,123,110,108,9]}},
   alice_card: {"src":"assets/effects/alice_card.png","n":8,"fps":22,"faces":{"S":[0,15,15,7,7,8]}},
 };

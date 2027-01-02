@@ -62,7 +62,7 @@ body {
 #picked li button:hover canvas { border-color: #a9a6c2; }
 #picked li [aria-pressed='true'] { color: #ff9aa2; }
 #picked li [aria-pressed='true'] canvas { border-color: #e6e8ff; box-shadow: 0 0 0 1px #e6e8ff, 0 3px 0 1px #dc2a50; }
-#cards { display: grid; grid-template-columns: repeat(8, 102px); gap: 9px; }
+#cards { display: grid; grid-template-columns: repeat(10, 102px); gap: 9px; }
 .char { padding: 0 0 5px; font: inherit; color: #cbc9d8; cursor: pointer; background: #17111ee0; border: 2px solid #55516a; border-bottom-color: #6f2a40; transition: transform .12s; }
 .char canvas { display: block; width: 88px; height: 72px; margin: 0 auto; image-rendering: pixelated; opacity: .7; }
 .char b { font-weight: 600; font-size: 14px; }
@@ -124,7 +124,7 @@ body {
 .seat .out { position: absolute; top: 4px; right: 4px; min-height: 30px; padding: 0 8px; font: inherit; font-size: 12px; color: #fff; background: #0b0812d8; border: 1px solid #8f8da6; cursor: pointer; }
 .seat .out:hover { background: #dc2a50; }
 #room-body { display: flex; align-items: center; justify-content: center; gap: 20px; width: min(960px, 100%); }
-#room-chars { display: grid; grid-template-columns: repeat(4, 84px); gap: 6px; }
+#room-chars { display: grid; grid-template-columns: repeat(5, 84px); gap: 6px; }
 #room-chars .char canvas { width: 66px; height: 54px; }
 #room-rule { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; }
 #room-map { display: flex; align-items: center; gap: 14px; padding: 5px; font: inherit; text-align: left; color: #cbc9d8; background: #100c15ec; border: 2px solid #55516a; border-bottom-color: #dc2a50; cursor: pointer; }
@@ -164,8 +164,8 @@ body {
 .go kbd { margin-left: 8px; padding: 1px 6px; font: inherit; font-size: 12px; background: #0b081266; }
 .touch .go kbd { display: none; }
 :is(#select, #stage, #online, #room, #result) :focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }
-/* 좁은 화면: 얼굴을 네 개씩 두 줄로 놓는다 */
-@media (max-width: 920px) { #cards { grid-template-columns: repeat(4, minmax(0, 102px)); } }
+/* 좁은 화면: 얼굴을 다섯 개씩 두 줄로 놓는다 */
+@media (max-width: 1140px) { #cards { grid-template-columns: repeat(5, minmax(0, 102px)); } }
 @media (max-width: 680px), (max-height: 560px) {
   #select, #stage { gap: 9px; padding: 10px; }
   #maps { gap: 5px; }
@@ -186,9 +186,9 @@ body {
   #picked li { width: 76px; }
   #picked li button { font-size: 11px; }
   #picked li canvas { width: 63px; height: 45px; margin-bottom: 5px; }
-  #cards { gap: 6px; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #cards { gap: 6px; width: 100%; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .char { padding-bottom: 2px; }
-  .char canvas { width: 66px; height: 54px; }
+  .char canvas { width: min(66px, 100%); height: auto; aspect-ratio: 11 / 9; }
   .char b { font-size: 12px; }
   .char.on { transform: none; }
   .go button { min-height: 44px; padding: 0 16px; font-size: 15px; }
@@ -206,7 +206,7 @@ body {
   .seat { min-height: 0; padding-bottom: 5px; }
   .seat b { font-size: 14px; }
   .seat small { font-size: 11px; }
-  #room-chars { grid-template-columns: repeat(4, 62px); gap: 4px; }
+  #room-chars { grid-template-columns: repeat(5, 62px); gap: 4px; }
   #room-chars .char canvas { width: 55px; height: 45px; }
   #room-body { gap: 12px; }
   #room-map :is(img, i) { width: 84px; }
@@ -219,9 +219,10 @@ body {
   #seats { grid-template-columns: 1fr 1fr; gap: 6px; }
   .seat.empty { min-height: 92px; }
   #room-body { flex-direction: column; align-items: stretch; }
-  #room-chars { grid-template-columns: repeat(8, 1fr); gap: 3px; }
-  #room-chars .char canvas { width: 100%; height: auto; }
-  #room-chars .char b { font-size: min(10px, 2.5vw); letter-spacing: -.05em; white-space: nowrap; }
+  #room-chars { grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  #room-chars .char { padding-bottom: 1px; }
+  #room-chars .char canvas { width: 44px; height: 36px; }
+  #room-chars .char b { display: block; font-size: 11px; line-height: 14px; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .online h1 { display: none; }
@@ -229,7 +230,7 @@ body {
   #room-head { flex-wrap: nowrap; }
   #room-state { flex: 0 1 auto; min-height: 0; text-align: left; }
   .seat canvas { aspect-ratio: 3.6; margin-bottom: 2px; }
-  #room-chars { grid-template-columns: repeat(4, 54px); }
+  #room-chars { grid-template-columns: repeat(5, 54px); }
   #room-chars .char { padding-bottom: 0; }
   #room-chars .char canvas { width: 44px; height: 36px; }
   #room-chars .char b { display: block; font-size: 10px; line-height: 13px; }
@@ -246,8 +247,8 @@ body {
   .map img, .map i { margin-bottom: 1px; }
   .select #select { align-items: stretch; justify-content: safe center; left: 50%; background: #0b0812a8; }
   #select h1, #select > p { display: none; }
-  #cards { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
-  .char canvas { width: 44px; height: 36px; }
+  #cards { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+  .char canvas { width: min(44px, 100%); height: auto; aspect-ratio: 11 / 9; }
   .char b { font-size: min(10px, 1.3vw); white-space: nowrap; letter-spacing: -.04em; }
 }
 

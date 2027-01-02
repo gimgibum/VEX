@@ -78,10 +78,10 @@ function strike(p, spec) {
     if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(p); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const tip = spec.far && along > spec.far[0], ice = f.state === 'frozen' ? f.deep : 0; // 얼어 있는 상대를 치면 얼음이 깨지며 더 아프다
-    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
+    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.kit.power || 1) * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
     const push = spec.r && !spec.dir && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
     if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) { if (f.warded === World.time) hits.blocked = true; continue; } // pull: 앞까지 끌어온다
-    hits.push(f); p.kit.onHit?.(f, spec, p, tip);
+    hits.push(f); p.kit.onHit?.(f, spec, p, tip, dmg);
     if (spec.mute && f.kit) { f.mute = Math.max(f.mute, spec.mute); FX.text('SILENCE', f.x, f.y, 84, '#9fe8ff'); }
     if (p.mine) World.record(dmg);
     p.mp = Math.min(RULES.mp, p.mp + (spec.gain ?? 3));
@@ -138,11 +138,12 @@ class Human {
 class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
-    Object.assign(this, { kit, slot, ctl, human: !!ctl.person, hp: RULES.hp, mp: 60, lives: World.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
+    Object.assign(this, { kit, slot, ctl, human: !!ctl.person, hp: kit.hp || RULES.hp, mp: 60, lives: kit.lives || World.lives, r: kit.r || 10, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
     Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, ward: null, warded: -9, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     this.base = Arena.floor(this.x, this.y); this.turnTo(this.hub());
     this.show('idle', 0); kit.born?.(this);
   }
+  get max() { return this.kit.hp || RULES.hp; } // 체력, 목숨, 피해의 배수(power), 밀려나는 정도(heft)는 캐릭터 파일에 적으면 그것을 따른다
   get dead() { return ['gone', 'out', 'fall'].includes(this.state); }
   get exposed() { return ['free', 'hurt', 'tumble', 'frozen', 'bound'].includes(this.state) && this.z > -5 && this.juggle < 14; }
   get solid() { return (this.state === 'free' || this.state === 'hurt') && !this.act?.pass && this.z < 30; }
@@ -215,7 +216,7 @@ class Hero extends Actor {
     this.tired = this.name === 'atk4' ? RULES.breath : this.tired - dt; // 마지막 타가 끝난 때부터 센다
     this.dodgeCd -= dt; this.safe -= dt; this.stepT -= dt; this.st += dt; this.bar -= dt; this.byT -= dt;
     this.white = Math.max(0, this.white - dt);
-    this.lag = Math.max(this.hp / RULES.hp, this.lag - dt * 0.35);
+    this.lag = Math.max(this.hp / this.max, this.lag - dt * 0.35);
     if (this.state !== 'out') this.mp = Math.min(RULES.mp, this.mp + dt * 3);
     this.ctl.update(dt, this);
     this.ail(dt);
@@ -316,9 +317,9 @@ class Hero extends Actor {
     this.stopAct(); this.tell = this.grip = null; this.step = 0; this.air = false;
     if (spec.gain === undefined || spec.gain) this.juggle++;
     const k = ice && !(spec.kb < 0) ? Math.max(200, (spec.kb || 0) * 1.4) : spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';
-    this.vx = v.x * k; this.vy = v.y * k;
+    const heft = this.kit.heft || 1, lift = (1 + heft) / 2; this.vx = v.x * k * heft; this.vy = v.y * k * heft; // heft: 무거운 캐릭터는 덜 밀리고 덜 뜬다
     if (k > 0) this.turnTo({ x: -v.x, y: -v.y }); // 때린 쪽을 보며 뒤로 밀린다
-    if (launched) { this.vz = Math.max(spec.launch || 0, this.hp <= 0 ? 170 : 90); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
+    if (launched) { this.vz = Math.max((spec.launch || 0) * lift, this.hp <= 0 ? 170 : 90 * lift); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
     else { this.stun = spec.stun ?? (spec.big ? 0.5 : 0.32); this.to('hurt'); }
     this.ache(spec, from); return true;
   }
@@ -334,10 +335,10 @@ class Hero extends Actor {
 
   // 상대를 움찔하게 하지 않고 체력만 깎는다. 이것만으로는 쓰러지지 않는다
   sting(f, mult, color) {
-    if (f.dead || f.safe > 0) return 0; const n = Math.max(1, Math.round(RULES.atk * (this.human ? 1 : World.level.power) * mult)); f.hp = Math.max(1, f.hp - n); f.bar = Math.max(f.bar, 1.5);
+    if (f.dead || f.safe > 0) return 0; const n = Math.max(1, Math.round(RULES.atk * (this.kit.power || 1) * (this.human ? 1 : World.level.power) * mult)); f.hp = Math.max(1, f.hp - n); f.bar = Math.max(f.bar, 1.5);
     if (f.kit) { f.by = this; f.byT = 5; } if (this.mine) World.record(n); FX.text(n, f.x, f.y, 52 + Math.max(0, f.z), color, 1, 0.6); return n;
   }
-  heal(n) { const was = this.hp; this.hp = Math.min(RULES.hp, this.hp + Math.round(n)); if (this.hp > was) FX.text('+' + (this.hp - was), this.x, this.y, 60 + Math.max(0, this.z), '#7dffb0', 1, 0.8); }
+  heal(n) { const was = this.hp; this.hp = Math.min(this.max, this.hp + Math.round(n)); if (this.hp > was) FX.text('+' + (this.hp - was), this.x, this.y, 60 + Math.max(0, this.z), '#7dffb0', 1, 0.8); }
 
   // 붙잡힘: move(자신, 0~1, 지난 시간)가 자리를 정하고, 다 되면 done(자신)이 놓아준다
   hold(by, dur, move, done) {
@@ -346,7 +347,7 @@ class Hero extends Actor {
     this.stopAct(); this.tell = null; this.air = false; this.vx = this.vy = this.vz = 0; this.by = by; this.byT = 5; this.grip = { by, dur, move, done, t: 0 }; this.to('held'); return true;
   }
   in_held(dt) { this.show('tumble', clamp(0.4 + Math.sin(this.st * 9) * 0.25, 0, 1)); gripped(this, dt); }
-  throwOff(vx, vy, vz) { this.grip = null; this.vx = vx; this.vy = vy; this.vz = vz; this.z = Math.max(1, this.z); this.to('tumble'); }
+  throwOff(vx, vy, vz) { const k = this.kit.heft || 1; this.grip = null; this.vx = vx * k; this.vy = vy * k; this.vz = vz; this.z = Math.max(1, this.z); this.to('tumble'); }
 
   // 묶임: t 초 동안 그 자리에서 움직이지 못한다. 그동안 맞아도 밀려나지 않고, 풀리면 잠깐 맞지 않는다
   tie(by, t) {
@@ -430,7 +431,7 @@ class Hero extends Actor {
   revive() {
     const others = World.heroes.filter((h) => h !== this && !h.dead), room = (s) => Math.min(999, ...others.map((h) => Math.hypot(h.x - s[0], h.y - s[1])));
     const spot = [...Arena.map.spawns].sort((a, b) => room(b) - room(a))[0];
-    Object.assign(this, { x: spot[0], y: spot[1], z: 0, base: Arena.floor(...spot), vx: 0, vy: 0, vz: 0, hp: RULES.hp, lag: 1, mp: Math.max(40, this.mp), juggle: 0, chill: 0, venom: 0, grip: null, by: null, safe: 0, white: 0 });
+    Object.assign(this, { x: spot[0], y: spot[1], z: 0, base: Arena.floor(...spot), vx: 0, vy: 0, vz: 0, hp: this.max, lag: 1, mp: Math.max(40, this.mp), juggle: 0, chill: 0, venom: 0, grip: null, by: null, safe: 0, white: 0 });
     this.turnTo(this.hub()); this.to('drop');
     FX.play('drop', this.x, this.y + 1); FX.play('ring', this.x, this.y + 1, { layer: 'ground' }); FX.light(this.x, this.y, 180, COLOR.moon, 0.6, 0.5); Sound.just();
   }
