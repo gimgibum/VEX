@@ -11,6 +11,7 @@ class Demo {
   update(dt, h) {
     this.mv = { x: 0, y: 0, on: false }; const d = World.dummies[0];
     if (h.act?.steer) { const s = Math.sin(World.time * 2.6); this.mv = { ...Cam.toWorld(s, 0), on: true }; return; } // 움직이며 쓰는 기술
+    if (h.act?.lead) this.mv = { ...h.act.lead(h, d), on: true };
     if (h.more && h.state === 'free' && (!h.act || h.t > h.act.chain)) { if ((this.hold = (this.hold ?? h.more.wait ?? 0.45) - dt) < 0) { this.hold = undefined; this.face(h, d); this.want = h.more.name; } return; } // 이어서 한 번 더 누르는 기술
     if (h.act || h.state !== 'free' || (this.wait -= dt) > 0) return;
     const a = this.list[this.n % this.list.length], first = a !== this.list[(this.n + this.list.length - 1) % this.list.length] && !(/^atk[234]$/.test(a)); this.walk += dt;

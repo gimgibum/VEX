@@ -83,11 +83,11 @@ for (const [who, ramp, list] of [
     orb: { id: 'projectiles/plasma-shot', from: 0, to: 23, step: 2, fps: 20, min: 0.35, turn: [0, 0] },
     muzzle: { id: 'projectiles/muzzle-pistol', from: 0, to: 7, fps: 36, min: 0.3, gain: 1.4, turn: [0, -28] },
     disc: { id: 'projectiles/energy-disc', from: 0, to: 14, step: 2, fps: 24, min: 0.5, own: true },
-    core: { id: 'scifi/energy-core', from: 0, to: 70, step: 5, fps: 14, min: 0.45, own: true },
     emp: { id: 'scifi/emp-blast', from: 6, to: 60, step: 3, fps: 26, min: 0.4, own: true },
     jam: { id: 'lightning/electrified', from: 0, to: 57, step: 4, fps: 18, min: 0.45, own: true },
     charge: { id: 'arcane/arcane-orb', from: 0, to: 69, step: 4, fps: 24, min: 0.4 },
-    boom: { id: 'explosions/plasma-explosion', from: 1, to: 31, step: 2, fps: 28, min: 0.62 } }],
+    boom: { id: 'explosions/plasma-explosion', from: 1, to: 31, step: 2, fps: 28, min: 0.62 },
+    blast: { id: 'explosions/big-explosion', from: 2, to: 26, step: 2, fps: 24, min: 0.45 } }],
   ['alice', ROSE, {
     pop: { id: 'pickups/collect-burst', from: 0, to: 26, step: 2, fps: 30, min: 0.5 },
     circle: { id: 'arcane/rune-circle', from: 0, to: 115, step: 5, fps: 16, min: 0.35 },
@@ -125,6 +125,8 @@ for (const [who, ramp, list] of [
     spine: { id: 'nature/thorns', list: [14, 15, 16, 17, 18, 20, 24, 30, 36, 42, 48, 54, 58, 60, 62, 64], fps: 24, min: 0.4, crop: [101, 132, 0.24], at: 113, own: true },
     splash: { id: 'nature/acid-splash', from: 8, to: 50, step: 3, fps: 26, min: 0.4, own: true },
     soul: { id: 'spawn/soul-rise', from: 12, to: 88, step: 4, fps: 22, min: 0.4 },
+    skull: { id: 'critters/flying-skull', from: 0, to: 66, step: 6, fps: 16, min: 0.42, own: true, opts: { palette: ['#0d2212', '#173c1e', '#205428', '#2f7a2e', '#3f9e36', '#62c440', '#8adf4a', '#d8fa94', '#fdfff2'], bone: ['#10160f', '#2b3526', '#55604a', '#8a9478', '#bcc6a6', '#e6ecd0', '#fdfff2'], hover: 12, floor: false } },
+    blaze: { id: 'fire/meteor', from: 24, to: 46, step: 2, fps: 27, min: 0.42, crop: [-96, 104, 0.72] },
     vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true } }],
 ]) for (const [name, fx] of Object.entries(list)) LIST.push({ name: who + '_' + name, ...(fx.own ? {} : { ramp }), ...fx });
 
