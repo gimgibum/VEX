@@ -1,9 +1,9 @@
 'use strict';
-// 소리 파일 없이 브라우저에서 바로 합성하는 효과음
+// 소리 파일 없이 브라우저에서 바로 합성하는 효과음. 배경 음악은 js/music.js 가 틀고, 크기는 여기서 함께 정한다
 
 const Sound = {
-  DEFAULT: { master: 0.7, sfx: 1 },
-  ctx: null, out: null, sfxBus: null, noise: null, master: 0.7, sfx: 1, muted: false, quiet: false, near: 1, // near: 봇끼리 싸우는 소리는 작게 낸다
+  DEFAULT: { master: 0.7, music: 0.6, sfx: 1 },
+  ctx: null, out: null, sfxBus: null, musicBus: null, noise: null, master: 0.7, music: 0.6, sfx: 1, muted: false, quiet: false, near: 1, // near: 봇끼리 싸우는 소리는 작게 낸다
 
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -13,19 +13,23 @@ const Sound = {
     this.out = this.ctx.createGain();
     this.sfxBus = this.ctx.createGain(); // 효과음은 이 통로를 지나 전체 소리로 모인다
     this.sfxBus.connect(this.out);
+    this.musicBus = this.ctx.createGain(); this.musicBus.connect(this.out);
     this.applyVolume();
     const comp = this.ctx.createDynamicsCompressor();
     this.out.connect(comp).connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    Music.wake();
   },
   applyVolume() {
     if (!this.ctx) return;
     this.out.gain.value = this.muted ? 0 : this.master * 0.5;
     this.sfxBus.gain.value = this.sfx;
+    this.musicBus.gain.setTargetAtTime(document.hidden ? 0 : this.music, this.ctx.currentTime, 0.05); // 다른 탭을 보는 동안에는 음악을 끈다
   },
-  setVolume(v) { Object.assign(this, v); this.applyVolume(); }, // master, sfx: 0~1, muted
+  setVolume(v) { Object.assign(this, v); this.applyVolume(); }, // master, music, sfx: 0~1, muted
+  get loud() { return this.muted || document.hidden ? 0 : this.master * 0.5 * this.music; }, // 통로를 거치지 않고 트는 음악의 크기
   env(vol, dur, at = 0) {
     const t = this.ctx.currentTime + at, g = this.ctx.createGain();
     g.gain.setValueAtTime(vol * this.near, t);
@@ -69,7 +73,7 @@ const Sound = {
   sparkle() { [1568, 2093, 2637].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.2, 0.22, i * 0.05)); },
   ice() { [2200, 2900, 3700].forEach((f, i) => this.tone('triangle', f, f * 0.82, 0.16, 0.16, i * 0.025)); this.hiss(5200, 1500, 0.5, 0.2, 1.6); },
   skate() { this.hiss(3800, 6400, 0.16, 0.16, 3); },
-  cutin() { this.hiss(300, 6000, 1, 0.24, 0.7); this.tone('sawtooth', 110, 620, 0.4, 0.2); this.tone('sine', 120, 34, 1.3, 0.5, 0.2); this.hiss(1400, 120, 1, 0.4, 0.5, 0.2); this.hiss(900, 7000, 0.7, 0.2, 0.9, 1.06); }, // 궁극기 컷인
+  cutin() { Music.duck(1.2); this.hiss(300, 6000, 1, 0.24, 0.7); this.tone('sawtooth', 110, 620, 0.4, 0.2); this.tone('sine', 120, 34, 1.3, 0.5, 0.2); this.hiss(1400, 120, 1, 0.4, 0.5, 0.2); this.hiss(900, 7000, 0.7, 0.2, 0.9, 1.06); }, // 궁극기 컷인
   shout(big) { this.hiss(big ? 1800 : 2600, 300, big ? 0.9 : 0.4, 0.07, 0.8); this.tone('square', big ? 190 : 260, 60, big ? 0.4 : 0.18, 0.08); },
   crackle() { this.hiss(6200, 900, 0.8, 0.28, 1); this.tone('square', 1900, 300, 0.12, 0.14); },
   whip() { this.hiss(700, 5200, 0.5, 0.1, 1.6); this.hiss(7000, 1800, 1, 0.07, 0.8, 0.1); this.tone('square', 1500, 180, 0.2, 0.06, 0.1); },

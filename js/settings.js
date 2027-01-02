@@ -9,14 +9,14 @@ const Settings = {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(this.STORE)) || {}; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
     const vol = (v, d) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
-    Sound.setVolume({ master: vol(s.master, Sound.DEFAULT.master), sfx: vol(s.sfx, Sound.DEFAULT.sfx), muted: s.muted === true });
+    Sound.setVolume({ master: vol(s.master, Sound.DEFAULT.master), music: vol(s.music, Sound.DEFAULT.music), sfx: vol(s.sfx, Sound.DEFAULT.sfx), muted: s.muted === true });
     const keys = s.keys || {};
     if (!keys.run && keys.dodge === 'ShiftLeft') delete keys.dodge; // 회피가 Shift 였을 때 저장된 설정
     Keys.restore(keys);
   },
   save() {
-    const { master, sfx, muted } = Sound;
-    try { localStorage.setItem(this.STORE, JSON.stringify({ master, sfx, muted, keys: Object.fromEntries(Keys.bound) })); } catch { /* 저장하지 못해도 이번 판에는 적용된다 */ }
+    const { master, music, sfx, muted } = Sound;
+    try { localStorage.setItem(this.STORE, JSON.stringify({ master, music, sfx, muted, keys: Object.fromEntries(Keys.bound) })); } catch { /* 저장하지 못해도 이번 판에는 적용된다 */ }
   },
 
   get open() { return this.box.open; },
@@ -51,7 +51,7 @@ const Settings = {
 
   // 화면에 보이는 값과 키 이름을 지금 설정에 맞춘다.
   refresh() {
-    for (const k of ['master', 'sfx']) {
+    for (const k of ['master', 'music', 'sfx']) {
       const v = Math.round(Sound[k] * 100);
       const el = document.getElementById('vol-' + k);
       el.value = v; el.style.setProperty('--v', v + '%');
@@ -84,10 +84,10 @@ const Settings = {
       row.append(label, b);
       return row;
     }));
-    for (const k of ['master', 'sfx']) {
+    for (const k of ['master', 'music', 'sfx']) {
       const el = document.getElementById('vol-' + k);
       el.addEventListener('input', () => { Sound.setVolume({ [k]: el.value / 100, muted: false }); this.refresh(); });
-      el.addEventListener('change', () => { Sound.unlock(); Sound.hit(false); this.save(); }); // 바꾼 크기를 바로 들려준다
+      el.addEventListener('change', () => { Sound.unlock(); if (k !== 'music') Sound.hit(false); this.save(); }); // 바꾼 크기를 바로 들려준다. 음악은 이미 나오고 있다
     }
     document.getElementById('muted').addEventListener('change', (e) => { Sound.setVolume({ muted: e.target.checked }); this.save(); });
     document.getElementById('defaults').addEventListener('click', () => {
