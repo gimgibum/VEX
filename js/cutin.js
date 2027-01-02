@@ -1,5 +1,5 @@
 'use strict';
-/* 궁극기 컷인: 궁극기를 쓰면 캐릭터와 외치는 말이 화면 가득 뜬다. 조종하는 사람의 화면에만 나오고, 봇이 쓸 때는 나오지 않는다.
+/* 궁극기 컷인: 궁극기를 쓰면 화면 가운데를 지나는 띠에 캐릭터와 외치는 말이 뜨고, 그 뒤의 게임 화면은 흐려진다. 조종하는 사람의 화면에만 나오고, 봇이 쓸 때는 나오지 않는다.
    그림은 assets/cutin/이름.webp (배경이 투명한 그림), 외치는 말은 js/char_*.js 의 shout (| 에서 줄을 바꾼다), 색은 cutTone [깊은 색, 본래 색, 밝은 색, 곁들이는 색].
    게임의 도트 화면과 따로, 기기의 본래 해상도로 그리는 캔버스 둘을 쓴다: #beam 은 WebGL 로 그리는 빛줄기, #cut 은 그 위의 캐릭터와 글자. 떠 있는 동안은 싸움이 멈춘다.
    온라인 대전에서는 남의 화면까지 멈출 수 없으므로, 화면 위쪽을 지나는 가는 띠(slim)로 짧게 뜨고 싸움은 그대로 이어진다. */
@@ -35,11 +35,11 @@ const Cutin = {
     const cw = innerWidth, ch = innerHeight, { slim } = this, key = [kit.id, cw, ch, devicePixelRatio, slim].join(); if (this.made?.key === key || !kit.cut) return;
     const r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (cw * ch))), W = Math.round(cw * r), H = Math.round(ch * r), flat = W > H, wide = flat && !slim, tone = kit.cutTone;
     this.size(W, H);
-    // 빛줄기가 지나는 띠: 가로 화면은 전부, 세로 화면은 가운데, 온라인 대전은 위쪽의 가는 띠
-    const slope = wide ? 0.17 : slim && flat ? 0.05 : slim ? 0.1 : 0.13, cy = wide ? H / 2 : H * (slim ? 0.235 : 0.44), half = wide ? H / 2 + (W / 2) * slope + 20 : Math.min(H * (slim ? 0.135 : 0.36), W * (slim ? 0.3 : 0.66)), unit = wide ? H : half * 2;
-    const at = this.FACE[kit.id] || { x: 0.5, y: 0.45 }, tall = unit * (at.size || 1) * (wide ? 1 : slim ? 1.7 : 0.92), k = tall / kit.cut.height, iw = Math.ceil(kit.cut.width * k), ih = Math.ceil(tall);
-    const fx = wide ? W * 0.665 : slim ? W * (flat ? 0.6 : 0.68) : W * 0.56, x = fx - iw * at.x, low = wide ? H * 1.015 : cy + half * 0.87, y = at.top && wide ? -H * 0.012 : slim ? cy + half * 0.1 - ih * at.y : low - ih, head = { x: fx, y: y + ih * at.y };
-    this.made = { key, W, H, r, wide, slim, tone, slope, cy, half, unit, x, y, iw, ih, head, ...this.cast(kit.cut, iw, ih, unit, tone), ...this.words(kit, tone, W, H, { wide, slim, flat, slope, cy, half }), ray: this.ray(unit, tone) };
+    // 빛줄기가 지나는 띠: 화면 높이의 절반쯤 되는 가운데, 온라인 대전은 위쪽의 가는 띠
+    const slope = wide ? 0.1 : slim && flat ? 0.05 : slim ? 0.1 : 0.13, cy = H * (wide ? 0.48 : slim ? 0.235 : 0.44), half = wide ? Math.min(H * 0.22, W * 0.17) : Math.min(H * (slim ? 0.135 : 0.24), W * (slim ? 0.3 : 0.46)), unit = half * 2;
+    const at = this.FACE[kit.id] || { x: 0.5, y: 0.45 }, tall = unit * (at.size || 1) * (slim ? 1.7 : wide ? 1.6 : 1.36), k = tall / kit.cut.height, iw = Math.ceil(kit.cut.width * k), ih = Math.ceil(tall);
+    const fx = W * (wide ? 0.64 : flat ? 0.6 : slim ? 0.68 : 0.62), x = fx - iw * at.x, y = cy + half * (slim ? 0.1 : wide ? 0 : -0.16) - (fx - W / 2) * (slim ? 0 : slope) - ih * at.y, head = { x: fx, y: y + ih * at.y };
+    this.made = { key, W, H, r, wide, slim, rim: 1, veil: 0, pop: at.top || slim ? 0 : unit * 0.5, tone, slope, cy, half, unit, x, y, iw, ih, head, ...this.cast(kit.cut, iw, ih, unit, tone), ...this.words(kit, tone, W, H, { wide, slim, flat, slope, cy, half }), ray: this.ray(unit, tone) };
     this.beams(0, 0, 0); this.paint(kit, 0.3); this.g.clearRect(0, 0, W, H); // 처음 뜰 때 끊기지 않게 한 번 그려 둔다
   },
   // 캐릭터: 쓸 크기로 줄인 그림, 둘레에 번지는 빛, 지나간 자리에 남는 그림자
@@ -63,8 +63,8 @@ const Cutin = {
   // 외치는 말을 한 글자씩 붓으로 쓴 것처럼 굽고 자리를 정한다
   words(kit, tone, W, H, { wide, slim, flat, slope, cy, half }) {
     const font = getComputedStyle(document.body).fontFamily, rows = kit.shout.split('|'), unit = (c) => (c === ' ' ? 0.36 : /[!?,.]/.test(c) ? 0.46 : 0.93), long = Math.max(...rows.map((l, i) => [...l].reduce((s, c) => s + unit(c), 0.4) + (i ? 0.6 : 0)));
-    const size = Math.round(Math.min(wide ? H * 0.17 : half * (slim ? 0.52 : 0.36), (W * (wide ? 0.56 : slim ? (flat ? 0.4 : 0.56) : 0.9)) / long)), chars = []; let at = 0.24;
-    const left = wide ? W * 0.045 : slim ? Math.max(W * 0.03, W * (flat ? 0.46 : 0.6) - long * size) : (W - long * size) / 2, top = slim ? cy + half * 0.34 - (rows.length - 1) * size * 0.55 : wide ? H * 0.875 - (rows.length - 1) * size * 1.1 + size * 0.1 : cy + half * 0.97 - (rows.length - 1) * size * 1.1; // 글자 가운데의 높이
+    const size = Math.round(Math.min(half * (slim ? 0.52 : wide ? 0.46 : 0.35), (W * (wide ? 0.44 : slim ? (flat ? 0.4 : 0.56) : 0.9)) / long)), chars = []; let at = 0.24;
+    const left = wide ? W * 0.1 : slim ? Math.max(W * 0.03, W * (flat ? 0.46 : 0.6) - long * size) : (W - long * size) / 2, top = slim ? cy + half * 0.34 - (rows.length - 1) * size * 0.55 : cy + half * (wide ? 0.84 : 1.02) + (W / 2 - left) * slope * 0.7 - (rows.length - 1) * size * 1.1; // 글자 가운데의 높이
     rows.forEach((l, i) => {
       let x = left + (i ? size * 0.6 : 0); const y = top + i * size * 1.1;
       [...l].forEach((c, n) => { const big = n === 0, s = Math.round(size * (big ? 1.26 : 0.95 + ((n * 7) % 3) * 0.05)), w = unit(c) * size * (big ? 1.2 : 1); if (c !== ' ') { chars.push({ img: this.glyph(c, s, tone, n + i * 9, font), x: x + w / 2, y: y - (x - left + w / 2) * slope * 0.62, at, big }); at += 0.026; } x += w; });
@@ -141,34 +141,43 @@ const Cutin = {
   },
   beams(t, open, out, m = this.made) {
     const { gl } = this; if (!gl) return; const u = gl.at, L = Math.hypot(1, m.slope), c = (n, v) => gl.uniform3f(u[n], ...rgb(v).map((q) => (q / 255) ** 1.6));
-    gl.viewport(0, 0, m.W, m.H); gl.uniform2f(u.size, m.W, m.H); gl.uniform2f(u.mid, m.cx ?? m.W / 2, m.H - m.cy); gl.uniform2f(u.face, m.head.x, m.H - m.head.y); gl.uniform4f(u.view, t + out * 0.12, open, m.half, m.unit); gl.uniform2f(u.dir, 1 / L, m.slope / L); gl.uniform2f(u.back, m.wide ? 0 : 1, m.wide || m.slim ? 0 : 1);
+    gl.viewport(0, 0, m.W, m.H); gl.uniform2f(u.size, m.W, m.H); gl.uniform2f(u.mid, m.cx ?? m.W / 2, m.H - m.cy); gl.uniform2f(u.face, m.head.x, m.H - m.head.y); gl.uniform4f(u.view, t + out * 0.12, open, m.half, m.unit); gl.uniform2f(u.dir, 1 / L, m.slope / L); gl.uniform2f(u.back, m.rim ?? (m.wide ? 0 : 1), m.veil ?? (m.wide ? 0 : 1));
     m.tone.forEach((v, i) => c(['deep', 'tone', 'lite', 'side'][i], v)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
 
   draw() {
-    const q = this.on; if (!q) return; this.ready(q.kit);
+    const q = this.on; if (!q) return; const { g } = View; if (!this.slim) q.blur ||= this.blur(); this.ready(q.kit);
     const t = q.t, out = clamp((t - this.LEN + 0.17) / 0.17, 0, 1), open = easeOut(clamp(t / 0.1, 0, 1)) * (1 - out ** 2);
+    if (q.blur) { const k = 1.02 + t * 0.012, { w, h } = View; g.save(); g.globalAlpha = Math.min(1, open); g.imageSmoothingEnabled = true; g.drawImage(q.blur, (w - w * k) / 2, (h - h * k) / 2, w * k, h * k); g.globalAlpha *= 0.3; g.fillStyle = '#0b0812'; g.fillRect(0, 0, w, h); g.restore(); }
     this.beams(t, open, out); this.paint(q.kit, t, open, out, q.shake);
+  },
+  // 지금 게임 화면을 흐리게 만든 그림. 작게 줄였다가 차례로 키우면 부드럽게 번진다. 싸움이 멈춰 있으므로 한 번만 만든다
+  blur() {
+    const W = View.canvas.width, H = View.canvas.height, size = (n) => [Math.max(2, Math.round(W / n)), Math.max(2, Math.round(H / n))]; const soft = (n) => { const [c, g] = makeCanvas(...size(n)); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return [c, g]; }; let [from, g] = soft(3);
+    for (const c of [GL.gl && GL.canvas, View.canvas]) if (c) g.drawImage(c, 0, 0, from.width, from.height);
+    for (const n of [6, 12, 20, 12, 6, 3]) { const [c, q] = soft(n); q.drawImage(from, 0, 0, c.width, c.height); from = c; }
+    return from;
   },
   paint(kit, t, open = 1, out = 0, shake = 0) {
     const { g, made: m } = this, { W, H, r, wide, tone, slope, cy, half, unit, face, halo, pad, shade, white, chars, tag, ray } = m, T = half * open;
     const jx = shake ? rand(-shake, shake) * r : 0, jy = shake ? rand(-shake, shake) * r : 0;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); if (open < 0.01) return;
-    g.save(); g.beginPath(); for (const [x, s] of [[0, -1], [W, -1], [W, 1], [0, 1]]) g.lineTo(x, cy - (x - W / 2) * slope + T * s); g.closePath(); g.clip(); // 빛줄기를 따라 열리고 닫히는 창
+    const slit = (pop) => { g.restore(); g.save(); g.beginPath(); for (const [x, s] of [[0, -1], [W, -1], [W, 1], [0, 1]]) g.lineTo(x, cy - (x - W / 2) * slope + T * s - (s < 0 ? pop * open : 0)); g.closePath(); g.clip(); }; // 빛줄기를 따라 열리고 닫히는 창. pop 만큼 위로 넘칠 수 있다
+    g.save(); slit(0);
     if (!this.gl) { const q = g.createLinearGradient(0, cy - half, W * 0.3, cy + half); q.addColorStop(0, tone[0]); q.addColorStop(0.5, tone[1]); q.addColorStop(1, tone[0]); g.fillStyle = q; g.fillRect(0, 0, W, H); }
     const streak = (i, n, band, alpha) => { const a = Math.abs(Math.sin(i * 12.9898 + n) * 43758.5453) % 1, b = Math.abs(Math.sin(i * 78.233 + n) * 12543.123) % 1, x = ((a + t * (1.5 + b * 1.3)) % 1) * (W + ray.width * 2) - ray.width * 1.5, y = cy - (x + ray.width / 2 - W / 2) * slope + band(b) * unit, s = 0.6 + a * 0.9; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha; g.translate(x + ray.width / 2, y); g.rotate(-Math.atan(slope)); g.scale(1, s); g.drawImage(ray, -ray.width / 2, -ray.height / 2); g.restore(); };
     if (!this.gl) for (let i = 0; i < 14; i++) streak(i, 1, (b) => b - 0.5, 0.8);
     // 캐릭터: 왼쪽 아래에서 튀어나와 천천히 밀려간다
     const into = 1 - easeOut(clamp((t - 0.05) / 0.2, 0, 1)), go = -into * unit * 0.62 + t * unit * 0.022 + out ** 2 * unit * 0.5, z = 1 + t * 0.022, w = m.iw * z, h = m.ih * z;
     const x = m.head.x - (m.head.x - m.x) * z + go + jx, y = m.head.y - (m.head.y - m.y) * z - go * slope + jy, put = (img, d, a) => { g.globalAlpha = a; g.drawImage(img, x - d, y + d * slope, w, h); };
-    if (t > 0.05) {
+    slit(m.pop); if (t > 0.05) {
       g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.85; g.drawImage(halo, x - pad * z, y - pad * z, halo.width * z, halo.height * z);
       const far = unit * (0.035 + into * 0.16); put(shade, far * 2, 0.3); put(shade, far, 0.5); g.globalCompositeOperation = 'source-over'; put(t < 0.13 ? white : face, 0, 1);
       if (t >= 0.13 && t < 0.3) { g.globalCompositeOperation = 'lighter'; put(white, 0, 0.9 * (1 - (t - 0.13) / 0.17) ** 2); }
     }
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    slit(0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // 글자가 잘 읽히게 아래를 짙게 깔고, 그 위로 빛줄기가 스친다
-    { const q = g.createLinearGradient(0, cy, 0, wide ? H : cy + half * 1.1), d = tone[0]; q.addColorStop(0, d + '00'); q.addColorStop(0.55, d + '66'); q.addColorStop(1, d + 'f0'); g.fillStyle = q; g.fillRect(0, cy, W, H - cy); }
+    { const q = g.createLinearGradient(0, cy, 0, cy + half * 1.1), d = tone[0]; q.addColorStop(0, d + '00'); q.addColorStop(0.55, d + '66'); q.addColorStop(1, d + 'f0'); g.fillStyle = q; g.fillRect(0, cy, W, H - cy); }
     for (let i = 0; i < 6; i++) streak(i, 7, (b) => 0.27 + b * 0.3, 0.75);
     for (let i = 0; i < 2; i++) streak(i, 31, (b) => -0.5 + b * 0.12, 0.6);
     g.restore();
@@ -178,7 +187,6 @@ const Cutin = {
       const p = (t - c.at) / 0.07; if (p < 0) continue; const s = p < 1 ? lerp(2.2, 1, p * p) : 1 + 0.06 * Math.max(0, 1 - (p - 1) * 0.5), S = c.img.width * s, a = (p < 1 ? 0.35 + p * 0.65 : 1) * (1 - out ** 2), X = c.x - S / 2 + (p < 2 ? jx : 0) + out * unit * 0.45, Y = c.y - S / 2 - out * unit * 0.45 * slope + (p < 2 ? jy : 0);
       g.globalAlpha = a; g.drawImage(c.img, X, Y, S, S); if (p >= 1 && p < 3.4) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * (1 - (p - 1) / 2.4) * 0.8; g.drawImage(c.img, X, Y, S, S); g.globalCompositeOperation = 'source-over'; }
     }
-    if (t < 0.07) { g.globalAlpha = 0.9 * (1 - t / 0.07); g.fillStyle = '#ffffff'; if (wide) g.fillRect(0, 0, W, H); }
     g.globalAlpha = 1;
   },
 };

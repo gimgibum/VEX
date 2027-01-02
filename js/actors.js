@@ -170,8 +170,9 @@ class Hero extends Actor {
 
   tryActions() {
     const { ctl } = this, a = this.act, isAtk = a && this.name.startsWith('atk');
-    if (this.air) { // 공중에서는 공격 한 번만
-      if (!a && !this.airUsed && this.tired <= 0 && ctl.take('attack', 0.2)) { this.airUsed = true; this.turnTo(ctl.aim(this, true)); this.start('airAtk'); }
+    if (this.air) { // 공중에서는 공격 한 번과 회피. 회피에 이어 공격할 수도, 공격하다 회피할 수도 있다
+      if (this.dodgeCd <= 0 && (!a || this.name === 'airAtk') && ctl.take('dodge')) { this.slip(); return; }
+      if ((!a || (this.name === 'dodge' && this.t > a.chain)) && !this.airUsed && this.tired <= 0 && ctl.take('attack', 0.2)) { this.airUsed = true; this.turnTo(ctl.aim(this, true)); this.start('airAtk'); }
       return;
     }
     if ((!a || this.t > a.chain) && ctl.take('jump')) {
@@ -179,15 +180,7 @@ class Hero extends Actor {
       FX.dust(this.x, this.y, 2); Sound.jump();
       return;
     }
-    if (this.dodgeCd <= 0 && (!a || isAtk || (this.name !== 'dodge' && this.t > a.chain)) && ctl.take('dodge')) {
-      this.turnTo(ctl.facing);
-      const { x, y } = ctl.mv.on ? ctl.mv : this.look, l = Math.hypot(x, y) || 1;
-      this.start('dodge');
-      this.vx = (x / l) * 520; this.vy = (y / l) * 520; this.dodgeCd = RULES.dodge; this.safe = 0.26; this.ghostT = 0;
-      FX.play(this.kit.dash, this.x, this.y, { layer: 'under' }); FX.dust(this.x, this.y, 2);
-      Sound.dodge();
-      return;
-    }
+    if (this.dodgeCd <= 0 && (!a || isAtk || (this.name !== 'dodge' && this.t > a.chain)) && ctl.take('dodge')) { this.slip(); return; }
     for (const s of SKILL_KEYS) {
       if (!(!a || isAtk || this.t > a.chain) || !ctl.take(s)) continue;
       const def = this.kit.skills[s], more = this.more?.name === s ? this.more : null; if (!def) continue;
@@ -203,6 +196,17 @@ class Hero extends Actor {
       this.step = (isAtk || this.stepT > 0) && this.step < 4 ? this.step + 1 : 1;
       this.start('atk' + this.step);
     }
+  }
+
+  // 회피. 공중에서는 잠깐 떠 있는 채로 더 멀리 나아간다
+  slip() {
+    const { ctl } = this; this.turnTo(ctl.facing);
+    const { x, y } = ctl.mv.on ? ctl.mv : this.look, l = Math.hypot(x, y) || 1;
+    this.start('dodge');
+    this.vx = (x / l) * 520; this.vy = (y / l) * 520; this.dodgeCd = RULES.dodge; this.safe = 0.26; this.ghostT = 0;
+    if (this.air) this.vz = Math.max(0, this.vz) * 0.7; else FX.dust(this.x, this.y, 2);
+    FX.play(this.kit.dash, this.x, this.y, { layer: 'under', up: this.air ? this.z : 0 });
+    Sound.dodge();
   }
 
   update(dt) {
@@ -245,7 +249,7 @@ class Hero extends Actor {
     if (this.air) this.fly(dt);
     if (this.state !== 'free') return;
     if (this.act) this.runAction(dt); else if (this.tell) this.windUp(dt); else this.locomotion(dt);
-    this.slide(dt, this.act || this.tell ? 9 : 0);
+    this.slide(dt, this.air && this.name === 'dodge' ? 4.5 : this.act || this.tell ? 9 : 0);
   }
 
   runAction(dt) {
@@ -273,7 +277,7 @@ class Hero extends Actor {
 
   // 점프: 올라갔다가 내려오고, 닿으면 먼지를 일으킨다. 바닥이 없으면 그대로 떨어진다.
   fly(dt) {
-    this.vz -= 900 * Arena.pull * dt; this.z += this.vz * dt;
+    const hang = this.name === 'dodge' && this.t < 0.2; if (!hang) this.vz -= 900 * Arena.pull * dt; this.z += this.vz * (hang ? 0.3 : 1) * dt; // 공중에서 회피하는 동안은 떨어지지 않는다
     if (this.z > 0) return;
     this.air = false; if (this.name === 'airAtk') this.stopAct();
     if (Arena.edge(this.x, this.y) < -3) { this.fallOff(); return; }

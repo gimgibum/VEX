@@ -43,12 +43,19 @@ const Title = {
     const s = Math.round(unit * 0.5), font = `900 ${s}px ${getComputedStyle(document.body).fontFamily}`, [, q] = makeCanvas(4, 4); q.font = font; const text = kit.name.toUpperCase(), w = Math.ceil(q.measureText(text).width + s * 0.5), [name, g] = makeCanvas(w, Math.ceil(s * 1.2));
     g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.fillStyle = tone[2] + '38'; g.fillText(text, s * 0.2, s * 0.62); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.5, s * 0.012); g.strokeText(text, s * 0.2, s * 0.62); return { name };
   },
-  // 로고와 그 뒤로 번지는 빛
+  // 로고와 그 둘레의 네온. 로고는 그대로 두고, 테두리 바깥을 따라가는 빛나는 관과 거기서 번지는 빛만 캐릭터의 색으로 더한다
   logo({ W, H, wide, tone }) {
-    const L = Art.logo, room = wide ? Math.min(W * 0.46, H * 0.95) : W * 0.86, k = Math.max(1, Math.floor((room / L.width) * 2) / 2), w = Math.round(L.width * k), h = Math.round(L.height * k), pad = Math.round(h * 0.5), [sign, g] = makeCanvas(w + pad * 2, h + pad * 2), solid = silhouette(L, tone[1]), far = w * 3;
-    g.imageSmoothingEnabled = false; for (const [blur, color] of [[0.42, tone[1]], [0.16, tone[1]], [0.05, tone[2]]]) { g.shadowColor = color; g.shadowBlur = h * blur; g.shadowOffsetX = far; g.drawImage(solid, pad - far, pad, w, h); }
-    g.shadowColor = 'transparent'; g.drawImage(L, pad, pad, w, h);
-    return { sign, pad, lw: w, lh: h, lx: wide ? Math.max(W * 0.045, W * 0.27 - w / 2) : (W - w) / 2, ly: wide ? H * 0.4 - h / 2 : H * 0.055 };
+    const L = Art.logo, w = Math.round(wide ? Math.min(W * 0.44, H * 1.05) : W * 0.86), h = Math.round((w * L.height) / L.width), pad = Math.round(h * 0.75), fit = () => { const [c, g] = makeCanvas(w + pad * 2, h + pad * 2); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; return [c, g]; };
+    if (this.tube?.w !== w) { // 관의 모양: 로고를 조금 부풀린 것에서 덜 부풀린 것을 뺀다
+      const [flat, f] = fit(), grow = (g, r) => { for (let i = 0; i < 40; i++) g.drawImage(flat, Math.cos((i / 40) * TAU) * r, Math.sin((i / 40) * TAU) * r); }, [line, a] = fit(), [core, b] = fit(), [cut, c] = fit(); f.drawImage(L, pad, pad, w, h);
+      grow(a, h * 0.056); grow(c, h * 0.02); a.globalCompositeOperation = 'destination-out'; a.drawImage(cut, 0, 0); // 색이 있는 관
+      const [thin, e] = fit(); grow(b, h * 0.046); grow(e, h * 0.03); b.globalCompositeOperation = 'destination-out'; b.drawImage(thin, 0, 0); // 하얗게 타는 심
+      this.tube = { w, flat, line, core };
+    }
+    const { flat, line, core } = this.tube, [neon, g] = fit(), [sign, q] = fit(), far = (w + pad * 2) * 2, glow = (img, blur, color, n = 1) => { g.shadowColor = color; g.shadowBlur = h * blur; g.shadowOffsetX = far; for (let i = 0; i < n; i++) g.drawImage(img, -far, 0); g.shadowColor = 'transparent'; };
+    glow(flat, 0.7, tone[1], 2); glow(line, 0.34, tone[1], 2); glow(line, 0.12, tone[1], 2); g.drawImage(silhouette(line, tone[1]), 0, 0); glow(core, 0.05, tone[2], 2); g.drawImage(silhouette(core, '#ffffff'), 0, 0);
+    q.drawImage(L, pad, pad, w, h);
+    return { neon, sign, pad, lw: w, lh: h, lx: wide ? Math.max(W * 0.05, W * 0.27 - w / 2) : (W - w) / 2, ly: wide ? H * 0.4 - h / 2 : H * 0.085 };
   },
   // 아래에 늘어놓는 여덟 얼굴. [어두운 그림, 밝은 그림]
   faces({ W, H, wide, lw, lx }) {
@@ -96,8 +103,8 @@ const Title = {
       if (t >= 0.16 && t < 0.42) { g.globalCompositeOperation = 'lighter'; put(white, 0, 0.9 * (1 - (t - 0.16) / 0.26) ** 2); g.globalCompositeOperation = 'source-over'; }
     }
     g.globalAlpha = 1; if (!wide) { const c = g.createLinearGradient(0, H * 0.56, 0, H * 0.75); c.addColorStop(0, '#0b081200'); c.addColorStop(1, '#0b0812f0'); g.fillStyle = c; g.fillRect(0, H * 0.56, W, H * 0.44); }
-    // 로고: 빛이 숨 쉬듯 밝아진다
-    g.imageSmoothingEnabled = false; g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16 + 0.16 * Math.sin(t * 2.4) + 0.6 * (1 - lit); g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'source-over';
+    // 로고: 캐릭터가 바뀌면 네온이 한 번 깜박이고 켜져서 숨 쉬듯 밝아진다
+    const nx = Math.round(m.lx - m.pad), ny = Math.round(m.ly - m.pad), on = t < 0.08 ? 0.15 : t < 0.14 ? 0.9 : t < 0.24 ? 0.3 : clamp(0.6 + (t - 0.24) * 2, 0, 1); g.globalAlpha = on; g.drawImage(m.neon, nx, ny); g.globalCompositeOperation = 'lighter'; g.globalAlpha = on * (0.2 + 0.14 * Math.sin(t * 2.4)); g.drawImage(m.neon, nx, ny); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(m.sign, nx, ny);
     // 얼굴 여덟: 지금 나온 캐릭터가 밝다
     for (const [i, f] of m.faces.entries()) {
       const here = i === this.shown; f.on += ((here ? 1 : i === this.hot ? 0.45 : 0) - f.on) * (1 - Math.exp(-dt * 12)); const up = f.on * f.h * 0.1, sx = Math.round(f.x), sy = Math.round(f.y - up);
