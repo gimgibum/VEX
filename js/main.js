@@ -213,6 +213,7 @@ function render() {
   for (const o of all) if (!behind.includes(o)) add(o.x, o.y, (c) => o.draw(c), 0, o.cover);
   if (!menu) for (const s of World.shots) add(s.x, s.y, (c) => s.draw(c), 0, Arena.covers(s.x, s.y));
   for (const s of FX.sprites) if (s.layer instanceof Actor) add(s.layer.x, s.layer.y, (c) => FX.drawSprite(c, s), 0.5, Arena.blocks.length && !s.follow ? Arena.covers(s.layer.x, s.layer.y, 90) : s.layer.cover, [420, 380]);
+  for (const o of new Set(FX.brushes.map((b) => b.layer))) if (o instanceof Actor) add(o.x, o.y, (c) => FX.drawBrushes(c, o), 0.5, o.cover, [420, 380]);
   const fire = Art.fx.flame.faces.S;
   for (const f of Arena.map.flames || []) add(f.x, f.y, () => { const p = Cam.raw(f.x, f.y, f.z), c = fire[((t / Art.fx.flame.dur + f.seed) % 1 * fire.length) | 0]; drawPart(g, c, snap(p.x), snap(p.y)); });
   items.sort((a, b) => b.d - a.d); // 먼 것부터

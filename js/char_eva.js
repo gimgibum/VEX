@@ -1,51 +1,77 @@
 'use strict';
-// Eva: 마력 채찍으로 붙잡아 내던지고 생명력을 빨아들이는 술사. 채찍과 사슬은 게임에서 도트로 그리고, 나머지 이펙트는 pixelfx.io 것이다. 기술 이름과 수치는 임시다.
+// Eva: 허공의 균열에서 뻗는 사슬로 붙잡아 내던지고 생명력을 빨아들이는 술사. 사슬은 게임에서 도트로 그리고, 나머지 이펙트는 pixelfx.io 것이다. 기술 이름과 수치는 임시다.
 
 const EVA_COLORS = ['#dcc8ff', '#a274ff', '#ffffff', '#6d3cea'];
-// 방향과 그림마다 채찍을 쥔 손의 자리: [앞으로(왼쪽을 볼 때는 뒤집는다), 위로]. 적지 않은 그림은 허리 앞으로 본다
-const HANDS = {
-  0: { basic3: [7, 23], basic4: [11, 22], basic5: [4, 19], skill10: [13, 21], skill11: [13, 21], skill12: [10, 25], skill13: [12, 37], skill14: [18, 24], skill15: [4, 14], skill31: [11, 21], skill32: [8, 33], skill33: [11, 44], skill34: [15, 41], skill35: [11, 37], ult4: [11, 27], ult5: [10, 26] },
-  1: { basic3: [13, 22], basic4: [9, 23], basic5: [6, 14], skill10: [9, 21], skill11: [9, 16], skill12: [12, 25], skill13: [10, 31], skill14: [12, 23], skill15: [13, 10], skill31: [9, 24], skill32: [7, 35], skill33: [9, 42], skill34: [7, 37], skill35: [5, 31], ult4: [6, 24], ult5: [5, 24] },
-  2: { basic3: [6, 23], basic4: [11, 20], basic5: [6, 23], skill10: [-8, 15], skill11: [-15, 13], skill12: [-15, 20], skill13: [-19, 29], skill14: [-4, 22], skill15: [-13, 18], skill31: [10, 26], skill32: [10, 41], skill33: [8, 41], skill34: [-14, 33], skill35: [13, 25], ult4: [13, 27], ult5: [11, 26] },
-  6: { basic3: [13, 32], basic4: [12, 30], basic5: [16, 29], skill10: [9, 14], skill11: [13, 22], skill12: [13, 27], skill13: [16, 31], skill14: [11, 33], skill15: [12, 18], skill31: [7, 33], skill32: [8, 42], skill33: [8, 45], skill34: [10, 40], skill35: [9, 36], ult4: [13, 27], ult5: [13, 31] },
-  7: { basic3: [11, 30], basic4: [11, 28], basic5: [11, 28], skill10: [9, 20], skill11: [11, 22], skill12: [10, 28], skill13: [12, 35], skill14: [17, 34], skill15: [14, 12], skill31: [10, 28], skill32: [7, 36], skill33: [12, 49], skill34: [15, 40], skill35: [11, 41], ult4: [9, 26], ult5: [8, 26] },
+// 사슬이 나오는 균열의 화면 자리. 손에 붙지 않도록 몸에서 한 걸음 떨어진 허공에 열고, 위아래를 볼 때는 몸을 가리지 않게 옆으로 비켜 둔다
+const gateOf = (p, v = p.look, far = 30) => {
+  const w = Cam.toView(v), c = Cam.raw(p.x + v.x * far, p.y + v.y * far, Arena.floor(p.x, p.y) + p.z + 25);
+  return [c.x + (w.x < -0.2 ? -1 : 1) * (1 - Math.abs(w.x)) * (w.y < 0 ? 24 : 18), c.y];
 };
-const handOf = (p) => { // 채찍을 쥔 손의 화면 자리
-  const c = Cam.project(p.x, p.y, p.z), v = Cam.toView(p.look), [, anim, d, n] = /^(\D+\d?)(\d)(\d)$/.exec(p.pose || '') || [], left = d > 2 && d < 6, at = HANDS[left ? (12 - d) % 8 : d]?.[anim + n], b = p.bend || { lean: 0, x: 0, up: 0 };
-  return at ? [c.x + (left ? -at[0] : at[0]) + b.x + (b.lean * at[1]) / 50, c.y - at[1] - b.up] : [c.x + v.x * 9, c.y - 25 + v.y * 4];
-};
-// 굵다가 끝으로 갈수록 가늘어지는 채찍. pts: 손에서 끝까지의 화면 점 [x, y], k: 밝기(1 이면 또렷하게, 작으면 잔상)
-function drawWhip(g, pts, k = 1, thick = 6) {
-  const n = pts.length - 1, at = (w, lo = 0) => pts.map(([x, y], i) => [x, y, Math.max(lo, w * (1 - i / n) ** 0.8)]);
-  if (k < 1) { g.globalAlpha = k; dotPath(g, at(thick, 1), '#6d3cea', 1); g.globalAlpha = 1; return; }
-  g.globalAlpha = 0.4; dotPath(g, at(thick, 1), '#6d3cea', 6); g.globalAlpha = 1;
-  dotPath(g, at(thick, 1), '#150b34', 2); dotPath(g, at(thick, 1), '#7d48f0', 0); dotPath(g, at(thick * 0.55, 1).map(([x, y, w]) => [x, y - 1, w]), '#dcc8ff', 0);
-  for (let i = 3; i < n; i += 3) { const [x, y] = pts[i], [u, v] = pts[i - 1], l = Math.hypot(x - u, y - v) || 1, s = i & 1 ? 1 : -1, nx = (-(y - v) / l) * s, ny = ((x - u) / l) * s, w = 2 + thick * 0.5 * (1 - i / n); dotLine(g, x + nx * w, y + ny * w, x + nx * (w + 3), y + ny * (w + 3), '#a274ff', 1); } // 가시
-  const [tx, ty] = pts[n], [ux, uy] = pts[n - 1], l = Math.hypot(tx - ux, ty - uy) || 1, dx = (tx - ux) / l, dy = (ty - uy) / l; // 끝의 칼날
-  for (const [c, r] of [['#150b34', 5], ['#a274ff', 4], ['#ffffff', 2]]) dotPath(g, [[tx - dx * 2, ty - dy * 2, r], [tx + dx * 8, ty + dy * 8, 1]], c);
+/* 사슬 고리. 넓은 쪽이 보이는 고리와 모로 선 고리를 번갈아 잇는다. 기울기마다 한 번만 그려 두고 다시 쓴다 */
+const LINKS = {}, IRON = { ink: '#140a30', tones: ['#57498a', '#8d7fc4', '#c9c0ec', '#ffffff'] }, LIT = { ink: '#2c0f78', tones: ['#a274ff', '#cdb0ff', '#f0e6ff', '#ffffff'] };
+function linkArt(size, flat, turn, lit) { // turn: 0~15, 반 바퀴를 열여섯으로 나눈 기울기
+  return LINKS[[size, flat, turn, lit]] ||= (() => {
+    const R = 9, n = R * 2 + 1, [c, g] = makeCanvas(n, n), a = (turn / 16) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), { ink, tones } = lit ? LIT : IRON, half = (flat ? 2.5 : 2.9) * size, r = flat ? 2.5 * size : 0, w = flat ? 0.85 * Math.sqrt(size) : 0.9 * size;
+    const d = (x, y) => { const u = x * ca + y * sa, v = y * ca - x * sa; return Math.abs(Math.hypot(Math.max(0, Math.abs(u) - half), v) - r) - w; }; // 고리의 살까지의 거리
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const q = d(x, y); if (q > 1) continue; const up = q > 0 ? 0 : clamp(Math.floor(2 + (d(x, y - 1) - d(x, y + 1)) * 0.9 - y * 0.22 - x * 0.1), 0, 3); g.fillStyle = q > 0 ? ink : tones[up]; g.fillRect(x + R, y + R, 1, 1); }
+    return c;
+  })();
 }
-/* 채찍을 휘두른다. len 길이, sweep: 이 각도(도)만큼 옆에서 휘둘러 들어온다, bow 휘는 정도. 지나간 자리에 잔상이 남아 부채처럼 보인다 */
-function lash(p, v, len, { dur = 0.34, sweep = 60, bow = 1, crack = true, thick = 6 } = {}) {
-  const N = 16, shape = (t) => {
-    const k = clamp(t / dur, 0, 1), out = easeOut(Math.min(1, k / 0.38)), back = clamp((k - 0.6) / 0.4, 0, 1) ** 1.6, L = len * out * (1 - back * 0.94), turn = sweep * bow * (1 - easeOut(Math.min(1, k / 0.42))), pts = [], [hx, hy] = handOf(p), o = Cam.project(p.x, p.y, p.z + 25);
+// 사슬 끝의 추: 마름모꼴 칼날
+function drawBlade(g, x, y, dx, dy, size) {
+  for (const [c, r, k] of [['#140a30', 4.4, 1.5], ['#8d7fc4', 3, 0], ['#ffffff', 1.2, -1]]) dotPath(g, [[x - dx * (2 + k), y - dy * (2 + k), 1], [x + dx * 2 * size, y + dy * 2 * size, r * size], [x + dx * (11 * size + k), y + dy * (11 * size + k), 1]], c);
+}
+/* 사슬을 그린다. pts: 균열에서 끝까지의 화면 점 [x, y]. 고리는 늘어나지 않고 끝에서부터 같은 간격으로 이어져, 길어지면 균열에서 풀려 나온다
+   size 고리의 크기, tip 끝에 칼날을 단다, pulse: 0~1 자리에 흐르는 빛들, alpha 잔상의 진하기 */
+function drawChain(g, pts, { size = 1, tip = false, pulse = null, alpha = 1 } = {}) {
+  const gap = 6.4 * size, out = [], n = pts.length - 1; let need = tip ? 3 * size : 0, len = 0; for (let i = n; i > 0; i--) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  for (let i = n, k = 0, run = 0; i > 0; i--) { const [x1, y1] = pts[i], [x0, y0] = pts[i - 1], l = Math.hypot(x0 - x1, y0 - y1); while (need <= run + l && l > 0) { const s = (need - run) / l; out.push([x1 + (x0 - x1) * s, y1 + (y0 - y1) * s, Math.atan2(y1 - y0, x1 - x0), k++, 1 - need / len]); need += gap; } run += l; }
+  const R = 9, put = (flat) => { for (const [x, y, a, k, s] of out) if ((k & 1) === (flat ? 1 : 0)) g.drawImage(linkArt(size, flat, ((Math.round((a / Math.PI) * 16) % 16) + 16) % 16, !!pulse && pulse.some((q) => Math.abs(q - s) * len < 5)), Math.round(x) - R, Math.round(y) - R); };
+  if (alpha === 1) { g.globalAlpha = 0.28; g.fillStyle = '#7d48f0'; for (const [x, y] of out) { const r = Math.round(5 * size); g.fillRect(Math.round(x) - r, Math.round(y) - r + 2, r * 2 + 1, r * 2 - 3); g.fillRect(Math.round(x) - r + 2, Math.round(y) - r, r * 2 - 3, r * 2 + 1); } }
+  g.globalAlpha = alpha; put(true); put(false); if (tip && n) { const [x, y] = pts[n], [u, v] = pts[n - 1], l = Math.hypot(x - u, y - v) || 1; drawBlade(g, x, y, (x - u) / l, (y - v) / l, size); } g.globalAlpha = 1;
+}
+// 사슬이 드나드는 균열. (dx, dy) 쪽으로 열린 납작한 구멍이고, open(0~1)만큼 벌어진다
+function drawGate(g, x, y, dx, dy, open, t, size = 1) {
+  if (open <= 0) return; const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, A = 9 * size * open, B = Math.max(2.4, 4.2 * size * open), R = Math.ceil(A) + 3; x = Math.round(x); y = Math.round(y);
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+    const u = (i * ux + j * uy) / B, v = (j * ux - i * uy) / A, e = Math.hypot(u, v); if (e > 1.5) continue; const a = Math.atan2(v, u) + t * 9;
+    if (e > 1.18) { if (Math.sin(a * 3) < 0.55) continue; g.fillStyle = '#a274ff'; } else g.fillStyle = e > 0.98 ? '#6d3cea' : e > 0.74 ? (Math.sin(a * 2) > -0.2 ? '#f0e6ff' : '#a274ff') : '#0b0520'; g.fillRect(x + i, y + j, 1, 1);
+  }
+}
+/* 사슬을 휘두른다. len 길이, sweep: 이 각도(도)만큼 옆에서 휘둘러 들어온다, bow 휘는 정도. 끝의 칼날이 지나간 자리에 빛이 남는다 */
+function lash(p, v, len, { dur = 0.34, sweep = 60, bow = 1, crack = true, size = 1 } = {}) {
+  const N = 18, from = 30, shape = (t) => {
+    const k = clamp(t / dur, 0, 1), out = easeOut(Math.min(1, k / 0.38)), back = clamp((k - 0.6) / 0.4, 0, 1) ** 1.6, L = from + (len - from) * out * (1 - back), turn = sweep * bow * (1 - easeOut(Math.min(1, k / 0.42))), pts = [], [gx, gy] = gateOf(p, v, from), h = Arena.floor(p.x, p.y) + p.z + 25, c0 = Cam.raw(p.x + v.x * from, p.y + v.y * from, h);
     for (let i = 0; i <= N; i++) { // 끝으로 갈수록 늦게 따라와서 S 자로 휘었다가 펴진다
-      const s = i / N, lag = tilted(v, turn * (0.35 + s * 1.25) - Math.sin(s * 5 + t * 30) * 9 * s * (1 - Math.min(1, k / 0.45))), c = Cam.project(p.x + lag.x * (8 + s * (L - 8)), p.y + lag.y * (8 + s * (L - 8)), p.z + 25 + Math.sin(s * Math.PI) * 16 * (1 - out) * bow), e = Math.min(1, s * 5);
-      pts.push([lerp(hx, c.x, e), lerp(hy, c.y, e)]);
+      const s = i / N, lag = tilted(v, turn * s * 1.5 - Math.sin(s * 5 + t * 30) * 9 * s * (1 - Math.min(1, k / 0.45))), d = from + s * (L - from), c = Cam.raw(p.x + lag.x * d, p.y + lag.y * d, h + Math.sin(s * Math.PI) * 16 * (1 - out) * bow), e = (1 - s) ** 1.6;
+      pts.push([c.x + (gx - c0.x) * e, c.y + (gy - c0.y) * e + Math.sin(s * Math.PI) * 3 * out]);
     }
     return pts;
   };
-  const b = FX.brush(Cam.toView(v).y < -0.1 ? 'under' : 'over', dur, (g, t) => { for (const [d, a] of [[0.075, 0.22], [0.05, 0.34], [0.025, 0.5]]) if (t > d && t < dur * 0.62) drawWhip(g, shape(t - d), a, thick * 0.8); drawWhip(g, shape(t), 1, thick); });
+  const b = FX.brush(Cam.toView(v).y < -0.1 ? 'under' : 'over', dur, (g, t) => {
+    const pts = shape(t), [x, y] = pts[0], [u, w] = pts[3], arc = []; if (t < dur * 0.62) { for (let i = 0; i <= 8; i++) { const q = t - (8 - i) * 0.011; if (q > 0.01) { const e = shape(q)[N]; arc.push([e[0], e[1], 1 + i * 0.34 * size]); } } if (arc.length > 1) { dotPath(g, arc, '#8a58f6', 1); dotPath(g, arc.map(([a, c, r]) => [a, c, r * 0.5]), '#ffffff'); } }
+    drawGate(g, x, y, u - x, w - y, Math.min(1, t / 0.05 + 0.3, (dur - t) / 0.06), t, size); if (t < dur * 0.94) drawChain(g, pts, { size, tip: true });
+  });
   Sound.whip();
   if (crack) FX.after(dur * 0.36, () => { const x = p.x + v.x * len, y = p.y + v.y * len; FX.play('eva_crack', x, y, { dir: Cam.toView(v).x < 0 ? -1 : 1, layer: layerAt(v), up: Math.max(0, p.z) - 2 }); FX.light(x, y, 110, '#a274ff', 0.16, 0.5); });
   return b;
 }
-// 두 화면 점을 잇는 쇠사슬. t 에 따라 빛이 b 에서 a 로 흐른다
-function drawChain(g, ax, ay, bx, by, t, sag = 8) {
-  const len = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(len / 5)), at = (s) => [Math.round(ax + (bx - ax) * s), Math.round(ay + (by - ay) * s + Math.sin(s * Math.PI) * sag + Math.sin(s * 11 - t * 8) * 1.5)];
-  for (let i = 0; i < n; i++) { const [x, y] = at((i + 0.5) / n), wide = i & 1; g.fillStyle = '#150b34'; g.fillRect(x - 3, y - 3, 7, wide ? 7 : 5); g.fillStyle = '#8a58f6'; if (wide) { g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = '#150b34'; g.fillRect(x, y, 1, 1); } else g.fillRect(x - 2, y - 1, 5, 2); g.fillStyle = '#dcc8ff'; g.fillRect(x - 1, y - (wide ? 2 : 1), 2, 1); }
-  for (let j = 0; j < 3; j++) { const [x, y] = at(1 - ((t * 0.9 + j / 3) % 1)); g.fillStyle = '#a274ff'; g.fillRect(x - 3, y - 2, 7, 5); g.fillRect(x - 2, y - 3, 5, 7); g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 3, 3); }
+// 두 화면 점 사이를 늘어진 사슬의 점들로 잇는다. to: 얼마나 뻗었는지(0~1)
+const slack = (ax, ay, bx, by, sag, to = 1) => Array.from({ length: 15 }, (_, i) => { const s = (i / 14) * to; return [lerp(ax, bx, s), lerp(ay, by, s) + Math.sin(s * Math.PI) * sag]; });
+// 몸에서 (bx, by) 쪽으로 떨어진 허공의 균열 자리. 사슬로 상대와 이어져 있을 때 쓴다
+const gateTo = (p, bx, by, far = 27) => { const c = Cam.project(p.x, p.y, p.z), dx = bx - c.x, dy = by - (c.y - 24), l = Math.hypot(dx, dy) || 1, r = Math.min(far * (1 + 0.35 * Math.abs(dy / l)), l * 0.45); return [c.x + (dx / l) * r, c.y - 24 + (dy / l) * r]; };
+// 상대 둘레의 바닥에 균열이 열리고 사슬이 솟아 몸을 옭아맨다. 뒤쪽 것은 몸 뒤에 그린다
+function bind(f, dur = 0.8) {
+  const legs = [0.5, 2.5, 3.8, 5.6].map((a, i) => ({ x: f.x + Math.cos(a) * 32, y: f.y + Math.sin(a) * 32, up: [20, 32, 40, 26][i], late: i * 0.025, side: Math.cos(a) < 0 ? -1 : 1 })), floor = Arena.floor(f.x, f.y);
+  for (const front of [false, true]) FX.brush(front ? 'over' : f, dur, (g, t) => {
+    const [bx, by] = bodyAt(f, 0); for (const q of legs) {
+      const c = Cam.raw(q.x, q.y, floor), at = t - q.late; if (c.y >= by + 1 !== front || at <= 0) continue; const e = easeOut(Math.min(1, at / 0.12)) * (1 - clamp((t - dur + 0.22) / 0.18, 0, 1) ** 2), ex = bx - q.side * 7, ey = by - q.up, pts = [];
+      for (let i = 0; i <= 12; i++) { const s = (i / 12) * e, u = 1 - s, mx = c.x + q.side * 6, my = Math.min(c.y, ey) - 14; pts.push([u * u * c.x + 2 * u * s * mx + s * s * ex, u * u * c.y + 2 * u * s * my + s * s * ey]); }
+      drawGate(g, c.x, c.y, 0, -1, Math.min(1, at / 0.06, (dur - t) / 0.08), t, 0.8); if (e > 0.02) drawChain(g, pts);
+    }
+  });
 }
-/* 팽이: 채찍에 감긴 상대가 풀려나며 제자리에서 돌고, 바라보던 쪽으로 미끄러진다. 부딪힌 상대는 날아가고, 힘이 다하면 비틀거리다 쓰러진다 */
+/* 팽이: 사슬에 감긴 상대가 풀려나며 제자리에서 돌고, 바라보던 쪽으로 미끄러진다. 부딪힌 상대는 날아가고, 힘이 다하면 비틀거리다 쓰러진다 */
 const TOP = { wrap: 0.17, spin: 0.95, again: 0.8, whips: 2, speed: 215 }; // 감겨 있는 시간, 도는 시간, 다시 치면 적어도 더 도는 시간, 다시 칠 수 있는 횟수, 미끄러지는 속력
 function spinTop(p, f) {
   const q = { f, v: { ...p.look }, speed: 0, a: Math.atan2(-p.look.y, -p.look.x), t: 0, end: TOP.wrap + TOP.spin, left: TOP.whips, bump: new Map(), tick: 0, path: [], over: false };
@@ -83,41 +109,40 @@ function spinTop(p, f) {
   };
   p.top = q; Sound.vine();
   FX.light(f.x, f.y, 130, '#a274ff', 0.3, 0.4);
-  FX.brush('over', TOP.wrap, (g) => { if (q.over || q.t >= TOP.wrap) return false; const [hx, hy] = handOf(p), [bx, by] = bodyAt(f, 24), pts = []; for (let i = 0; i <= 10; i++) { const s = i / 10; pts.push([lerp(hx, bx, s), lerp(hy, by, s) - Math.sin(s * Math.PI) * 6]); } drawWhip(g, pts, 1, 6); });
-  // 몸을 감은 줄. 감겨 있을 때는 조여 있고, 돌 때는 풀리며 바람처럼 휘돈다. 뒤쪽 절반은 몸 뒤에 그린다
+  FX.brush('over', TOP.wrap, (g, t) => { if (q.over || q.t >= TOP.wrap) return false; const [bx, by] = bodyAt(f, 24), [x, y] = gateTo(p, bx, by); drawGate(g, x, y, bx - x, by - y, 1, t); drawChain(g, slack(x, y, bx, by, -5)); });
+  // 몸을 감은 사슬. 감겨 있을 때는 조여 있고, 돌 때는 풀리며 바람처럼 휘돈다. 뒤쪽 절반은 몸 뒤에 그린다
   const coils = (front) => (g) => {
     if (q.over || f.state !== 'held') return false; const c = Cam.project(f.x, f.y, f.z), loose = clamp((q.t - TOP.wrap) / 0.25, 0, 1), dim = clamp((q.end - q.t) / 0.4, 0.25, 1);
-    for (let i = 0; i < 4; i++) {
-      const up = 10 + i * 10, R = lerp(10, 15 + i * 2.5, loose), a0 = q.a * 1.15 + i * 1.7, span = lerp(TAU, 3.6 * dim, loose), pts = [];
-      for (let j = 0; j <= 18; j++) { const s = j / 18, a = a0 - s * span, y = Math.sin(a); if (y > 0 !== front) { if (pts.length > 1) band(g, pts); pts.length = 0; continue; } pts.push([c.x + Math.cos(a) * R, c.y - up + y * R * 0.36, lerp(3, 3.4 * (1 - s), loose)]); }
-      if (pts.length > 1) band(g, pts);
+    for (let i = 0; i < 3; i++) {
+      const up = 13 + i * 13, R = lerp(11, 17 + i * 3, loose), a0 = q.a * 1.15 + i * 1.7, span = lerp(TAU, 3.6 * dim, loose), pts = [];
+      for (let j = 0; j <= 24; j++) { const a = a0 - (j / 24) * span, y = Math.sin(a); if (y > 0 !== front) { if (pts.length > 1) drawChain(g, pts, { size: 0.8 }); pts.length = 0; continue; } pts.push([c.x + Math.cos(a) * R, c.y - up + y * R * 0.36]); }
+      if (pts.length > 1) drawChain(g, pts, { size: 0.8 });
     }
   };
-  const band = (g, pts) => { dotPath(g, pts.map(([x, y, w]) => [x, y, Math.max(1, w)]), '#150b34', 2); dotPath(g, pts.map(([x, y, w]) => [x, y, Math.max(1, w)]), '#a274ff'); dotPath(g, pts.map(([x, y, w]) => [x, y - 1, w * 0.5]), '#f0e6ff'); };
   FX.brush('over', 9, coils(true)); FX.brush('under', 9, coils(false));
   FX.brush('ground', 9, (g) => { if (q.over) return false; const l = q.path; if (l.length < 3) return; const pts = l.map(([x, y], i) => { const c = Cam.project(x, y); return [c.x, c.y, 1 + (i / l.length) * 5]; }); dotPath(g, pts, '#36198c', 2); dotPath(g, pts.map(([x, y, w]) => [x, y, w * 0.5]), '#a274ff'); }); // 지나온 자국
   return true;
 }
-// 손에서 상대의 몸까지 채찍을 휘둘러 친다
+// 균열에서 상대의 몸까지 사슬을 휘둘러 친다
 function whipTo(p, f) {
   if (!f) return; Sound.whip(); const act = p.act, side = pick([-1, 1]);
-  FX.brush('over', 0.24, (g, t) => { if (p.act !== act) return false; const [hx, hy] = handOf(p), [bx, by] = bodyAt(f, 24), e = easeOut(Math.min(1, t / 0.08)), back = clamp((t - 0.13) / 0.11, 0, 1), L = e * (1 - back * 0.9), d = Math.hypot(bx - hx, by - hy), pts = []; for (let i = 0; i <= 14; i++) { const s = (i / 14) * L; pts.push([lerp(hx, bx, s), lerp(hy, by, s) - Math.sin(s * Math.PI) * side * d * 0.28 * (1 - e * 0.55)]); } drawWhip(g, pts, 1, 6); });
+  FX.brush('over', 0.24, (g, t) => { if (p.act !== act) return false; const [bx, by] = bodyAt(f, 24), [x, y] = gateTo(p, bx, by), e = easeOut(Math.min(1, t / 0.08)), back = clamp((t - 0.13) / 0.11, 0, 1); drawGate(g, x, y, bx - x, by - y, Math.min(1, t / 0.04 + 0.3, (0.24 - t) / 0.05), t); drawChain(g, slack(x, y, bx, by, -side * Math.hypot(bx - x, by - y) * 0.28 * (1 - e * 0.55), e * (1 - back * 0.95)), { tip: true }); });
 }
 const bodyAt = (f, up = 26) => { const c = Cam.project(f.x, f.y, f.z); return [c.x, c.y - up]; };
 castKit({
-  id: 'eva', name: 'Eva', job: '술사 · 마력 채찍', about: '채찍 끝으로 맞힐수록 아픕니다. 상대를 채찍으로 감아 팽이처럼 돌리고, 사슬로 묶어 생명력을 빼앗습니다.',
+  id: 'eva', name: 'Eva', job: '술사 · 마력 사슬', about: '사슬 끝으로 맞힐수록 아픕니다. 상대를 사슬로 감아 팽이처럼 돌리고, 묶어 둔 채 생명력을 빼앗습니다.',
   edge: '#7f6aa8', ghost: '#6d3cea', glow: '#a274ff', sparks: EVA_COLORS, cadence: [3.6, 5.4],
-  names: { attack: '채찍', skill1: '팽이치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 손아귀', dodge: '회피' },
+  names: { attack: '사슬 채찍', skill1: '팽이치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 손아귀', dodge: '회피' },
   shout: '심연이|널 부른다!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#0e0630', '#6a2cff', '#b892ff', '#e08cff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '채찍으로 앞의 상대를 감아 잡아채 팽이처럼 돌립니다. 벼랑을 넘으면 그대로 떨어지고, 부딪힌 상대는 날아갑니다. 도는 동안 다시 누르면 바라보는 쪽으로 두 번까지 더 칠 수 있습니다.',
+    skill1: '사슬로 앞의 상대를 감아 잡아채 팽이처럼 돌립니다. 벼랑을 넘으면 그대로 떨어지고, 부딪힌 상대는 날아갑니다. 도는 동안 다시 누르면 바라보는 쪽으로 두 번까지 더 칠 수 있습니다.',
     skill2: '둘레의 상대에게 사슬을 겁니다. 4초 동안 느려지고 체력을 빼앗기며, Eva는 그만큼 회복합니다. 멀리 벗어나면 끊어집니다.',
-    skill3: '채찍을 걸고 앞쪽 먼 곳까지 그네처럼 날아가 내려찍습니다. 내려설 자리에 바닥이 있는지 살피세요.',
+    skill3: '허공에 사슬을 걸고 앞쪽 먼 곳까지 그네처럼 날아가 내려찍습니다. 내려설 자리에 바닥이 있는지 살피세요.',
     ult: '심연을 열어 둘레의 상대를 모두 공중으로 들어 올린 다음, 그때 바라보는 쪽으로 한꺼번에 내던집니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다
-    attack: ['7.2 → 7.5 → 11 → 15', '공중 11', '채찍 끝으로 맞히면 ×1.6 안팎'],
+    attack: ['7.2 → 7.5 → 11 → 15', '공중 11', '사슬 끝으로 맞히면 ×1.6 안팎'],
     skill1: ['23', '감을 때 5', '도는 동안 3 × 3', '쓰러질 때 9', '다시 칠 때마다 +6', '부딪힌 상대 10'],
     skill2: ['38', '걸 때 6', '빨아들이기 4 × 8', '체력 32 회복'],
     skill3: ['21', '내려찍기 21'],
@@ -132,19 +157,19 @@ castKit({
   actions: {
     atk1: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('basic', 0.05, 0.42, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: 1 })], [0.15, (p) => p.hitFront({ mult: 0.72, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
     atk2: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('skill1', 0.05, 0.42, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: -1 })], [0.15, (p) => p.hitFront({ mult: 0.75, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
-    // 채찍을 머리 위로 한 바퀴 돌려 둘레를 쓸어 낸다
+    // 사슬을 한 바퀴 돌려 둘레를 쓸어 낸다
     atk3: {
       dur: 0.62, chain: 0.42, free: 0.5, ...beat('skill1', 0.16, 0.62, 'spin', { turns: 1, cut: [2, 2, 3, 5, 6, 7] }),
       cues: [[0.06, (p) => {
-        Sound.whip(); const v0 = { ...p.look }, act = p.act, dur = 0.34, N = 14, shape = (t) => { const k = t / dur, pts = [], [hx, hy] = handOf(p); for (let i = 0; i <= N; i++) { const s = i / N, v = tilted(v0, -170 + 400 * easeOut(k) - s * 75), L = 92 * Math.sin(Math.min(1, k * 1.5) * 1.57) * (k > 0.8 ? 1 - (k - 0.8) * 4 : 1), c = Cam.project(p.x + v.x * L * s, p.y + v.y * L * s, p.z + 30), e = Math.min(1, s * 5); pts.push([lerp(hx, c.x, e), lerp(hy, c.y, e)]); } return pts; };
-        FX.brush('over', dur, (g, t) => { for (const [d, a] of [[0.06, 0.2], [0.04, 0.32], [0.02, 0.46]]) if (t > d) drawWhip(g, shape(t - d), a, 5); drawWhip(g, shape(t), 1, 6); });
+        Sound.whip(); const v0 = { ...p.look }, dur = 0.34, N = 20, shape = (t) => { const k = t / dur, pts = [], L = 94 * Math.sin(Math.min(1, k * 1.5) * 1.57) * (k > 0.8 ? 1 - (k - 0.8) * 3 : 1), h = Arena.floor(p.x, p.y) + p.z + 30; for (let i = 0; i <= N; i++) { const s = i / N, v = tilted(v0, -170 + 400 * easeOut(k) - s * 75), from = Math.min(L, 36 + 20 * Math.max(0, -Cam.toView(v).y) * (1 - s)), d = from + s * (L - from); pts.push(Cam.raw(p.x + v.x * d, p.y + v.y * d, h)); } return pts.map((c) => [c.x, c.y]); };
+        for (const front of [true, false]) FX.brush(front ? 'over' : 'under', dur, (g, t) => { const pts = shape(t), [x, y] = pts[0], c = Cam.project(p.x, p.y, p.z + 30), arc = []; if (y >= c.y !== front) return; for (let i = 0; i <= 9; i++) { const q = t - (9 - i) * 0.011; if (q > 0.01) { const e = shape(q)[N]; arc.push([e[0], e[1], 1 + i * 0.34]); } } if (arc.length > 1) { dotPath(g, arc, '#8a58f6', 1); dotPath(g, arc.map(([a, b, r]) => [a, b, r * 0.5]), '#ffffff'); } drawGate(g, x, y, pts[3][0] - x, pts[3][1] - y, Math.min(1, t / 0.05 + 0.3, (dur - t) / 0.06), t); drawChain(g, pts, { tip: true }); }); // 균열도 몸 둘레를 함께 돈다
       }], [0.18, (p) => strike(p, { r: 84, mult: 1.1, kb: 110, stop: 0.06, shake: 3 })]],
     },
-    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.17, 0.78, 'heavy', { cut: [2, 3, 5, 5, 6, 7] }), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, thick: 8 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.5, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
+    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.17, 0.78, 'heavy', { cut: [2, 3, 5, 5, 6, 7] }), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, size: 1.3 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.5, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
     airAtk: { dur: 0.46, chain: 0.46, free: 0.46, ...beat('basic', 0.05, 0.44, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); }], [0.04, (p) => lash(p, p.look, 94)], [0.15, (p) => strike(p, { x0: -10, x1: 98, w: 17, mult: 1.1, kb: 100, launch: 60, far: [62, 1.5], stop: 0.06, shake: 3 })]] },
     dodge: SLIP,
 
-    // 팽이치기: 휘감은 상대를 잡아채 팽이처럼 돌린다. 도는 동안 다시 누르면 채찍으로 쳐서 바라보는 쪽으로 몰 수 있다
+    // 팽이치기: 휘감은 상대를 잡아채 팽이처럼 돌린다. 도는 동안 다시 누르면 사슬로 쳐서 바라보는 쪽으로 몰 수 있다
     skill1: {
       dur: 0.84, chain: 0.56, free: 0.6, seq: [[0, 0.16, 'skill1', 0, 0], [0.16, 0.32, 'skill1', 1, 2], [0.32, 0.46, 'skill1', 3, 3], [0.46, 0.62, 'skill1', 5, 5], [0.62, 0.84, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.3, 10, 5, 0, 7], [0.42, -13, 4, 0, -9], [0.6, -8, 5, 0, -6], [0.84, 0, 0, 0, 0]],
       cues: [[0.08, (p) => { p.rope = lash(p, p.look, 126, { dur: 0.36, sweep: 36, crack: false }); }], [0.2, (p) => {
@@ -158,27 +183,27 @@ castKit({
     // 영혼 사슬: 둘레의 상대와 사슬로 이어져 생명력을 빨아들인다. 상대는 느려지고, 멀리 벗어나면 끊어진다
     skill2: {
       dur: 0.66, chain: 0.44, free: 0.48, ...beat('skill2', 0.18, 0.66, 'cast', { cut: [0, 1, 2, 4, 5, 7] }),
-      cues: [[0, (p) => { Sound.dark(); FX.play('eva_void', 0, 1, { follow: p, up: -12, layer: 'under', dur: 0.6, fade: 0.14 }); }], [0.18, (p) => {
+      cues: [[0, (p) => { Sound.dark(); FX.play('eva_void', 0, 1, { follow: p, up: 8, layer: 'under', dur: 0.6, fade: 0.14 }); }], [0.18, (p) => {
         const foes = World.targets.filter((f) => f !== p && f.exposed && f.z < 40 && groundDist(f, p) < 122); Sound.vine(); FX.light(p.x, p.y, 190, '#a274ff', 0.4, 0.5); FX.ring(p.x, p.y, 122, '#6d3cea', { dur: 0.45, w: 6 });
         for (const f of foes) {
           if (f.safe > 0) { if (f.human) f.justDodge(p); continue; }
-          FX.play('eva_hands', f.x, f.y + 2, { layer: f, dur: 0.9 }); strike(p, { only: [f], mult: 0.6, kb: 0, stun: 0.3, gain: 0 }); let cutOff = false; const t0 = World.time;
+          bind(f); strike(p, { only: [f], mult: 0.6, kb: 0, stun: 0.3, gain: 0 }); let cutOff = false; const t0 = World.time;
           const z = lay(p, { x: f.x, y: f.y, r: 1, life: 4, every: 0.5, wait: 0.4,
             each: (q, dt) => { if (cutOff || p.dead || f.dead) return false; const d = groundDist(f, p); if (d > 185) { cutOff = true; Sound.crackle(); FX.text('BREAK', f.x, f.y, 62, COLOR.silver); FX.sparks((f.x + p.x) / 2, (f.y + p.y) / 2, 26, { x: 0, y: 1 }, 14, EVA_COLORS, 0.8); return false; } f.drag = 0.12; if (d > 96 && f.exposed) { const k = ((d - 96) * 0.5 * dt) / d; f.x += (p.x - f.x) * k; f.y += (p.y - f.y) * k; } q.x = f.x; q.y = f.y; },
             tick: () => { if (f.exposed) p.heal(p.sting(f, 0.35, '#a274ff')); } });
-          FX.brush('over', 4, (g) => { if (z.t >= z.life || cutOff || f.dead || p.dead || !World.zones.includes(z)) return false; const [ax, ay] = handOf(p), [bx, by] = bodyAt(f, 24); drawChain(g, ax, ay, bx, by, World.time - t0); });
+          FX.brush('over', 4, (g) => { if (z.t >= z.life || cutOff || f.dead || p.dead || !World.zones.includes(z)) return false; const t = World.time - t0, [bx, by] = bodyAt(f, 24), [x, y] = gateTo(p, bx, by); drawGate(g, x, y, bx - x, by - y, Math.min(1, t / 0.1, (4 - t) / 0.2), t); drawChain(g, slack(x, y, bx, by, 7 + Math.sin(t * 3) * 2), { pulse: [0, 1].map((j) => 1 - ((t * 0.9 + j / 2) % 1)) }); }); // 빼앗은 생명력이 사슬을 타고 온다
         }
         if (!foes.length && p.mine) FX.text('MISS', p.x, p.y, 62, COLOR.silver);
       }]],
     },
 
-    // 그네 도약: 허공에 채찍을 걸고 크게 날아가 내려찍는다
+    // 그네 도약: 허공에 사슬을 걸고 크게 날아가 내려찍는다
     skill3: {
       goes: 150, dur: 0.94, chain: 0.74, free: 0.78, pass: true, seq: [[0, 0.14, 'skill3', 0, 2], [0.14, 0.6, 'skill3', 3, 5], [0.6, 0.78, 'skill3', 6, 6], [0.78, 0.94, 'skill3', 7, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -6, 5, 0, -3], [0.2, 9, 0, 0, 3], [0.5, -5, 0, 0, 0], [0.62, 12, 8, 0, 5], [0.78, 8, 6, 0, 4], [0.94, 0, 0, 0, 0]],
       each(p, dt) { if (p.t < 0.14 || p.t > 0.62 || !p.swing) return; const q = p.swing, k = clamp((p.t - 0.14) / 0.46, 0, 1); p.safe = 0.05; p.x = lerp(q.x, q.to.x, k); p.y = lerp(q.y, q.to.y, k); p.z = Math.sin(k * Math.PI) * 62; if ((p.ghostT -= dt) <= 0) { p.ghostT = 0.04; FX.ghost(p, 'ghost', p.pose, 0.22); } },
       cues: [[0.06, (p) => {
         const to = p.ahead(150); p.swing = { x: p.x, y: p.y, to }; Sound.whip(); const act = p.act, hook = { x: (p.x + to.x) / 2, y: (p.y + to.y) / 2 };
-        FX.brush('over', 0.52, (g, t) => { if (p.act !== act) return false; const [hx, hy] = handOf(p), c = Cam.project(hook.x, hook.y, 128), e = Math.min(1, t / 0.08), pts = []; for (let i = 0; i <= 10; i++) { const s = i / 10; pts.push([lerp(hx, lerp(hx, c.x, e), s), lerp(hy, lerp(hy, c.y, e), s) + Math.sin(s * Math.PI) * 7]); } drawWhip(g, pts, 1, 5); });
+        FX.brush('over', 0.52, (g, t) => { if (p.act !== act) return false; const c = Cam.project(hook.x, hook.y, 128), [x, y] = gateTo(p, c.x, c.y); drawGate(g, x, y, c.x - x, c.y - y, Math.min(1, t / 0.05 + 0.3, (0.52 - t) / 0.06), t); drawChain(g, slack(x, y, c.x, c.y, 6, Math.min(1, t / 0.08))); });
         FX.after(0.08, () => FX.play('eva_void', hook.x, hook.y, { z: 104, up: -36, dur: 0.5, fade: 0.1 }));
       }], [0.14, (p) => { Sound.jump(); FX.dust(p.x, p.y, 3); }], [0.61, (p) => {
         p.z = 0; p.swing = null; if (Arena.edge(p.x, p.y) < -3) return; Sound.slam(); p.jolt(6); FX.play('eva_boom', p.x, p.y, { layer: 'under' }); FX.ring(p.x, p.y, 62, '#a274ff'); FX.light(p.x, p.y, 190, '#a274ff', 0.35, 0.5); FX.debris(p.x, p.y, ['#9c8fa3', '#61566d'], 10);
@@ -200,14 +225,14 @@ castKit({
         for (const f of World.targets) {
           if (f === p || !f.exposed || groundDist(f, p) > 156 || f.z > 60) continue; const a0 = Math.atan2(f.y - o.y, f.x - o.x), d0 = groundDist(f, p), r1 = 46; FX.play('eva_hands', f.x, f.y + 2, { layer: f, dur: 0.8 });
           strike(p, { only: [f], mult: 0.8, kb: 0, stun: 0.3, stop: 0.05, gain: 0 }); if (!f.hold(p, 1.9, (q, k, t) => { const e = easeOut(Math.min(1, t / 0.5)), a = a0 + t * t * 1.9; q.x = o.x + Math.cos(a) * lerp(d0, r1, e); q.y = o.y + Math.sin(a) * lerp(d0, r1, e); q.z = 74 * e + Math.sin(t * 7 + a0) * 5; })) continue;
-          p.caught.push(f); const t0 = World.time; FX.brush('over', 1.9, (g) => { if (f.state !== 'held') return false; const c = Cam.project(o.x, o.y, 118), [bx, by] = bodyAt(f, 30); drawChain(g, c.x, c.y, bx, by, World.time - t0, 5); });
+          p.caught.push(f); const t0 = World.time; FX.brush('over', 1.9, (g) => { if (f.state !== 'held') return false; const t = World.time - t0, c = Cam.project(o.x, o.y, 118), [bx, by] = bodyAt(f, 30); drawChain(g, slack(c.x, c.y, bx, by, 4), { pulse: [0, 1].map((j) => 1 - ((t * 1.3 + j / 2) % 1)) }); });
         }
       }],
       ...[0.8, 1.1, 1.4, 1.7].map((t) => [t, (p) => { for (const f of p.caught) { if (f.state !== 'held') continue; p.heal(p.sting(f, 0.5, '#a274ff')); FX.sparks(f.x, f.y, f.z + 26, { x: p.x - f.x, y: p.y - f.y }, 8, EVA_COLORS, 0.6); Sound.crackle(); } }]),
       [2.1, (p) => {
-        FX.flash = 0.35; Sound.slam(); Sound.whip(); p.jolt(11); lash(p, p.look, 150, { thick: 9, dur: 0.4, sweep: 110 }); FX.light(p.x, p.y, 300, '#a274ff', 0.7, 0.6);
+        FX.flash = 0.35; Sound.slam(); Sound.whip(); p.jolt(11); lash(p, p.look, 150, { size: 1.4, dur: 0.4, sweep: 110 }); FX.light(p.x, p.y, 300, '#a274ff', 0.7, 0.6);
         for (const f of p.caught) if (f.state === 'held') { f.grip = null; f.x = p.x + p.look.x * 26 + rand(-8, 8); f.y = p.y + p.look.y * 26 + rand(-8, 8); f.state = 'hurt'; f.z = Math.min(f.z, 34); strike(p, { only: [f], dir: p.look, mult: 4.6, kb: 290, launch: 170, stop: 0.16, shake: 11, big: true, gain: 0 }); FX.play('eva_boom', f.x, f.y, { up: 24 }); if (!f.kit) f.throwOff(p.look.x * 220, p.look.y * 220, 150); }
-        strike(p, { skip: p.caught, x0: 0, x1: 150, w: 26, mult: 2.6, kb: 270, launch: 160, big: true, gain: 0 }); // 끌려오지 않은 상대도 채찍에 맞는다
+        strike(p, { skip: p.caught, x0: 0, x1: 150, w: 26, mult: 2.6, kb: 270, launch: 160, big: true, gain: 0 }); // 끌려오지 않은 상대도 사슬에 맞는다
       }]],
     },
   },

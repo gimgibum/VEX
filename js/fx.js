@@ -58,7 +58,7 @@ const FX = {
   ghost(a, tone, pose, life = 0.26, shift = 0) { const v = Cam.toWorld(shift, 0); this.ghosts.push({ x: a.x + v.x, y: a.y + v.y, z: a.z, dir: a.dir * (a.turn || 1), kit: a.kit, tone, pose, bend: a.bend, life, t: 0 }); },
   text(str, x, y, up, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x, y, up, color, scale, life, t: 0, off: fuzz(-7, 7), vx: fuzz(-12, 12) }); },
   darken(t) { this.darkT = t; },
-  // 게임에서 직접 그리는 이펙트(칼금, 채찍, 사슬, 광선). fn(g, 지난 시간, 0~1 진행). fn 이 false 를 돌려주면 거기서 끝난다. layer 는 sprite 와 같다
+  // 게임에서 직접 그리는 이펙트(칼금, 사슬, 광선). fn(g, 지난 시간, 0~1 진행). fn 이 false 를 돌려주면 거기서 끝난다. layer 는 sprite 와 같다
   brush(layer, dur, fn) { const b = { layer, dur, fn, t: 0 }; this.brushes.push(b); return b; },
   drawBrushes(g, layer) { for (const b of this.brushes) if (b.layer === layer && b.fn(g, b.t, b.t / b.dur) === false) b.t = b.dur; },
   // 바닥에 퍼져 나가는 고리. r0 에서 r 까지 커지며 가늘어진다
