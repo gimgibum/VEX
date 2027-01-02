@@ -1,5 +1,5 @@
 'use strict';
-// Frost: 냉기를 쌓아 상대를 얼음덩이로 만들고, 바닥을 얼리고 벽을 세워 싸움터를 바꾼다. 기술 이름과 수치는 임시다.
+// Frost: 냉기를 쌓아 상대를 얼음덩이로 만들고, 바닥을 얼리고 얼음 결정으로 공격을 막는다. 기술 이름과 수치는 임시다.
 
 const FROST_COLORS = ['#d4f2ff', '#88d0ff', '#ffffff', '#3c94e4'];
 // 얼음 가시 하나가 바닥에서 솟는다. hold: 솟은 채로 버티는 시간
@@ -22,41 +22,75 @@ function twirl(p, dur = 0.42, R = 54) {
   };
   FX.brush('over', dur, half(true)); FX.brush('under', dur, half(false));
 }
+/* 서리 수호의 얼음 결정. n: 결정의 수, life: 도는 시간 */
+const WARD = { n: 6, life: 5 }, GEMS = {};
+function gemArt(turn, spin) { // 여섯 모난 기둥 꼴. turn: 뾰족한 끝이 가리키는 쪽(0~31), spin: 제자리에서 돈 정도(0~5)
+  return GEMS[turn + ':' + spin] ||= (() => {
+    const R = 14, n = R * 2 + 1, [c, g] = makeCanvas(n, n), a = (turn / 32) * TAU, ca = Math.cos(a), sa = Math.sin(a), W = 4.6, wide = (u) => (u > 2 ? W * (1 - (u - 2) / 11) : u < -4 ? W * (1 + (u + 4) / 6.5) : W);
+    const tone = (x, y) => { // 그 점의 색. 결정 밖이면 null
+      const u = x * ca + y * sa, v = y * ca - x * sa, w = wide(u); if (w < 0.4 || Math.abs(v) > w) return null; const at = (Math.asin(clamp(v / w, -1, 1)) * 180) / Math.PI - spin * 10, k = Math.floor(at / 60), side = (((k * 60 + 30 + spin * 10 + (ca < -0.01 ? 45 : -45) * (ca < -0.01 ? 1 : -1)) * Math.PI) / 180), b = Math.cos(side) + (u > 2 ? 0.16 : u < -4 ? -0.22 : 0), q = at - k * 60;
+      return (q < 9 && w > 2) ? '#f4fdff' : b > 0.86 ? '#dff6ff' : b > 0.5 ? '#a8e2fb' : b > 0.1 ? '#6bb9ee' : '#3a82d0';
+    };
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const q = tone(x, y) || ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => tone(x + i, y + j)) ? '#14305e' : null); if (q) { g.fillStyle = q; g.fillRect(x + R, y + R, 1, 1); } }
+    return c;
+  })();
+}
+const gemHalo = () => (GEMS.halo ||= (() => { const s = silhouette(gemArt(24, 0), '#88d0ff'), [c, g] = makeCanvas(41, 41); for (const [r, a] of [[5, 0.05], [3, 0.07], [1.6, 0.1]]) { g.globalAlpha = a; for (let i = 0; i < 12; i++) g.drawImage(s, 6 + Math.round(Math.cos((i / 12) * TAU) * r), 6 + Math.round(Math.sin((i / 12) * TAU) * r)); } return c; })()); // 결정을 감싸는 빛
+const putGem = (g, x, y, turn, spin, glow = true) => { x = Math.round(x); y = Math.round(y); if (glow) g.drawImage(gemHalo(), x - 20, y - 20); g.drawImage(gemArt(((turn % 32) + 32) % 32, ((spin % 6) + 6) % 6), x - 14, y - 14); };
+// 둘레를 도는 결정 하나의 자리. x, y 는 화면, wx, wy 는 바닥
+function gemAt(p, z, i) {
+  const a = z.a + (i * TAU) / WARD.n, e = easeOut(Math.min(1, z.t / 0.28)), R = lerp(8, 33, e), wx = p.x + Math.cos(a) * R, wy = p.y + Math.sin(a) * R, c = Cam.raw(wx, wy, Arena.floor(p.x, p.y) + p.z + lerp(-12, 24, e) + Math.sin(z.t * 3 + i * 2) * 2);
+  return { x: c.x, y: c.y, wx, wy, front: Cam.toView({ x: Math.cos(a), y: Math.sin(a) }).y >= 0 };
+}
+// 결정과, 이웃한 결정 사이에 낀 얇은 얼음막, 발밑의 눈꽃 무늬
+function drawWard(p, z) {
+  const on = () => World.zones.includes(z) && !p.dead, dim = () => (z.life - z.t < 0.9 && ((z.t * 16) | 0) & 1 ? 0.35 : 1);
+  for (const front of [false, true]) FX.brush(front ? 'over' : p, WARD.life + 1.5, (g, t) => {
+    if (!on()) return false; const at = z.gems.map((_, i) => gemAt(p, z, i)), hit = z.t < z.calm ? 1 : 0;
+    const mid = at.reduce((q, c) => q + c.y, 0) / 3, film = new Path2D(), shine = new Path2D(), rim = new Path2D();
+    for (let i = 0; i < WARD.n; i++) {
+      const a = at[i], b = at[(i + 1) % WARD.n]; if (!z.gems[i] || !z.gems[(i + 1) % WARD.n] || (a.y + b.y > mid) !== front) continue;
+      const [l, r] = a.x < b.x ? [a, b] : [b, a], n = Math.round(r.x - l.x); for (let k = 0; k <= n; k++) { const x = Math.round(l.x) + k, y = Math.round(lerp(l.y, r.y, n ? k / n : 0)); ((((x + y - p.x) * 0.6 + t * 46) % 46 + 46) % 46 < 3 ? shine : film).rect(x, y - 9, 1, 19); rim.rect(x, y - 10, 1, 1); rim.rect(x, y + 10, 1, 1); }
+    }
+    for (const [path, color, alpha] of [[film, hit ? '#ffffff' : '#88d0ff', 0.2 + hit * 0.3], [shine, '#ffffff', 0.55], [rim, '#d4f2ff', 0.6]]) { g.globalAlpha = alpha * dim(); g.fillStyle = color; g.fill(path); } g.globalAlpha = 1;
+    at.forEach((c, i) => { if (z.gems[i] && c.front === front && dim() === 1) putGem(g, c.x, c.y, 24, Math.floor(t * 9 + i)); });
+  });
+  FX.brush('ground', WARD.life + 1.5, (g, t) => {
+    if (!on()) return false; const R = 34 * easeOut(Math.min(1, z.t / 0.28)), arm = new Path2D(), twig = new Path2D(), dots = (path, a0, r0, a1, r1) => { const o = Cam.project(p.x + Math.cos(a0) * r0, p.y + Math.sin(a0) * r0), e = Cam.project(p.x + Math.cos(a1) * r1, p.y + Math.sin(a1) * r1), n = Math.max(1, Math.round(Math.max(Math.abs(e.x - o.x), Math.abs(e.y - o.y)))); for (let k = 0; k <= n; k++) path.rect(Math.round(lerp(o.x, e.x, k / n)), Math.round(lerp(o.y, e.y, k / n)), 1, 1); }; g.globalAlpha = 0.55 * dim() * (p.z > 2 ? 0.4 : 1);
+    for (let i = 0; i < 6; i++) { if (!z.gems[i]) continue; const a = z.a + (i * TAU) / 6; dots(arm, a, 7, a, R); for (const r of [0.45, 0.72]) for (const s of [-1, 1]) dots(twig, a, R * r, a + s * 0.24, R * (r + 0.2)); } g.fillStyle = '#88d0ff'; g.fill(arm); g.fillStyle = '#d4f2ff'; g.fill(twig); g.globalAlpha = 1;
+  });
+}
+// 날아가는 결정. pixelfx 의 얼음 빛줄기 끝에 결정을 얹는다
+function drawShard(g) { Shot.prototype.draw.call(this, g); const c = Cam.project(this.x, this.y, this.z + this.lift), v = Cam.toView(this.v); putGem(g, c.x, c.y - this.up, Math.round((Math.atan2(v.y * Cam.sp, v.x) / TAU) * 32), Math.floor(this.t * 30), false); }
 castKit({
   id: 'frost', name: 'Frost', job: '빙결 검사 · 얼음 검', about: '찌를 때마다 냉기가 쌓이고, 네 번 쌓이면 얼어붙습니다. 얼음덩이가 된 상대를 깨뜨리면 크게 아픕니다.',
   edge: '#6f8fc0', ghost: '#3c94e4', glow: '#88d0ff', sparks: FROST_COLORS, cadence: [3.5, 5.3],
-  names: { attack: '얼음 검', skill1: '빙판 활주', skill2: '서릿길', skill3: '빙벽', ult: '절대영도', dodge: '회피' },
+  names: { attack: '얼음 검', skill1: '빙판 활주', skill2: '서릿길', skill3: '서리 수호', ult: '절대영도', dodge: '회피' },
   shout: '전부|얼어붙어라!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#04143a', '#2a8cff', '#9adcff', '#d8f6ff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '얼음을 깔며 미끄러집니다. 이동 키로 방향을 틀 수 있고, 마지막에 회전하며 둘레를 벱니다. 다시 누르면 바로 회전합니다. 얼음길 위에서 Frost는 빨라지고 상대는 느려집니다.',
     skill2: '앞쪽으로 얼음 가시가 줄지어 솟습니다. 맞은 상대는 높이 뜨고 냉기가 쌓입니다.',
-    skill3: '길을 막는 얼음벽을 세웁니다. 상대도 공격도 지나가지 못합니다. 다시 누르거나 4초가 지나면 깨지며 터집니다.',
+    skill3: '얼음 결정 여섯이 5초 동안 몸을 돌며 공격을 대신 맞습니다. 센 공격에는 둘씩 깨집니다. 다시 누르면 남은 결정이 바라보는 쪽으로 날아갑니다.',
     ult: '맵 바닥 전체를 얼립니다. 그 순간 뛰어오르지 못한 상대는 모두 얼음덩이가 됩니다. 직접 깨뜨리면 크게 아프고 멀리 날아갑니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다
     attack: ['8.5 → 8.8 → 6 + 8.5 → 15', '공중 12', '냉기 4개면 얼고, 깨뜨리면 +16'],
     skill1: ['24', '스치며 9', '회전 베기 15'],
     skill2: ['20', '가시 20'],
-    skill3: ['30', '솟을 때 11', '깨질 때 19'],
+    skill3: ['29', '펼칠 때 6', '결정 3 × 5', '마지막 8', '얼음을 깨면 +16'],
     ult: ['68', '얼릴 때 12', '직접 깨뜨리면 +56'],
   },
-  skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 25, cd: 11 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 74, w: 15 }, skill1: { x0: 0, x1: 190, w: 22 }, skill2: { x0: 0, x1: 210, w: 20 }, skill3: { at: 58, r: 50 }, ult: { r: 200 } },
-  ai: [['ult', 0, 190, 0.1, 0.75], ['skill3', 30, 90, 0.05, 0.45, 34], ['skill1', 60, 170, 0.07, 0.5, 20], ['skill2', 60, 195, 0.05, 0.6, 22], ['attack', 0, 68, 1, 0.44]],
+  skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 25, cd: 12 }, ult: { mp: 60, cd: 20 } },
+  reach: { attack: { x0: 0, x1: 74, w: 15 }, skill1: { x0: 0, x1: 190, w: 22 }, skill2: { x0: 0, x1: 210, w: 20 }, skill3: { r: 50 }, ult: { r: 200 } },
+  ai: [['ult', 0, 190, 0.1, 0.75], ['skill3', 0, 120, 0.06, 0.4], ['skill1', 60, 170, 0.07, 0.5, 20], ['skill2', 60, 195, 0.05, 0.6, 22], ['attack', 0, 68, 1, 0.44]],
+  when: { skill3: 'guard' }, // 봇은 공격이 들어올 때도 쓴다
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill3'],
   demo: { ult: ['ult', 'atk4'] },
   // 냉기가 네 번 쌓이면 얼어붙는다. 녹은 지 얼마 안 된 상대에게는 쌓이지 않는다
   onHit(f, spec, p) { if (spec.cold && !(f.thaw > 0) && f.state !== 'frozen' && tag(f, 'cold', spec.cold, 4, 6, p) >= 4) { f.freeze(p, 1.2, 1.6); FX.text('FROZEN', f.x, f.y, 84, '#d4f2ff'); } },
   art() { // 빙판 무늬. 끝의 두 장이 다 언 모습
     const pool = (w, h, k) => bake(w, h, (x, y) => { const u = (x / w - 0.5) * 2, v = (y / h - 0.5) * 2, r = Math.hypot(u, v) + Math.sin(Math.atan2(v, u) * 5 + w) * 0.07; if (r > k) return null; const e = (k - r) / k; if (e < 0.35 && e / 0.35 < bayer(x, y)) return null; const shine = Math.abs(u * 0.8 + v - 0.15) < 0.05 || Math.abs(u * 0.8 + v + 0.28) < 0.09; return shine ? '#f2fbff' : e > 0.5 + bayer(x, y) * 0.35 ? '#a9dcf7' : '#78bfe8'; });
-    const block = (H, n) => { // 얼음벽 한 덩이: 앞면, 윗면, 옆면
-      const W = 27, D = 10, front = (x, y) => { const q = (x * 0.9 + y * 0.55 + n * 17) % 41, k = y / H + (bayer(x, y) - 0.5) * 0.5; return x < 1 || y < 1 ? '#f4fdff' : q < 3 || (q > 6 && q < 7.5) ? '#e6f9ff' : Math.abs(x - 9 - n * 5 - Math.sin(y * 0.35 + n) * 3) < 0.7 && y > H * 0.3 ? '#3f86cf' : k > 0.86 ? '#4b9be0' : k > 0.45 ? '#7cc8f2' : '#a8e2fb'; };
-      const img = outlined(bake(W + D + 2, H + D + 2, (X, Y) => { const x = X - 1, y = Y - 1; if (x >= 0 && x < W && y >= D && y < D + H) return front(x, y - D); if (y >= 0 && y < D && x >= D - y && x < W + D - y) return y < 2 ? '#ffffff' : '#d8f4ff'; if (x >= W && x < W + D && y >= D - (x - W) && y < D + H - (x - W)) return (y + x) % 13 < 2 ? '#5fa9e6' : '#2c6fc0'; return null; }), '#14305e');
-      const ground = (k) => { const [c, g] = makeCanvas(img.width, img.height); g.drawImage(img, 0, Math.round((1 - k) * (H + D))); c.ax = (W >> 1) + 2; c.ay = img.height - 3; return c; };
-      return [0.35, 0.8, 1.04, 1].map(ground);
-    };
-    Art.iceWall = [block(47, 0), block(54, 1), block(50, 2)];
     Art.ice = [pool(46, 26, 0.45), pool(54, 32, 0.72), pool(60, 36, 0.95), pool(92, 54, 0.95)];
   },
   actions: {
@@ -112,21 +146,35 @@ castKit({
         });
       }]],
     },
-    // 빙벽: 상대와 공격을 막는 벽. 다시 누르면 바로 깨진다
+    // 서리 수호: 얼음 결정 여섯이 몸 둘레를 돌며 공격을 대신 맞는다. 다시 누르면 남은 결정이 바라보는 쪽으로 차례로 날아간다
     skill3: {
-      dur: 0.66, chain: 0.44, free: 0.48, ...beat('skill3', 0.18, 0.66, 'cast'),
-      cues: [[0, (p) => { Sound.charge(0.16); FX.light(p.x, p.y, 130, '#88d0ff', 0.3, 0.35); }], [0.18, (p) => {
-        const v = { ...p.look }, at = p.ahead(58), posts = []; Sound.slam(); Sound.ice(); p.jolt(4);
-        for (let i = -3; i <= 3; i++) { const x = at.x - v.y * i * 21 - v.x * Math.abs(i) * 4, y = at.y + v.x * i * 21 - v.y * Math.abs(i) * 4; if (Arena.edge(x, y) < 6) continue; const rise = Art.iceWall[(i + 3) % 3]; FX.dust(x, y); posts.push({ owner: p, x, y, r: 12, h: 70, art: FX.sprite([...rise, ...Array(100).fill(rise[3])], x, y, { layer: new Actor(x, y), dur: 104 / 22 }) }); }
-        World.walls.push(...posts); strike(p, { at: { ...at, z: 0 }, dir: v, x0: -18, x1: 18, w: 74, mult: 1.1, kb: 150, stun: 0.5, cold: 2, stop: 0.07, shake: 4, gain: 0 });
-        const z = lay(p, { x: at.x, y: at.y, r: 60, life: 4, keep: true, end: () => {
-          World.walls = World.walls.filter((w) => !posts.includes(w)); Sound.crackle(); Sound.slam(); FX.shake = Math.max(FX.shake, 4); const hit = [];
-          for (const w of posts) { w.art.t = w.art.dur; FX.play('frost_shatter', w.x, w.y, { dur: 0.6, dir: pick([-1, 1]) }); FX.debris(w.x, w.y, FROST_COLORS, 5); FX.light(w.x, w.y, 110, '#88d0ff', 0.3, 0.5); hit.push(...strike(p, { at: { x: w.x, y: w.y, z: 0 }, r: 44, skip: hit, mult: 1.9, kb: 250, launch: 130, cold: 2, big: true, gain: 0 })); }
-        } });
-        p.more = { name: 'skill3', t: 3.9, act: 'breakWall', wall: z, use: (h, T) => World.zones.includes(z) && groundDist(T, z) < 46 && rand() < 0.1 }; p.wall = z;
+      dur: 0.6, chain: 0.4, free: 0.44, guards: true, ...beat('skill3', 0.18, 0.6, 'cast'),
+      cues: [[0, (p) => { Sound.charge(0.16); FX.light(p.x, p.y, 130, '#88d0ff', 0.3, 0.35); }], [0.16, (p) => {
+        Sound.ice(); Sound.skate(); p.jolt(3); FX.ring(p.x, p.y, 58, '#88d0ff', { dur: 0.34, w: 6 }); FX.play('frost_flakes', p.x, p.y, { up: -4, dur: 0.7, layer: 'under' }); FX.light(p.x, p.y, 170, '#88d0ff', 0.4, 0.5);
+        strike(p, { r: 50, mult: 0.6, kb: 170, cold: 1, stop: 0.04, shake: 3, gain: 0 });
+        const z = (p.ward = lay(p, { x: p.x, y: p.y, r: 30, follow: p, life: WARD.life, a: rand(TAU), gems: Array(WARD.n).fill(true), calm: 0, each: (q, dt) => { q.a += dt * 1.9; },
+          cover(h, from, spec) { // 맞는 순간 때린 쪽에 가까운 결정이 대신 깨진다. 센 공격에는 둘이 깨진다
+            if (this.t < this.calm) return true; if (!this.gems.includes(true)) return false; this.calm = this.t + 0.22; const to = Math.atan2(from.y - h.y, from.x - h.x), off = (i) => Math.abs(((this.a + (i * TAU) / WARD.n - to) % TAU + TAU * 1.5) % TAU - Math.PI);
+            for (let k = spec?.big ? 2 : 1; k > 0 && this.gems.includes(true); k--) { const i = this.gems.reduce((m, on, j) => (on && (m < 0 || off(j) < off(m)) ? j : m), -1), c = gemAt(h, this, i); this.gems[i] = false; FX.play('frost_hit', c.wx, c.wy, { up: 6, dur: 0.4 }); FX.debris(c.wx, c.wy, FROST_COLORS, 7); }
+            Sound.crackle(); Sound.ice(); FX.text('BLOCK', h.x, h.y, 78, '#d4f2ff'); FX.light(h.x, h.y, 120, '#88d0ff', 0.2, 0.5); h.mp = Math.min(RULES.mp, h.mp + 3);
+            if (groundDist(from, h) < 95) { if (from.kit) from.chill = Math.max(from.chill, 1.2); } if (!this.gems.includes(true)) this.life = 0; return true;
+          },
+          end: (q) => { if (p.more?.act === 'shards') p.more = null; q.gems.forEach((on, i) => { if (!on) return; const c = gemAt(p, q, i); FX.debris(c.wx, c.wy, FROST_COLORS, 4); }); if (q.gems.includes(true)) { Sound.crackle(); FX.play('frost_flakes', p.x, p.y, { up: -4, dur: 0.6, layer: 'under' }); } } }));
+        drawWard(p, z); p.more = { name: 'skill3', t: WARD.life - 0.1, act: 'shards', wait: 1.9, use: (h, T, d) => z.t > 0.8 && d < 200 && rand() < (z.t > WARD.life - 1.6 ? 0.12 : 0.012) };
       }]],
     },
-    breakWall: { dur: 0.4, chain: 0.24, free: 0.26, ...beat('skill3', 0.1, 0.4, 'cast', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0.08, (p) => { Sound.just(); if (World.zones.includes(p.wall)) p.wall.life = 0; }]] },
+    // 남은 결정을 하나씩 쏜다. 쏘는 동안 방향을 바꿀 수 있고, 마지막 결정은 크게 날려 보낸다
+    shards: {
+      dur: 0.74, chain: 0.56, free: 0.6, ...beat('skill3', 0.1, 0.74, 'cast', { cut: [2, 2, 3, 5, 6, 7] }), each(p) { if (p.t > 0.06 && p.t < 0.5) p.turnTo(p.ctl.facing); },
+      cues: [[0.08, (p) => {
+        const z = p.ward; if (!World.zones.includes(z)) return; const n = z.gems.filter(Boolean).length; z.life = Math.max(z.life, z.t + 1);
+        for (let j = 0; j < n; j++) FX.after(j * 0.07, () => {
+          if (!World.zones.includes(z) || p.state !== 'free') return; const i = z.gems.indexOf(true), v = { ...p.look }, last = z.gems.filter(Boolean).length === 1; if (i < 0) return; const c = gemAt(p, z, i); z.gems[i] = false; if (last) z.life = 0;
+          Sound.swing(2); if (last) { Sound.ice(); p.jolt(4); } const a = [c.x, c.y], side = last ? 0 : [-10, 10, -4, 6, 0][j % 5], s = shoot(p, v, { fx: 'frost_lance', speed: 560, life: 0.4, r: last ? 13 : 10, up: 24, ahead: 26, side, trail: FROST_COLORS, draw: drawShard, end: (q) => { FX.play(last ? 'frost_shatter' : 'frost_hit', q.x, q.y, { up: last ? 0 : 6, dur: last ? 0.5 : 0.35 }); }, spec: last ? { mult: 0.8, kb: 270, launch: 130, cold: 2, big: true, stop: 0.08, shake: 5, gain: 0 } : { mult: 0.3, kb: 30, cold: 1, soft: true, gain: 0 } });
+          FX.brush('over', 0.1, (g, t, k) => { const e = Cam.project(s.x, s.y, s.z + s.lift); dotLine(g, a[0], a[1], e.x, e.y - s.up, '#88d0ff', 3 * (1 - k)); dotLine(g, a[0], a[1], e.x, e.y - s.up, '#ffffff', 1, k); }); // 돌던 자리에서 튀어 나간 자국
+        });
+      }]],
+    },
 
     /* 궁극기 절대영도: 냉기의 고리가 바닥 끝까지 퍼진다. 고리가 지나갈 때 땅에 선 상대는 모두 얼어붙고, 바닥은 한동안 빙판이 된다 */
     ult: {

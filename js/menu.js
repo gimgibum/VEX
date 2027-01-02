@@ -11,7 +11,7 @@ class Demo {
   update(dt, h) {
     this.mv = { x: 0, y: 0, on: false }; const d = World.dummies[0];
     if (h.act?.steer) { const s = Math.sin(World.time * 2.6); this.mv = { ...Cam.toWorld(s, 0), on: true }; return; } // 움직이며 쓰는 기술
-    if (h.more && h.state === 'free' && (!h.act || h.t > h.act.chain)) { if ((this.hold = (this.hold ?? 0.45) - dt) < 0) { this.hold = undefined; this.face(h, d); this.want = h.more.name; } return; } // 이어서 한 번 더 누르는 기술
+    if (h.more && h.state === 'free' && (!h.act || h.t > h.act.chain)) { if ((this.hold = (this.hold ?? h.more.wait ?? 0.45) - dt) < 0) { this.hold = undefined; this.face(h, d); this.want = h.more.name; } return; } // 이어서 한 번 더 누르는 기술
     if (h.act || h.state !== 'free' || (this.wait -= dt) > 0) return;
     const a = this.list[this.n % this.list.length], first = a !== this.list[(this.n + this.list.length - 1) % this.list.length] && !(/^atk[234]$/.test(a)); this.walk += dt;
     if (this.only && !this.n === false && a === this.list[0] && World.shots.length + World.zones.length && this.walk < 6) return; // 하나만 보일 때는 남은 것이 사라진 뒤에 다시 쓴다
@@ -24,7 +24,9 @@ class Demo {
     if (!a.startsWith('atk') || a === 'atk1') this.face(h, d);
     h.mp = RULES.mp; h.hp = RULES.hp * 0.6; h.dodgeCd = h.tired = 0; for (const k in h.cd) h.cd[k] = 0;
     if (a.startsWith('atk')) { h.step = a.slice(-1) - 1; h.stepT = 1; this.want = 'attack'; } else this.want = a;
-    if (h.kit.actions[a].parry) FX.after(0.45, () => { if (h.act?.parry) h.hurt(0, { x: 1, y: 0 }, {}, d); }); // 받아치는 기술은 맞아야 보인다
+    const { parry, guards } = h.kit.actions[a]; // 받아치거나 막는 기술은 맞아야 보인다
+    if (parry) FX.after(0.45, () => { if (h.act?.parry) h.hurt(0, { x: 1, y: 0 }, {}, d); });
+    if (guards) for (const t of [1, 1.5]) FX.after(t, () => { h.shielded(d); });
   }
   face(h, d) { h.turnTo({ x: d.x - h.x, y: d.y - h.y }); }
 }

@@ -85,11 +85,11 @@ const Online = {
   KEEP: ['x', 'y', 'z', 'vx', 'vy', 'vz', 'base', 'hp', 'mp', 'lives', 'kos', 'place', 'state', 'st', 'cd', 'dodgeCd', 'tired', 'safe', 'look', 'deck'],
   // 날아가는 것과 쓰던 기술을 모두 거두고 모두를 가만히 선 상태로 되돌린다. 자리와 체력은 방장이 보낸 것(snap)으로 덮는다
   mend(snap) {
-    for (const k of ['shots', 'zones', 'walls', 'cages']) World[k] = []; World.still = null; FX.later.length = 0; Dice.seed(snap.seed);
+    for (const k of ['shots', 'zones', 'cages']) World[k] = []; World.still = null; FX.later.length = 0; Dice.seed(snap.seed);
     World.time = snap.time; Game.intro = snap.intro; Game.end = snap.end; Arena.reset();
     World.heroes.forEach((h, i) => {
       for (const k of Object.keys(h)) if (!this.base.has(k) && !['who', 'left', 'deck'].includes(k)) delete h[k];
-      Object.assign(h, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, turn: 1, tell: null, grip: null, more: null, tags: {}, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, jam: 0, lull: 0, juggle: 0, by: null, byT: 0, landed: -9, air: false, airUsed: false, stun: 0, smackT: 0, padT: 0 });
+      Object.assign(h, { act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, turn: 1, tell: null, grip: null, more: null, ward: null, tags: {}, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, jam: 0, lull: 0, juggle: 0, by: null, byT: 0, landed: -9, air: false, airUsed: false, stun: 0, smackT: 0, padT: 0 });
       for (const k of this.KEEP) if (snap.heroes[i][k] !== undefined) h[k] = structuredClone(snap.heroes[i][k]); h.aspect();
       if (!['fall', 'gone', 'drop', 'out', 'win'].includes(h.state)) { h.to('free'); h.z = 0; } h.from = { x: h.x, y: h.y }; h.ctl = h.human ? new Pilot() : new Bot(); delete h.was;
     });

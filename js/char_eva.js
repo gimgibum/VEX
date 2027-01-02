@@ -87,7 +87,7 @@ function spinTop(p, f) {
     const left = q.end - t, tired = clamp(1 - left / 0.45, 0, 1); // 힘이 다해 가는 정도
     q.speed *= Math.exp(-1.15 * dt); q.a += lerp(31, 13, tired) * dt;
     f.x += q.v.x * q.speed * dt; f.y += q.v.y * q.speed * dt;
-    for (const s of Arena.solids(p)) { if ((s.hc ?? s.h) <= (f.base || 0) + STAIR) continue; const d = Arena.gap(s, f.x, f.y), nx = Arena.gx, ny = Arena.gy, hit = q.v.x * nx + q.v.y * ny; if (d < 11) { f.x += nx * (11 - d); f.y += ny * (11 - d); if (hit < 0) { q.v = { x: q.v.x - 2 * hit * nx, y: q.v.y - 2 * hit * ny }; Sound.punch(false); FX.sparks(f.x, f.y, 20, q.v, 8, EVA_COLORS, 0.7); } } } // 기둥과 벽에서는 튕긴다
+    for (const s of Arena.blocks) { if ((s.hc ?? s.h) <= (f.base || 0) + STAIR) continue; const d = Arena.gap(s, f.x, f.y), nx = Arena.gx, ny = Arena.gy, hit = q.v.x * nx + q.v.y * ny; if (d < 11) { f.x += nx * (11 - d); f.y += ny * (11 - d); if (hit < 0) { q.v = { x: q.v.x - 2 * hit * nx, y: q.v.y - 2 * hit * ny }; Sound.punch(false); FX.sparks(f.x, f.y, 20, q.v, 8, EVA_COLORS, 0.7); } } } // 기둥과 벽에서는 튕긴다
     if (Arena.edge(f.x, f.y) < -4) f.grip.dur = q.end = t; // 벼랑을 넘으면 돌던 채로 떨어진다
     f.turnTo?.({ x: Math.cos(q.a), y: Math.sin(q.a) }); f.show?.('idle', 0); if (f.kit) f.bend = { lean: Math.sin(t * 15) * (2 + tired * 7), drop: 0, x: 0, up: 0 }; else f.sway = Math.sin(q.a) * 12;
     q.path.push([f.x, f.y, t]); while (t - q.path[0][2] > 0.5) q.path.shift();

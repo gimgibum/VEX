@@ -33,18 +33,17 @@ const Arena = {
     if (p > 0 && q > 0) { d = Math.hypot(p, q); nu = (p / d) * Math.sign(u); nv = (q / d) * Math.sign(v); } else if (p > q) { d = p; nu = Math.sign(u) || 1; } else { d = q; nv = Math.sign(v) || 1; }
     this.gx = nu * c - nv * s; this.gy = nu * s + nv * c; return d;
   },
-  solids(o) { return World.walls.length ? [...this.blocks, ...World.walls.filter((w) => w.owner !== o)] : this.blocks; }, // 맵에 있는 것과, 다른 사람이 세운 벽
   // 그 자리 바닥의 높이
   floor(x, y) {
     let z = 0; for (const b of this.tops) { const q = b.box; if (b.h > z && x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && this.gap(b, x, y) <= 0) z = b.h; }
     return z;
   },
   // 높이가 z 인 것이 이 자리에서 무엇에 닿는지(닿은 것을 돌려준다). 날아가는 공격이 쓴다
-  touch(o, x, y, z, pad) { for (const b of this.solids(o)) if (!(b.slab || (b.hc ?? b.h) <= z) && this.gap(b, x, y) < pad) return b; return null; },
+  touch(o, x, y, z, pad) { for (const b of this.blocks) if (!(b.slab || (b.hc ?? b.h) <= z) && this.gap(b, x, y) < pad) return b; return null; },
   // p 에서 v 쪽으로 쏜 빛이 막히는 거리
   ray(o, p, v, max, z = 0) {
     let best = max;
-    for (const b of this.solids(o)) {
+    for (const b of this.blocks) {
       if (b.slab || (b.hc ?? b.h) <= z) continue; const dx = b.x - p.x, dy = b.y - p.y;
       if (b.r) { const a = dx * v.x + dy * v.y, k = Math.abs(dy * v.x - dx * v.y); if (a > 0 && k < b.r) best = Math.min(best, a - Math.sqrt(b.r * b.r - k * k)); continue; }
       const c = b.c ?? 1, s = b.s ?? 0, t = this.slab([-(dx * c + dy * s), -(dy * c - dx * s)], [v.x * c + v.y * s, v.y * c - v.x * s], b); if (t !== null && t > 0) best = Math.min(best, t);
@@ -72,7 +71,7 @@ const Arena = {
       o.x += nx * k; o.y += ny * k; if (v < 0) { o.vx -= nx * v * 1.3; o.vy -= ny * v * 1.3; } c.touch?.(o);
     }
     const z = (o.z || 0) + (o.base || 0);
-    for (const p of this.solids(o)) {
+    for (const p of this.blocks) {
       if (p.hw === 0 || z >= (p.hc ?? p.h) - (p.top ? STAIR : 0)) continue;
       const k = 9 - this.gap(p, o.x, o.y), nx = this.gx, ny = this.gy; if (k <= 0) continue;
       const v = o.vx * nx + o.vy * ny;
