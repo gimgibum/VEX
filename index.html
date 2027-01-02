@@ -12,8 +12,14 @@
 <canvas id="beam" aria-hidden="true"></canvas>
 <canvas id="cut" aria-hidden="true"></canvas>
 
-<p id="prompt">아무 키나 화면을 눌러 시작</p>
+<p id="prompt" role="alert"></p>
+<nav id="modes" aria-label="게임 고르기">
+  <button id="mode-bots" type="button" class="main"><b>봇전</b><small>봇과 싸우기</small></button>
+  <button id="mode-net" type="button"><b>온라인 대전</b><small>친구와 싸우기</small></button>
+  <button id="mode-train" type="button"><b>훈련장</b><small>기술 연습하기</small></button>
+</nav>
 <p id="toast" role="status"></p>
+<p id="load" role="status">맵을 준비하는 중입니다</p>
 
 <section id="select" aria-labelledby="select-title">
   <h1 id="select-title">캐릭터 선택</h1>
@@ -22,21 +28,47 @@
     <ul id="pick-skills"></ul>
   </div>
   <div id="cards"></div>
-  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다. 체력은 200입니다. 피해는 맞을 때마다 10% 안에서 오르내리고, 12% 확률로 치명타(×1.6)가 됩니다.</p>
-  <div class="go"><button id="go-brawl" type="button" class="main">난투 맵 고르기 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
+  <p>체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고, 모두 잃으면 탈락합니다. 체력은 200입니다. 피해는 맞을 때마다 10% 안에서 오르내리고, 12% 확률로 치명타(×1.6)가 됩니다.</p>
+  <div class="go"><button id="go-map" type="button" class="main"><span>맵 고르기</span> <kbd>Enter</kbd></button><button id="go-title" type="button">처음 화면으로</button></div>
 </section>
 
 <section id="stage" aria-labelledby="stage-title">
   <h1 id="stage-title">맵 선택</h1>
   <div id="map-info" aria-live="polite"><strong id="map-name"></strong><p id="map-about"></p></div>
   <div id="maps"></div>
+  <div id="match" class="opts"></div>
   <div class="go"><button id="go-fight" type="button" class="main"><span></span> <kbd>Enter</kbd></button><button id="go-back" type="button">캐릭터 선택으로</button></div>
+</section>
+
+<section id="online" aria-labelledby="online-title">
+  <h1 id="online-title">온라인 대전</h1>
+  <div class="box">
+    <label for="net-name">내 이름</label><input id="net-name" type="text" maxlength="10" autocomplete="off" spellcheck="false">
+    <div class="ways">
+      <div><h2>방 만들기</h2><p>방을 만들고 친구에게 코드나 링크를 보냅니다. 넷까지 함께 싸울 수 있습니다.</p><button id="net-make" type="button" class="main">방 만들기</button></div>
+      <form id="net-join"><h2><label for="net-code">방에 들어가기</label></h2><p>친구에게 받은 다섯 글자 코드를 넣습니다.</p><div><input id="net-code" type="text" maxlength="5" placeholder="코드" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="net-enter" type="submit">들어가기</button></div></form>
+    </div>
+    <p id="net-msg" role="status"></p>
+  </div>
+  <div class="go"><button id="net-back" type="button">처음 화면으로</button></div>
+</section>
+
+<section id="room" aria-labelledby="room-code">
+  <div id="room-head"><small>방 코드</small><h1 id="room-code"></h1><button id="room-link" type="button">초대 링크 보내기</button><p id="room-state" role="status"></p></div>
+  <div id="seats"></div>
+  <div id="room-body">
+    <div id="room-chars"></div>
+    <div id="room-rule"><button id="room-map" type="button"><img alt="" width="208" height="117"><i>?</i><span><b></b><small>맵 바꾸기</small></span></button><div id="room-opts" class="opts"></div></div>
+  </div>
+  <p id="room-why" role="status"></p>
+  <div class="go"><button id="room-go" type="button" class="main">시작 <kbd>Enter</kbd></button><button id="room-skills" type="button">기술 보기</button><button id="room-out" type="button">나가기</button></div>
 </section>
 
 <section id="result" aria-labelledby="result-title">
   <h1 id="result-title"></h1>
   <p id="result-text"></p>
-  <div class="go"><button id="again" type="button" class="main">다시 싸우기 <kbd>Enter</kbd></button><button id="change-map" type="button">맵 바꾸기</button><button id="change" type="button">캐릭터 바꾸기</button></div>
+  <ol id="ranks"></ol>
+  <div class="go"><button id="to-room" type="button" class="main" hidden>방으로 <kbd>Enter</kbd></button><button id="again" type="button" class="main">다시 싸우기 <kbd>Enter</kbd></button><button id="change-map" type="button">맵 바꾸기</button><button id="change" type="button">캐릭터 바꾸기</button><button id="home" type="button">처음 화면으로</button></div>
 </section>
 
 <div id="side">
@@ -79,6 +111,7 @@
   </div>
 </dialog>
 
+<script src="js/exact.js"></script>
 <script src="js/core.js"></script>
 <script src="js/input.js"></script>
 <script src="js/audio.js"></script>
@@ -117,11 +150,14 @@
 <script src="js/char_frost.js"></script>
 <script src="js/char_thorn.js"></script>
 <script src="js/bots.js"></script>
+<script src="js/lockstep.js"></script>
+<script src="js/link.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/cutin.js"></script>
 <script src="js/title.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/menu.js"></script>
+<script src="js/room.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

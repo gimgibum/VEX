@@ -43,20 +43,20 @@ const FX = {
   aim(name, a, v, ahead = 0, o = {}) { const d = dirOf(Cam.toView(v)); return this.play(name, a.x + v.x * ahead, a.y + v.y * ahead, { z: a.z || 0, face: o.flip ? { D: 'U', U: 'D', F: 'B', B: 'F' }[d.face] || d.face : d.face, dir: d.dir || a.dir || 1, ...o }); },
   light(x, y, r, color, dur = 0.2, glow = 0.35) { this.lights.push({ x, y, r, color, dur, glow, t: 0 }); },
   dust(x, y, n = 1) {
-    for (let i = 0; i < n; i++) this.sprite(pick(Art.dust), x + rand(-6, 6), y + rand(-3, 4), { dir: pick([-1, 1]), dur: rand(0.3, 0.5), layer: 'ground' });
+    for (let i = 0; i < n; i++) this.sprite(some(Art.dust), x + fuzz(-6, 6), y + fuzz(-3, 4), { dir: some([-1, 1]), dur: fuzz(0.3, 0.5), layer: 'ground' });
   },
   sparks(x, y, z, d, n, colors, power = 1) { // d: 튀는 방향 { x, y }
     const base = Math.atan2(d.y, d.x);
     for (let i = 0; i < n; i++) {
-      const a = base + rand(-0.6, 0.6), v = rand(50, 240) * power;
-      this.parts.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(-0.4, 0.6) * v + rand(20, 80), g: 420, life: rand(0.2, 0.55), t: 0, color: pick(colors), streak: rand() < 0.55 });
+      const a = base + fuzz(-0.6, 0.6), v = fuzz(50, 240) * power;
+      this.parts.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: fuzz(-0.4, 0.6) * v + fuzz(20, 80), g: 420, life: fuzz(0.2, 0.55), t: 0, color: some(colors), streak: fuzz() < 0.55 });
     }
   },
   debris(x, y, colors, n) {
-    for (let i = 0; i < n; i++) this.parts.push({ x: x + rand(-8, 8), y: y + rand(-5, 5), z: rand(8, 44), vx: rand(-90, 90), vy: rand(-60, 60), vz: rand(40, 190), g: 520, life: rand(0.6, 1.2), t: 0, color: pick(colors), size: pick([1, 2, 2, 3]), bounce: true });
+    for (let i = 0; i < n; i++) this.parts.push({ x: x + fuzz(-8, 8), y: y + fuzz(-5, 5), z: fuzz(8, 44), vx: fuzz(-90, 90), vy: fuzz(-60, 60), vz: fuzz(40, 190), g: 520, life: fuzz(0.6, 1.2), t: 0, color: some(colors), size: some([1, 2, 2, 3]), bounce: true });
   },
   ghost(a, tone, pose, life = 0.26, shift = 0) { const v = Cam.toWorld(shift, 0); this.ghosts.push({ x: a.x + v.x, y: a.y + v.y, z: a.z, dir: a.dir * (a.turn || 1), kit: a.kit, tone, pose, bend: a.bend, life, t: 0 }); },
-  text(str, x, y, up, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x, y, up, color, scale, life, t: 0, off: rand(-7, 7), vx: rand(-12, 12) }); },
+  text(str, x, y, up, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x, y, up, color, scale, life, t: 0, off: fuzz(-7, 7), vx: fuzz(-12, 12) }); },
   darken(t) { this.darkT = t; },
   // 게임에서 직접 그리는 이펙트(칼금, 채찍, 사슬, 광선). fn(g, 지난 시간, 0~1 진행). fn 이 false 를 돌려주면 거기서 끝난다. layer 는 sprite 와 같다
   brush(layer, dur, fn) { const b = { layer, dur, fn, t: 0 }; this.brushes.push(b); return b; },

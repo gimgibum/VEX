@@ -40,8 +40,8 @@ const Rim = { nx: 0, ny: 0 };
 function rimDist(pts, x, y) {
   let best = Infinity, px = 0, py = 0, odd = false, sx = 0, sy = 0;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const ax = pts[j][0], ay = pts[j][1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), qx = ax + dx * t, qy = ay + dy * t, d = (x - qx) ** 2 + (y - qy) ** 2;
-    if (d < best) { best = d; px = qx; py = qy; sx = -dy; sy = dx; }
+    const ax = pts[j][0], ay = pts[j][1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = x - ax - dx * t, ey = y - ay - dy * t, d = ex * ex + ey * ey;
+    if (d < best) { best = d; px = ax + dx * t; py = ay + dy * t; sx = -dy; sy = dx; }
     if ((ay > y) !== (pts[i][1] > y) && x < (dx * (y - ay)) / dy + ax) odd = !odd;
   }
   const d = Math.sqrt(best), k = odd ? 1 : -1;

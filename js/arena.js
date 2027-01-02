@@ -78,7 +78,7 @@ const Arena = {
       const v = o.vx * nx + o.vy * ny;
       if (p.breaks && v < -p.breaks && (bounce || o.state === 'hurt')) { this.smash(p, o); o.vx *= 0.8; o.vy *= 0.8; continue; } // 철망은 세게 부딪히면 뚫린다
       o.x += nx * k; o.y += ny * k;
-      if (p.spring && v < -20) { const e = Math.max(p.spring, -v * (bounce || o.state === 'hurt' ? 0.95 : 0.6)); o.vx += nx * (e - v); o.vy += ny * (e - v); p.hit = World.time; FX.sparks(o.x - nx * 9, o.y - ny * 9, 16, { x: nx, y: ny }, 9, p.chips || this.map.chips, 0.8); Sound.near = o.human ? 1 : 0.4; Sound.jump(); Sound.near = 1; continue; } // 말랑한 것에 부딪히면 튕겨 나온다
+      if (p.spring && v < -20) { const e = Math.max(p.spring, -v * (bounce || o.state === 'hurt' ? 0.95 : 0.6)); o.vx += nx * (e - v); o.vy += ny * (e - v); p.hit = World.time; FX.sparks(o.x - nx * 9, o.y - ny * 9, 16, { x: nx, y: ny }, 9, p.chips || this.map.chips, 0.8); Sound.near = o.mine ? 1 : 0.4; Sound.jump(); Sound.near = 1; continue; } // 말랑한 것에 부딪히면 튕겨 나온다
       if (v < 0) { const e = bounce ? 1.5 : 1; o.vx -= nx * v * e; o.vy -= ny * v * e; if (bounce && v < -90) { FX.debris(o.x - nx * 9, o.y - ny * 9, this.map.chips || ['#9c8fa3', '#61566d', '#483e55'], 8); FX.shake = Math.max(FX.shake, 3); Sound.land(); } }
     }
   },
@@ -101,7 +101,7 @@ const Arena = {
     for (const p of this.map.pads || []) for (const h of World.heroes) {
       if (h.z > 2 || h.dead || (h.padT || 0) > World.time || !['free', 'hurt', 'tumble', 'down'].includes(h.state) || Math.hypot(h.x - p.x, h.y - p.y) > p.r) continue;
       const free = h.state === 'free'; h.padT = World.time + (free ? 0.25 : 5); h.vz = free ? p.vz : p.vz * 0.7; h.z = 1; if (!free) { const a = rand(TAU); h.vx += Math.cos(a) * 110; h.vy += Math.sin(a) * 110; } // 쓰러진 채로 계속 튀지 않게 옆으로 밀어낸다
-      Sound.near = h.human ? 1 : 0.5; Sound.jump(); Sound.just(); FX.ring(p.x, p.y, p.r * 2.2, p.color, { dur: 0.35, w: 4 }); FX.light(p.x, p.y, 120, p.color, 0.4, 0.5); Sound.near = 1;
+      Sound.near = h.mine ? 1 : 0.5; Sound.jump(); Sound.just(); FX.ring(p.x, p.y, p.r * 2.2, p.color, { dur: 0.35, w: 4 }); FX.light(p.x, p.y, 120, p.color, 0.4, 0.5); Sound.near = 1;
       if (h.state === 'free') { h.stopAct(); h.tell = null; h.air = true; h.airUsed = false; } else h.to('tumble');
     }
     this.map.tick?.(dt, this.run);
@@ -112,12 +112,12 @@ const Arena = {
   carry(o, vx, vy, dt) { if (o.z > 0 || o.dead || ['fall', 'gone', 'out', 'drop', 'held', 'win'].includes(o.state)) return false; o.x += vx * dt; o.y += vy * dt; return true; },
   // 맵의 장치에 맞았다. test(f) 가 참인 것만 맞고, 방향은 dir(f)
   smack(test, dir, { mult = 1.5, kb = 260, launch = 200, rest = 1 } = {}) {
-    for (const f of World.targets) { if (!f.exposed || f.state === 'win' || (f.smackT || 0) > World.time || !test(f)) continue; f.smackT = World.time + rest; const d = dir(f), dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (!f.hurt(dmg, d, { kb, launch, big: true, gain: 0 }, null)) continue; Sound.near = f.human ? 1 : 0.5; Sound.slam(); Sound.near = 1; FX.sparks(f.x, f.y, 26, d, 16, ['#ffffff', '#ffd76a', '#ff7a3c'], 1); if (f.human) FX.shake = Math.max(FX.shake, 6); FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : COLOR.white, f.human ? 2 : 1); }
+    for (const f of World.targets) { if (!f.exposed || f.state === 'win' || (f.smackT || 0) > World.time || !test(f)) continue; f.smackT = World.time + rest; const d = dir(f), dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (!f.hurt(dmg, d, { kb, launch, big: true, gain: 0 }, null)) continue; Sound.near = f.mine ? 1 : 0.5; Sound.slam(); Sound.near = 1; FX.sparks(f.x, f.y, 26, d, 16, ['#ffffff', '#ffd76a', '#ff7a3c'], 1); if (f.mine) FX.shake = Math.max(FX.shake, 6); FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.mine ? COLOR.ember : COLOR.white, f.mine ? 2 : 1); }
   },
   get pull() { return this.map.gravity ?? 1; }, // 중력의 세기
   // 누구의 것도 아닌 폭발
   blast(x, y, r, { mult = 1.5, kb = 190, launch = 190 } = {}) {
-    for (const f of World.targets) { const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy) || 1; if (!f.exposed || f.state === 'win' || d > r + f.r || f.z > 60) continue; const dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (f.hurt(dmg, { x: dx / d, y: dy / d }, { kb, launch, big: true, gain: 0 }, null)) FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : COLOR.white, f.human ? 2 : 1); }
+    for (const f of World.targets) { const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy) || 1; if (!f.exposed || f.state === 'win' || d > r + f.r || f.z > 60) continue; const dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (f.hurt(dmg, { x: dx / d, y: dy / d }, { kb, launch, big: true, gain: 0 }, null)) FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.mine ? COLOR.ember : COLOR.white, f.mine ? 2 : 1); }
   },
   // 떨어져서 물이나 땅에 닿았을 때 튀는 것
   splash(x, y, z, colors, n = 34) {
@@ -167,7 +167,7 @@ const Arena = {
   },
   load(map) {
     this.map = map;
-    for (const f of map.floors) if (!f.box) { f.pts = loopOf(f.pts); const X = f.pts.map((p) => p[0]), Y = f.pts.map((p) => p[1]); f.box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
+    for (const f of map.floors) if (!f.box) { f.pts = loopOf(f.pts).map((p) => p.map((v) => Math.round(v * 64) / 64)); const X = f.pts.map((p) => p[0]), Y = f.pts.map((p) => p[1]); f.box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
     for (const b of map.blocks || []) if (!b.box) {
       if (b.turn) { b.c = Math.cos(b.turn); b.s = Math.sin(b.turn); } const q = outline(b), X = q.map((p) => p[0]), Y = q.map((p) => p[1]); b.box = b.r ? [b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r] : [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
       b.pieces ||= [[...outline(b, b.fat || 0).map((p) => [...p, b.z0 || 0]), ...outline(b, b.fat || 0).map((p) => [...p, b.h])]]; // 캐릭터를 가리는 모양

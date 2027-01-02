@@ -24,7 +24,7 @@ const suitCard = (kind, w, h) => bake(w, h, (x, y) => {
   if (big && (suitDot(kind, x, y, 5, 6, 2) || suitDot(kind, w - 1 - x, h - 1 - y, 5, 6, 2))) return SUIT_INK[kind];
   return ex === 1 || ey === 1 ? '#ffd8e6' : '#fffaf2';
 });
-const nextSuit = (p) => { if (!p.deck?.length) p.deck = shuffled(SUITS); return p.deck[0]; }; // 네 장을 섞어 차례로 쓴다
+const nextSuit = (p) => { if (p.deck?.length) return p.deck[0]; const l = shuffled(SUITS); return (p.deck = l)[0]; }; // 네 장을 섞어 차례로 쓴다
 const spot = (x, y) => ({ x, y, z: 0 });
 // 무늬마다의 효과. 스킬 1은 카드가 닿은 자리에서, 궁극기는 몸 둘레에서 나온다
 const boomAt = (p, x, y, r, mult, o = {}) => { FX.play('alice_fire', x, y, { dur: 0.8 }); FX.ring(x, y, r + 10, '#ff9a4a'); FX.light(x, y, 210, '#ff9a4a', 0.4, 0.6); FX.debris(x, y, ['#ff9a4a', '#ffd8a0', '#6a4c4c'], 12); Sound.slam(); return strike(p, { at: spot(x, y), r, mult, kb: 240, launch: 150, stop: 0.1, shake: 6, big: true, gain: 0, ...o }); };
@@ -61,7 +61,8 @@ castKit({
     const spin = (k) => { const front = k ? dots(k) : back; return Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * TAU, w = Math.cos(t), c = Math.cos(t * 0.5 + 0.5), s = Math.sin(t * 0.5 + 0.5), d = w < 0 ? back : front; return bake(27, 27, (x, y) => { const X = x - 13, Y = y - 13, u = Math.round((X * c + Y * s) / Math.max(0.16, Math.abs(w)) + 7), v = Math.round(-X * s + Y * c + 10), q = (v * 15 + u) * 4; return u < 0 || v < 0 || u > 14 || v > 20 || d[q + 3] < 128 ? null : '#' + [d[q], d[q + 1], d[q + 2]].map((n) => n.toString(16).padStart(2, '0')).join(''); }); }); }; // 빙글빙글 날아가는 카드
     for (const k of [...SUITS, '']) Art.fx['alice_' + (k ? 'of_' + k : 'joker')] = { faces: { S: spin(k) }, dur: 0.36 };
   },
-  over(g, p, x, y) { if (p.state === 'out' || (p.name === 'ult' && p.act)) return; const c = this.cards[nextSuit(p)].small; g.drawImage(c, x + (p.human ? 9 : 22), y - 13 + Math.round(Math.sin(World.time * 3) * 1)); },
+  born: nextSuit, // 나올 때부터 다음 카드가 정해져 있다
+  over(g, p, x, y) { if (p.state === 'out' || (p.name === 'ult' && p.act)) return; const c = this.cards[p.deck?.[0]]?.small; if (c) g.drawImage(c, x + (p.mine ? 9 : 22), y - 13 + Math.round(Math.sin(World.time * 3) * 1)); },
   actions: {
     atk1: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('basic', 0.08, 0.32, 'throw'), cues: [[0.07, (p) => { Sound.card(); card(p, 0); }]] },
     atk2: { dur: 0.32, chain: 0.19, free: 0.24, ...beat('skill1', 0.08, 0.32, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.07, (p) => { Sound.card(); card(p, 0, { side: 4 }); }]] },
@@ -74,7 +75,7 @@ castKit({
     // 카드 뽑기: 무늬마다 다른 일이 일어난다
     skill1: {
       dur: 0.56, chain: 0.38, free: 0.42, ...beat('skill1', 0.18, 0.56, 'throw', { cut: [0, 3, 4, 5, 6, 7] }),
-      cues: [[0, (p) => { const kind = nextSuit(p); p.deck.shift(); p.drawn = kind; Sound.sparkle(); const c = p.kit.cards[kind].big; FX.brush('over', 0.42, (g, t, k) => { const q = Cam.project(p.x, p.y, p.z), up = 84 + easeOut(k) * 10; if (k > 0.8 && ((t * 50) | 0) & 1) return; const w = Math.max(1, Math.round(c.width * Math.abs(Math.cos(Math.min(1, k * 2.4) * Math.PI * 1)))); g.drawImage(c, Math.round(q.x) - (w >> 1), Math.round(q.y - up) - (c.height >> 1), w, c.height); }); }],
+      cues: [[0, (p) => { const kind = nextSuit(p); p.deck.shift(); nextSuit(p); p.drawn = kind; Sound.sparkle(); const c = p.kit.cards[kind].big; FX.brush('over', 0.42, (g, t, k) => { const q = Cam.project(p.x, p.y, p.z), up = 84 + easeOut(k) * 10; if (k > 0.8 && ((t * 50) | 0) & 1) return; const w = Math.max(1, Math.round(c.width * Math.abs(Math.cos(Math.min(1, k * 2.4) * Math.PI * 1)))); g.drawImage(c, Math.round(q.x) - (w >> 1), Math.round(q.y - up) - (c.height >> 1), w, c.height); }); }],
         [0.18, (p) => {
           const kind = p.drawn, face = { fx: 'alice_of_' + kind }; Sound.card(); Sound.swing(3); p.push(-60);
           if (kind === 'spade') for (let i = 0; i < 3; i++) FX.after(i * 0.07, () => { Sound.card(); card(p, (i - 1) * 4, { ...face, speed: 620, life: 0.42, pierce: true, r: 11, trail: ['#3a2a4e', '#8b78e8', '#ffffff'] }, { mult: 1, kb: 150, launch: i === 2 ? 120 : 0, gain: 0 }); });

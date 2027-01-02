@@ -139,8 +139,8 @@ castKit({
           FX.ring(o.x, o.y, 430, '#3c94e4', { dur: 1, w: 12 }); FX.ring(o.x, o.y, 400, '#88d0ff', { dur: 1, w: 6 });
           lay(p, { x: o.x, y: o.y, r: 1, life: 6, follow: null, each: (z) => {
             const R = z.t * SPEED; for (const f of World.targets) {
-              if (f.dead) continue; if (f.z < 8) slippery(p, f, z.t > 1); if (f === p || touched.has(f) || groundDist(f, o) > R || z.t > 1.7) continue; touched.add(f); if (f.z > 10 || !f.exposed) { if (f.human) FX.text('SAFE', f.x, f.y, 70, '#d4f2ff'); continue; }
-              f.thaw = 0; if (f.safe > 0) { if (f.human) f.justDodge(); continue; } strike(p, { only: [f], mult: 1.2, kb: 0, stun: 0.3, stop: 0.03, gain: 0 }); f.thaw = 0; if (f.freeze(p, 2.8, 5.6)) FX.play('frost_flakes', f.x, f.y, { up: -10, dur: 0.6 });
+              if (f.dead) continue; if (f.z < 8) slippery(p, f, z.t > 1); if (f === p || touched.has(f) || groundDist(f, o) > R || z.t > 1.7) continue; touched.add(f); if (f.z > 10 || !f.exposed) { if (f.mine) FX.text('SAFE', f.x, f.y, 70, '#d4f2ff'); continue; }
+              f.thaw = 0; if (f.safe > 0) { if (f.human) f.justDodge(p); continue; } strike(p, { only: [f], mult: 1.2, kb: 0, stun: 0.3, stop: 0.03, gain: 0 }); f.thaw = 0; if (f.freeze(p, 2.8, 5.6)) FX.play('frost_flakes', f.x, f.y, { up: -10, dur: 0.6 });
             }
           } });
         }]],
