@@ -16,8 +16,13 @@ function dotLine(g, x0, y0, x1, y1, color, width = 1, from = 0, to = 1) {
 function dotPath(g, pts, color, grow = 0) {
   g.fillStyle = color;
   for (let i = 1; i < pts.length; i++) {
-    const [x0, y0, w0] = pts[i - 1], [x1, y1, w1] = pts[i], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
-    for (let j = 0; j < n; j++) { const s = j / n, w = Math.round(lerp(w0, w1, s)) + grow; if (w > 0) g.fillRect(Math.round(x0 + (x1 - x0) * s) - (w >> 1), Math.round(y0 + (y1 - y0) * s) - (w >> 1), w, w); }
+    const [x0, y0, w0] = pts[i - 1], [x1, y1, w1] = pts[i], n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))), flat = Math.abs(x1 - x0) >= Math.abs(y1 - y0), solid = g.globalAlpha === 1;
+    let X = 0, Y = 0, W = 0, a = 0, b = 0; // 나란히 이어지는 점은 긴 네모 하나로 묶어 그린다. 반투명할 때는 겹친 만큼 진해지므로 묶지 않는다
+    for (let j = 0; j <= n; j++) {
+      const s = j / n, w = j < n ? Math.round(lerp(w0, w1, s)) + grow : 0, x = Math.round(x0 + (x1 - x0) * s) - (w >> 1), y = Math.round(y0 + (y1 - y0) * s) - (w >> 1);
+      if (W > 0 && w === W && (solid || w === 1) && (flat ? y === Y && x >= a - 1 && x <= b + 1 : x === X && y >= a - 1 && y <= b + 1)) { const v = flat ? x : y; if (v < a) a = v; else if (v > b) b = v; continue; }
+      if (W > 0) { if (flat) g.fillRect(a, Y, b - a + W, W); else g.fillRect(X, a, W, b - a + W); } X = x; Y = y; W = w; a = b = flat ? x : y;
+    }
   }
 }
 

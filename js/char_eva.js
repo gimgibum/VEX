@@ -7,15 +7,20 @@ const gateOf = (p, v = p.look, far = 30) => {
   const w = Cam.toView(v), c = Cam.raw(p.x + v.x * far, p.y + v.y * far, Arena.floor(p.x, p.y) + p.z + 25);
   return [c.x + (w.x < -0.2 ? -1 : 1) * (1 - Math.abs(w.x)) * (w.y < 0 ? 24 : 18), c.y];
 };
-/* 사슬 고리. 넓은 쪽이 보이는 고리와 모로 선 고리를 번갈아 잇는다. 기울기마다 한 번만 그려 두고 다시 쓴다 */
-const LINKS = {}, IRON = { ink: '#140a30', tones: ['#57498a', '#8d7fc4', '#c9c0ec', '#ffffff'] }, LIT = { ink: '#2c0f78', tones: ['#a274ff', '#cdb0ff', '#f0e6ff', '#ffffff'] };
-function linkArt(size, flat, turn, lit) { // turn: 0~15, 반 바퀴를 열여섯으로 나눈 기울기
-  return LINKS[[size, flat, turn, lit]] ||= (() => {
-    const R = 9, n = R * 2 + 1, [c, g] = makeCanvas(n, n), a = (turn / 16) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), { ink, tones } = lit ? LIT : IRON, half = (flat ? 2.5 : 2.9) * size, r = flat ? 2.5 * size : 0, w = flat ? 0.85 * Math.sqrt(size) : 0.9 * size;
+/* 사슬 고리. 넓은 쪽이 보이는 고리와 모로 선 고리를 번갈아 잇는다. 모든 기울기를 그림판 하나에 미리 그려 두고 오려 쓴다. 그림판이 하나여야 그래픽 카드가 수백 개를 한꺼번에 그린다
+   가로: 기울기 16, 세로: 둘레의 빛, 모로 선 고리, 모로 선 고리(달아오름), 넓은 고리, 넓은 고리(달아오름) */
+const LINKS = {}, LINK = 19, IRON = { ink: '#140a30', tones: ['#57498a', '#8d7fc4', '#c9c0ec', '#ffffff'] }, LIT = { ink: '#2c0f78', tones: ['#a274ff', '#cdb0ff', '#f0e6ff', '#ffffff'] };
+function linkArt(size) {
+  return LINKS[size] ||= (() => {
+    const R = 9, [sheet, g] = makeCanvas(LINK * 16, LINK * 5), r = Math.round(5 * size); g.globalAlpha = 0.28; g.fillStyle = '#7d48f0'; g.fillRect(R - r, R - r + 2, r * 2 + 1, r * 2 - 3); g.fillRect(R - r + 2, R - r, r * 2 - 3, r * 2 + 1); g.globalAlpha = 1;
+    for (let row = 1; row < 5; row++) for (let turn = 0; turn < 16; turn++) { g.setTransform(1, 0, 0, 1, turn * LINK, row * LINK); link(g, size, row > 2, turn, !(row & 1)); } // turn: 반 바퀴를 열여섯으로 나눈 기울기
+    return sheet;
+  })();
+}
+function link(g, size, flat, turn, lit) {
+    const R = 9, a = (turn / 16) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), { ink, tones } = lit ? LIT : IRON, half = (flat ? 2.5 : 2.9) * size, r = flat ? 2.5 * size : 0, w = flat ? 0.85 * Math.sqrt(size) : 0.9 * size;
     const d = (x, y) => { const u = x * ca + y * sa, v = y * ca - x * sa; return Math.abs(Math.hypot(Math.max(0, Math.abs(u) - half), v) - r) - w; }; // 고리의 살까지의 거리
     for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const q = d(x, y); if (q > 1) continue; const up = q > 0 ? 0 : clamp(Math.floor(2 + (d(x, y - 1) - d(x, y + 1)) * 0.9 - y * 0.22 - x * 0.1), 0, 3); g.fillStyle = q > 0 ? ink : tones[up]; g.fillRect(x + R, y + R, 1, 1); }
-    return c;
-  })();
 }
 // 사슬 끝의 추: 마름모꼴 칼날
 function drawBlade(g, x, y, dx, dy, size) {
@@ -26,17 +31,24 @@ function drawBlade(g, x, y, dx, dy, size) {
 function drawChain(g, pts, { size = 1, tip = false, pulse = null, alpha = 1, glow = true, hot = false } = {}) {
   const gap = 6.4 * size, out = [], n = pts.length - 1; let need = tip ? 3 * size : 0, len = 0; for (let i = n; i > 0; i--) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   for (let i = n, k = 0, run = 0; i > 0; i--) { const [x1, y1] = pts[i], [x0, y0] = pts[i - 1], l = Math.hypot(x0 - x1, y0 - y1); while (need <= run + l && l > 0) { const s = (need - run) / l; out.push([x1 + (x0 - x1) * s, y1 + (y0 - y1) * s, Math.atan2(y1 - y0, x1 - x0), k++, 1 - need / len]); need += gap; } run += l; }
-  const R = 9, put = (flat) => { for (const [x, y, a, k, s] of out) if ((k & 1) === (flat ? 1 : 0)) g.drawImage(linkArt(size, flat, ((Math.round((a / Math.PI) * 16) % 16) + 16) % 16, hot || (!!pulse && pulse.some((q) => Math.abs(q - s) * len < 5))), Math.round(x) - R, Math.round(y) - R); };
-  if (glow && alpha === 1) { g.globalAlpha = 0.28; g.fillStyle = '#7d48f0'; for (const [x, y] of out) { const r = Math.round(5 * size); g.fillRect(Math.round(x) - r, Math.round(y) - r + 2, r * 2 + 1, r * 2 - 3); g.fillRect(Math.round(x) - r + 2, Math.round(y) - r, r * 2 - 3, r * 2 + 1); } }
+  const R = 9, L = LINK, art = linkArt(size), put = (flat) => { for (const [x, y, a, k, s] of out) if ((k & 1) === (flat ? 1 : 0)) g.drawImage(art, (((Math.round((a / Math.PI) * 16) % 16) + 16) % 16) * L, ((flat ? 3 : 1) + (hot || (!!pulse && pulse.some((q) => Math.abs(q - s) * len < 5)) ? 1 : 0)) * L, L, L, Math.round(x) - R, Math.round(y) - R, L, L); };
+  if (glow && alpha === 1) for (const [x, y] of out) g.drawImage(art, 0, 0, L, L, Math.round(x) - R, Math.round(y) - R, L, L);
   g.globalAlpha = alpha; put(true); put(false); if (tip && n) { const [x, y] = pts[n], [u, v] = pts[n - 1], l = Math.hypot(x - u, y - v) || 1; drawBlade(g, x, y, (x - u) / l, (y - v) / l, size); } g.globalAlpha = 1;
 }
 // 사슬이 드나드는 균열. (dx, dy) 쪽으로 열린 납작한 구멍이고, open(0~1)만큼 벌어진다
+const GATES = {}, GATE = 31, SPIN = 20; // 크기와 방향마다 도는 모습 스무 장을 한 줄에 모은다. 한 장씩, 처음 쓸 때 그린다
 function drawGate(g, x, y, dx, dy, open, t, size = 1) {
-  if (open <= 0) return; const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, A = 9 * size * open, B = Math.max(2.4, 4.2 * size * open), R = Math.ceil(A) + 3; x = Math.round(x); y = Math.round(y);
+  if (open <= 0) return; const turn = ((Math.round((Math.atan2(dy, dx) / TAU) * 32) % 32) + 32) % 32, wide = Math.max(1, Math.round(9 * size * open)), R = (GATE - 1) / 2;
+  const n = ((t * 9 * SPIN) / TAU | 0) % SPIN; g.drawImage(gateArt(wide, turn, n), n * GATE, 0, GATE, GATE, Math.round(x) - R, Math.round(y) - R, GATE, GATE);
+}
+function gateArt(A, turn, n) {
+  const q = (GATES[A * 32 + turn] ||= { pad: makeCanvas(GATE * SPIN, GATE), done: 0 }), [c, g] = q.pad; if (q.done & (1 << n)) return c; q.done |= 1 << n;
+  const to = (turn / 32) * TAU, ux = Math.cos(to), uy = Math.sin(to), B = Math.max(2.4, A * 0.467), R = (GATE - 1) / 2;
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-    const u = (i * ux + j * uy) / B, v = (j * ux - i * uy) / A, e = Math.hypot(u, v); if (e > 1.5) continue; const a = Math.atan2(v, u) + t * 9;
+    const u = (i * ux + j * uy) / B, v = (j * ux - i * uy) / A, e = Math.hypot(u, v); if (e > 1.5) continue; const a = Math.atan2(v, u) + (n / SPIN) * TAU, x = n * GATE + R, y = R;
     if (e > 1.18) { if (Math.sin(a * 3) < 0.55) continue; g.fillStyle = '#a274ff'; } else g.fillStyle = e > 0.98 ? '#6d3cea' : e > 0.74 ? (Math.sin(a * 2) > -0.2 ? '#f0e6ff' : '#a274ff') : '#0b0520'; g.fillRect(x + i, y + j, 1, 1);
   }
+  return c;
 }
 /* 사슬을 휘두른다. len 길이, sweep: 이 각도(도)만큼 옆에서 휘둘러 들어온다, bow 휘는 정도. 끝의 칼날이 지나간 자리에 빛이 남는다 */
 function lash(p, v, len, { dur = 0.34, sweep = 60, bow = 1, crack = true, size = 1 } = {}) {
@@ -83,7 +95,7 @@ function abyssFloor(o) {
   const cracks = Array.from({ length: 11 }, (_, i) => { const a = (i / 11) * TAU + fuzz(-0.16, 0.16), l = []; for (let r = 12, b = a; r < ABYSS.r; r += fuzz(12, 24)) { l.push([o.x + Math.cos(b) * r, o.y + Math.sin(b) * r, r]); b = a + fuzz(-0.11, 0.11); } return l; }), end = 0.46 + ABYSS.spread + ABYSS.hold;
   FX.brush('ground', end, (g, t) => {
     const out = clamp((t - 0.46) / ABYSS.spread, 0, 1) * ABYSS.r, fade = clamp((end - t) / 0.3, 0, 1), R = ABYSS.r * easeOut(Math.min(1, t / 0.42)), pts = [];
-    if (out > 12) for (const [c, w] of [['#2a1170', 3], ['#8a58f6', 1.2], ['#f0e6ff', 0.3]]) { g.globalAlpha = fade * (w > 2 ? 0.8 : 0.65 + 0.35 * Math.sin(t * 9)); for (const l of cracks) { const q = l.filter((c) => c[2] <= out).map(([x, y, r]) => { const c = Cam.project(x, y); return [c.x, c.y, Math.max(1, w * (1.5 - r / ABYSS.r))]; }); if (q.length > 1) dotPath(g, q, c); } }
+    if (out > 12) for (const [c, w] of [['#2a1170', 3], [['#6d3cea', '#8a58f6', '#a274ff'][Math.round(1 + Math.sin(t * 9))], 1.2], ['#f0e6ff', 0.3]]) { g.globalAlpha = fade; for (const l of cracks) { const q = l.filter((c) => c[2] <= out).map(([x, y, r]) => { const c = Cam.project(x, y); return [c.x, c.y, Math.max(1, w * (1.5 - r / ABYSS.r))]; }); if (q.length > 1) dotPath(g, q, c); } }
     for (let i = 0; i <= 90; i++) { const a = (i / 90) * TAU + t * 0.5 - 1.2 * (1 - Math.min(1, t / 0.42)) ** 2, c = Cam.project(o.x + Math.cos(a) * R, o.y + Math.sin(a) * R); pts.push([c.x, c.y]); } drawChain(g, pts, { alpha: fade * (t < 0.46 + ABYSS.spread ? 0.99 : 0.6), hot: Math.abs(t - 0.46) < 0.08 });
   });
 }
@@ -170,6 +182,7 @@ castKit({
   id: 'eva', name: 'Eva', job: '술사 · 마력 사슬', about: '사슬 끝으로 맞힐수록 아픕니다. 상대를 사슬로 감아 팽이처럼 돌리고, 묶어 둔 채 생명력을 빼앗습니다.',
   edge: '#7f6aa8', ghost: '#6d3cea', glow: '#a274ff', sparks: EVA_COLORS, cadence: [3.6, 5.4],
   names: { attack: '사슬 채찍', skill1: '팽이치기', skill2: '영혼 사슬', skill3: '그네 도약', ult: '심연의 속박', dodge: '회피' },
+  art() { for (const size of [0.8, 1, 1.3]) linkArt(size); for (const wide of [6, 7, 8, 9]) for (let n = 0; n < SPIN; n++) gateArt(wide, 24, n); }, // 싸우다 멈칫하지 않도록 사슬과 바닥의 균열은 미리 찍어 둔다
   shout: '심연이|널 부른다!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#0e0630', '#6a2cff', '#b892ff', '#e08cff'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명

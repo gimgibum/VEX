@@ -204,7 +204,7 @@ function render() {
   for (const o of heroes) if (o.exposed || ['down', 'getup', 'win'].includes(o.state) || (o.state === 'drop' && o.st > 0.25)) shadow(low, o);
   for (const o of World.dummies) if (!o.dead) shadow(low, o);
   low.restore(); g.drawImage(View.low, 0, 0);
-  g.save(); Arena.clipFloor(g); FX.drawBrushes(g, 'ground'); FX.drawSprites(g, 'ground'); g.restore();
+  if ([...FX.brushes, ...FX.sprites].some((o) => o.layer === 'ground')) Arena.onFloor(g, (c) => { FX.drawBrushes(c, 'ground'); FX.drawSprites(c, 'ground'); });
   FX.drawGhosts(g);
   FX.drawSprites(g, 'under');
   FX.drawBrushes(g, 'under');

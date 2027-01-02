@@ -203,9 +203,16 @@ const Arena = {
   },
 
   // 바닥 모양으로 자른다. 바닥에 붙는 이펙트가 허공에 그려지지 않게
-  clipFloor(g) {
+  clipFloor(g) { this.traceFloor(g); g.clip(); },
+  traceFloor(g) {
     g.beginPath(); const loop = (pts) => { pts.forEach(([x, y], i) => { const p = Cam.project(x, y); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); };
-    for (const f of this.map.floors) loop(f.pts); for (const h of [...(this.map.holes || []), ...(this.run?.gaps || [])]) loop(loopOf(outline(h, 0, 20)).reverse()); g.clip();
+    for (const f of this.map.floors) loop(f.pts); for (const h of [...(this.map.holes || []), ...(this.run?.gaps || [])]) loop(loopOf(outline(h, 0, 20)).reverse());
+  },
+  // 바닥에만 보이는 그림. 한 점마다 바닥 모양으로 오려 가며 그리면 몹시 느려서, 따로 그려 두고 바닥 밖을 한 번에 지운 다음 옮긴다
+  onFloor(g, draw) {
+    const { width, height } = g.canvas; if (this.deck?.[0].width !== width || this.deck[0].height !== height) this.deck = makeCanvas(width, height); const [c, k] = this.deck;
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, width, height); k.setTransform(View.scale, 0, 0, View.scale, 0, 0); k.imageSmoothingEnabled = false; k.save(); draw(k); k.restore();
+    k.globalAlpha = 1; k.globalCompositeOperation = 'destination-in'; k.fillStyle = '#000'; this.traceFloor(k); k.fill(); k.globalCompositeOperation = 'source-over'; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
   },
 
   // (x, y) 에 선 것을 앞에서 가리는 모양들. [지우는 정도, 화면의 볼록한 둘레] 목록
