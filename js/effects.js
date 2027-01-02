@@ -77,8 +77,6 @@ const EFFECTS = {
   thorn_spin: {"src":"assets/effects/thorn_spin.png","n":15,"fps":40,"faces":{"S":[0,182,66,78,65,10]}},
   thorn_spine: {"src":"assets/effects/thorn_spine.png","n":16,"fps":24,"faces":{"S":[0,37,59,12,56,16]}},
   thorn_splash: {"src":"assets/effects/thorn_splash.png","n":15,"fps":26,"faces":{"S":[0,110,34,54,27,15]}},
-  thorn_spore: {"src":"assets/effects/thorn_spore.png","n":22,"fps":18,"faces":{"S":[0,91,88,46,86,21]}},
-  thorn_cloud: {"src":"assets/effects/thorn_cloud.png","n":20,"fps":12,"faces":{"S":[0,208,35,104,33,9]}},
   thorn_soul: {"src":"assets/effects/thorn_soul.png","n":20,"fps":22,"faces":{"S":[0,63,116,32,110,20]}},
   thorn_vine: {"src":"assets/effects/thorn_vine.png","n":19,"fps":22,"faces":{"S":[0,141,83,59,80,14]}},
   alice_card: {"src":"assets/effects/alice_card.png","n":8,"fps":22,"faces":{"S":[0,15,15,7,7,8]}},

@@ -7,29 +7,77 @@ function thornAt(x, y, layer, { dir = 1, hold = 0 } = {}) {
   const l = Art.fx.thorn_spine.faces.S, n = Math.round(hold * 24); FX.light(x, y, 80, '#8adf4a', 0.2, 0.3);
   return FX.sprite([...l.slice(0, 8), ...Array(n).fill(l[8]), ...l.slice(8)], x, y, { dir, dur: (l.length + n) / 24, layer });
 }
+/* 사신의 시계추. H 매달린 높이, L 자루의 길이, wide 가장 많이 기울 때의 각도, hang 첫 움직임까지 걸리는 시간, T 한 번 지나가는 시간, n 지나가는 횟수, low 이보다 덜 기울었을 때만 맞는다 */
+const TICK = { H: 124, L: 114, wide: 1.1, hang: 0.34, T: 0.6, n: 3, low: 0.84, out: 0.26 };
+const tickAt = (t) => { // 시각 t 의 기울기와, 낫날이 향한 쪽(반 바퀴가 1). 끝에 닿을 때마다 날이 돌아선다
+  const m = clamp((t - TICK.hang) / TICK.T, 0, TICK.n), k = Math.round(m), e = clamp((m - k) / 0.26 + 0.5, 0, 1);
+  return { a: -TICK.wide * Math.cos(Math.PI * m), m, face: k > 0 && k < TICK.n ? k - 1 + e * e * (3 - 2 * e) : Math.min(TICK.n - 1, Math.floor(m)) };
+};
+function pendulum(p) {
+  // 낫은 늘 화면의 좌우에 가까운 쪽으로 흔들린다. 옆을 보고 쓰면 앞뒤로, 위아래를 보고 쓰면 좌우로 오간다
+  const at = p.ahead(80), look = { ...p.look }, ahead = Math.abs(look.x) >= Math.abs(look.y) - 0.01, side = ahead ? look : tilted(look, 90), flat = ahead ? tilted(look, 90) : look, out = ahead ? 0 : 0.34, { H, L, hang, T, n, low } = TICK, life = hang + T * n; Arena.keepIn(at, 12);
+  const cap = new Actor(at.x, at.y), base = Arena.floor(at.x, at.y); let pass = -1, done = [];
+  Sound.dark(); Sound.vine(); FX.light(at.x, at.y, 170, '#8adf4a', 0.5, 0.4); FX.play('thorn_soul', at.x, at.y, { layer: 'under', up: 70 });
+  const zone = lay(p, { x: at.x, y: at.y, r: 1, life, wait: 99, each: (q) => {
+    const { a, m } = tickAt(q.t), k = Math.min(n - 1, Math.floor(m)), go = k & 1 ? -1 : 1, last = k === n - 1, u = L * Math.sin(a); cap.x = at.x + side.x * u; cap.y = at.y + side.y * u; if (q.t < hang) return;
+    if (k !== pass) { pass = k; done = []; Sound.swing(last ? 3 : 1); Sound.hiss(300, last ? 2600 : 1700, last ? 0.9 : 0.6, 0.34, 0.9); }
+    if (Math.abs(a) > low) return; const spot = { x: cap.x, y: cap.y, z: 0 }, r = last ? 32 : 27, v = { x: side.x * go * (1 - out * 0.18) + look.x * out, y: side.y * go * (1 - out * 0.18) + look.y * out };
+    const near = World.targets.filter((f) => f !== p && !done.includes(f) && f.exposed && f.z < 40 && groundDist(f, spot) < r + f.r);
+    for (const f of strike(p, { at: spot, r, dir: v, skip: done, near: 0, venom: 3, gain: 0, ...(last ? { mult: 2.4, kb: 290, launch: 160, stop: 0.09, shake: 7, big: true } : { mult: 1.5, kb: 135, stun: 0.34, soft: true, stop: 0.05, shake: 3 }) })) { f.sick = World.time + 4; Sound.splat(); FX.play('thorn_splash', f.x, f.y + 1, { layer: 'under' }); }
+    done.push(...near); // 피하거나 막은 상대도 이번에 지나간 낫에는 다시 맞지 않는다
+  } });
+  let t0 = 0, gone = false, low0 = -1; const on = (t) => { if (World.zones.includes(zone)) return true; if (!gone) { gone = true; t0 = t; for (const s of [0.5, 0.8, 1]) FX.debris(cap.x + (at.x - cap.x) * (1 - s), cap.y + (at.y - cap.y) * (1 - s), ['#3f9e36', '#8adf4a', '#14240e'], 4); } return t - t0 < TICK.out; };
+  FX.brush('ground', life + TICK.out, (g, t) => { // 낫이 지나는 길과 낫의 그림자
+    if (!on(t)) return false; cap.cover = Arena.covers(cap.x, cap.y, 100); const { a, m } = tickAt(t), k = gone ? 1 - (t - t0) / TICK.out : Math.min(1, t / 0.25), reach = L * Math.sin(low) * k, pt = (u, w) => { const c = Cam.project(at.x + side.x * u, at.y + side.y * u); return [c.x, c.y, w]; };
+    const line = []; for (let i = -12; i <= 12; i++) { const c = pt((i / 12) * reach, 1 + 1.8 * (1 - Math.abs(i) / 12)); c[1] += Math.sin(i * 1.9) * 1.6; line.push(c); } dotPath(g, line, '#14240e', 2); dotPath(g, line, '#3f9e36', 0);
+    const u = L * Math.sin(a), drop = H - L * Math.cos(a); g.globalAlpha = clamp(0.5 - drop / 160, 0.1, 0.5) * k; dotPath(g, [pt(u - 22, 3), pt(u, 9), pt(u + 22, 3)], '#05080a'); g.globalAlpha = 1;
+    const w = Math.floor(m + 0.5); if (w !== low0 && Math.abs(a) < 0.3 && !gone) { low0 = w; FX.debris(cap.x, cap.y, ['#3f9e36', '#8adf4a', '#d8fa94'], 6); FX.light(cap.x, cap.y, 130, '#8adf4a', 0.25, 0.5); FX.dust(cap.x, cap.y, 2); }
+  });
+  FX.brush(cap, life + TICK.out, (g, t) => (on(t) ? drawTick(g, at, side, flat, base, t, gone ? (t - t0) / TICK.out : 0) : false));
+}
+// 매달린 낫을 그린다. 바닥 위의 실제 자리를 화면으로 옮겨 그리므로 어느 쪽을 보고 써도 맞게 기운다. fade: 사라지는 정도
+function drawTick(g, at, side, look, base, t, fade) {
+  const { H, L, hang } = TICK, { a, m, face } = tickAt(t), grow = easeOut(clamp((t - 0.06) / 0.22, 0, 1)), lift = fade * 46, top = H + lift, sway = t < hang ? Math.sin(t * 40) * 0.02 : 0;
+  const pos = (an, r, along = 0, out = 0) => { // an 기울기, r 매달린 곳에서의 거리, along 지나가는 쪽으로, out 앞뒤로
+    const s = Math.sin(an), c = Math.cos(an), u = s * r + c * along, p = Cam.raw(at.x + side.x * u + look.x * out, at.y + side.y * u + look.y * out, base + top - c * r + s * along); return [p.x, p.y]; };
+  if (fade && ((t * 50) | 0) & 1) return; const th = a + sway, k = Math.cos(face * Math.PI), turn = Math.sin(face * Math.PI), N = 14, S = grow;
+  // 위에서 내려온 덩굴 줄
+  const rope = []; for (let i = 0; i <= 12; i++) { const q = i / 12, c = Cam.raw(at.x, at.y, base + top + 66 * (1 - q)); rope.push([c.x + Math.sin(q * 7 + t * 2) * 3 * (1 - q), c.y, 1.4 + q]); }
+  for (let i = 0; i < 4; i++) { const l = rope.slice(i * 3, i * 3 + 4); g.globalAlpha = (i + 1) / 4; dotPath(g, l, '#14240e', 2); dotPath(g, l, '#3f7a2c', 0); } g.globalAlpha = 1;
+  // 지나온 자리에 남는 빛
+  const go = Math.sin(Math.PI * m); if (m > 0 && !fade && Math.abs(go) > 0.3) for (const [r, w, c] of [[L + 7, 8, '#205428'], [L + 6, 5.5, '#3f9e36'], [L + 6, 3, '#8adf4a'], [L + 8, 1.2, '#fdfff2'], [L - 9, 2, '#3f9e36']]) { const l = []; for (let i = 0; i <= 9; i++) { const q = tickAt(Math.max(hang, t - (i / 9) * 0.13)).a; l.push([...pos(q, r), w * (1 - i / 9)]); } dotPath(g, l, c); }
+  // 자루: 휘어진 나무에 가시덩굴이 감겨 있다
+  const pole = (dx, w) => { const l = []; for (let i = 0; i <= 8; i++) { const q = i / 8, c = pos(th, L * S * q, Math.sin(q * Math.PI) * 6 * k); l.push([c[0] + dx, c[1], w + q]); } return l; };
+  dotPath(g, pole(0, 3), '#14240e', 2); dotPath(g, pole(0, 3), '#6a4e34'); dotPath(g, pole(-1, 1), '#a8885a');
+  for (let i = 0; i < 26; i++) { const q = i / 26, w = q * 30; if (Math.cos(w) < -0.1) continue; const [x, y] = pos(th, L * S * q, Math.sin(q * Math.PI) * 6 * k + Math.sin(w) * 3.4); g.fillStyle = i % 5 ? '#3f9e36' : '#d8fa94'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); }
+  // 날: 자루 끝에서 지나가는 쪽으로 뻗어 끝이 위로 휘어 오른다
+  const edge = (shift, w, tip = 0) => { const l = []; for (let i = 0; i <= N; i++) { const u = i / N, wide = 15 * (1 - u) ** 0.75 * Math.min(1, 0.2 + u * 5), r = (L + 7 * Math.sin(Math.min(1, u * 1.5) * Math.PI) - 34 * u * u + wide * shift) * S, d = (-9 + 76 * u + tip * u) * S; l.push([...pos(th, r, d * k, d * turn), Math.max(0.6, wide * w * S)]); } return l; };
+  dotPath(g, edge(0, 1, 2), '#14240e', 3); dotPath(g, edge(0, 1), '#205428'); dotPath(g, edge(0.14, 0.72), '#3f9e36'); dotPath(g, edge(0.28, 0.44), '#8adf4a'); dotPath(g, edge(0.42, 0.16), '#fdfff2');
+  const [bx, by] = pos(th, L * S); for (const [c, r] of [['#14240e', 6], ['#6a4e34', 4], ['#d8fa94', 2]]) { g.fillStyle = c; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(Math.round(bx) - w, Math.round(by) + j, w * 2 + 1, 1); } } // 날을 묶은 매듭
+}
 castKit({
   id: 'thorn', name: 'Thorn', job: '사신 · 가시 낫', about: '낫은 상대를 끌어당깁니다. 독을 오래 쌓아 둘수록 수확할 때 크게 아프고, 그만큼 체력을 되찾습니다.',
   edge: '#77804f', ghost: '#3f9e36', glow: '#8adf4a', sparks: THORN_COLORS, cadence: [3.2, 5], hit: 'thorn_splash',
   // 맞은 자리: 휘어진 낫자국과 튀는 독
   hitFx(f, x, y, up, v, big) { const q = Cam.toView(v), a = Math.atan2(q.y, q.x) + rand(-0.5, 0.5) + 1.2; FX.cut(x, y, up, a, big ? 92 : 58, { w: big ? 8 : 5, dur: big ? 0.3 : 0.22, bow: 16, colors: ['#3f9e36', '#fdfff2'] }); if (big) { FX.cut(x, y, up, a + 1.5, 74, { w: 6, dur: 0.32, bow: -14, wait: 0.05, colors: ['#3f9e36', '#d8fa94'] }); FX.play('thorn_splash', f.x, f.y + 1, { layer: 'under' }); } FX.sparks(x, y, up, v, big ? 14 : 7, THORN_COLORS, 0.7); },
-  names: { attack: '낫', skill1: '수확', skill2: '회전 낫', skill3: '독버섯', ult: '가시 우리', dodge: '회피' },
+  names: { attack: '낫', skill1: '수확', skill2: '회전 낫', skill3: '사신의 시계추', ult: '가시 우리', dodge: '회피' },
   shout: '아무도|못 나가!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#0a1606', '#5cc81e', '#c4f65a', '#f2ffa0'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
     skill1: '낫을 크게 한 바퀴 돌립니다. 독에 걸린 상대는 남은 독을 한꺼번에 거두어 크게 아프고, Thorn은 체력을 되찾습니다.',
     skill2: '낫을 던집니다. 낫은 먼 곳에서 잠시 돌며 계속 갈아 내다가, 상대를 바깥쪽으로 쳐 날리고 손에 돌아옵니다.',
-    skill3: '앞쪽에 버섯을 심습니다. 5초 동안 독 포자를 다섯 번 뿜고, 시들 때 터지며 둘레를 날려 보냅니다. 독은 가까이 있는 다른 상대에게도 옮습니다.',
+    skill3: '앞쪽 허공에 커다란 낫을 매답니다. 낫은 시계추처럼 세 번 오가며, 스친 상대를 지나가는 쪽으로 쳐 날리고 독을 묻힙니다. 마지막이 가장 셉니다.',
     ult: '둘레에 가시 울타리를 세워 5초 동안 상대를 가둡니다. Thorn만 드나들 수 있고, 마지막에 안쪽이 모두 가시로 뒤덮입니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다
     attack: ['13 → 13.5 → 16.5 → 21', '공중 13.5', '독 0.6초마다 2'],
     skill1: ['14 ~ 40', '독이 없으면 14', '독이 있으면 19 + 남은 독 1초마다 4.2', '체력 18 회복'],
     skill2: ['49', '갈아 내기 6.5 × 6', '쳐 날리기 10', '독 0.6초마다 2'],
-    skill3: ['40', '포자 5 × 5', '터질 때 15', '독 0.6초마다 2'],
+    skill3: ['54', '지날 때 15 × 2', '마지막 24', '독 0.6초마다 2'],
     ult: ['79', '솟을 때 10', '안에서 4 × 6', '마지막 45', '울타리에 닿으면 5'],
   },
   skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 25, cd: 9 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 66, w: 32 }, skill1: { r: 84 }, skill2: { x0: 0, x1: 180, w: 26 }, skill3: { at: 76, r: 62 }, ult: { r: 116 } },
+  reach: { attack: { x0: 0, x1: 66, w: 32 }, skill1: { r: 84 }, skill2: { x0: 0, x1: 180, w: 26 }, skill3: { at: 80, r: 84 }, ult: { r: 116 } },
   ai: [['ult', 0, 90, 0.2, 0.55], ['skill1', 0, 78, 0.5, 0.4], ['skill3', 40, 130, 0.07, 0.45, 40], ['skill2', 60, 170, 0.07, 0.5, 24], ['attack', 0, 60, 1, 0.48]],
   when: { skill1: (h, T) => T.venom > 1 },
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill3', 'skill1'],
@@ -70,15 +118,10 @@ castKit({
             if (Arena.edge(s.x, s.y) < 12 && s.t < s.stay[0]) s.stay[0] = s.t; if ((hum -= dt) <= 0) { hum = 0.15; Sound.hiss(900, 2600, 0.24, 0.12, 1.2); if (s.t > s.stay[0] && s.t < s.stay[1]) { FX.play('thorn_spin', s.x, s.y + 6, { dir: pick([-1, 1]), up: 0 }); FX.ring(s.x, s.y, 36, '#3f9e36', { dur: 0.2, r0: 20, w: 2 }); } } } });
       }]],
     },
-    // 독버섯: 포자를 거듭 뿜다가 시들 때 터진다
+    // 사신의 시계추: 허공에 매단 큰 낫이 앞을 세 번 오가며 가른다. 지나가는 쪽으로 쳐 날린다
     skill3: {
-      dur: 0.6, chain: 0.4, free: 0.44, ...beat('skill3', 0.18, 0.6, 'throw'),
-      cues: [[0.18, (p) => {
-        const at = p.ahead(76), R = 62; Arena.keepIn(at, 12); const cap = new Actor(at.x, at.y); Sound.splat(); Sound.vine(); FX.play('thorn_splash', at.x, at.y, { layer: 'under' }); FX.dust(at.x, at.y, 2);
-        FX.brush('ground', 5.2, (g, t) => { const l = Art.fx.thorn_cloud.faces.S, c = Cam.project(at.x, at.y), out = clamp(Math.min(t * 3, (5.2 - t) * 3), 0, 1); g.globalAlpha = Math.ceil(out * 4) / 4; drawPart(g, l[((t / Art.fx.thorn_cloud.dur) * l.length | 0) % l.length], Math.round(c.x), Math.round(c.y) + 6); g.globalAlpha = 1; });
-        lay(p, { x: at.x, y: at.y, r: R, life: 5.1, wait: 0.1, every: 1.25, tick: () => { FX.play('thorn_spore', cap.x, cap.y, { layer: cap, dur: 1.26 }); FX.after(0.34, () => { Sound.hiss(500, 200, 0.4, 0.4, 0.7); FX.light(at.x, at.y, 150, '#8adf4a', 0.5, 0.4); FX.ring(at.x, at.y, R, '#3f9e36', { dur: 0.5, w: 3 }); for (const f of strike(p, { at: { ...at, z: 0 }, r: R, mult: 0.5, kb: 20, stun: 0.2, venom: 4, soft: true, stop: 0.02, shake: 1, gain: 0, near: 0 })) f.sick = World.time + 5; }); },
-          end: () => { Sound.splat(); Sound.slam(); FX.play('thorn_splash', at.x, at.y, { up: 4 }); FX.ring(at.x, at.y, R + 8, '#8adf4a', { dur: 0.35, w: 8 }); FX.light(at.x, at.y, 190, '#8adf4a', 0.4, 0.6); strike(p, { at: { ...at, z: 0 }, r: R, mult: 1.5, kb: 260, launch: 140, venom: 3, stop: 0.08, shake: 5, big: true, gain: 0 }); } }); // 시들 때 터지며 사방으로 날린다
-      }]],
+      dur: 0.66, chain: 0.44, free: 0.48, ...beat('skill3', 0.18, 0.66, 'throw'),
+      cues: [[0, () => { Sound.vine(); Sound.charge(0.3); }], [0.18, (p) => pendulum(p)]],
     },
 
     /* 궁극기 가시 우리: 울타리 안에 상대를 가둔다. Thorn은 마음대로 드나들며 싸우고, 마지막에 안쪽이 가시로 뒤덮인다 */

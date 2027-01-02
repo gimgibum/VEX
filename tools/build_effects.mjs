@@ -124,8 +124,6 @@ for (const [who, ramp, list] of [
     spin: { id: 'melee/spin-slash', from: 1, to: 15, fps: 40, min: 0.35 },
     spine: { id: 'nature/thorns', list: [14, 15, 16, 17, 18, 20, 24, 30, 36, 42, 48, 54, 58, 60, 62, 64], fps: 24, min: 0.4, crop: [101, 132, 0.24], at: 113, own: true },
     splash: { id: 'nature/acid-splash', from: 8, to: 50, step: 3, fps: 26, min: 0.4, own: true },
-    spore: { id: 'nature/spore-burst', from: 8, to: 92, step: 4, fps: 18, min: 0.4, own: true },
-    cloud: { id: 'nature/poison-cloud', from: 0, to: 114, step: 6, fps: 12, min: 0.3, own: true },
     soul: { id: 'spawn/soul-rise', from: 12, to: 88, step: 4, fps: 22, min: 0.4 },
     vine: { id: 'nature/vine-whip', from: 2, to: 38, step: 2, fps: 22, min: 0.4, own: true } }],
 ]) for (const [name, fx] of Object.entries(list)) LIST.push({ name: who + '_' + name, ...(fx.own ? {} : { ramp }), ...fx });
