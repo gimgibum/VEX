@@ -88,7 +88,7 @@ castKit({
         const want = p.ctl.facing; if (want) { const to = Math.atan2(want.y, want.x), d = ((to - p.beam + Math.PI * 5) % TAU) - Math.PI; p.beam += clamp(d, -1.35 * dt, 1.35 * dt); }
         const v = { x: Math.cos(p.beam), y: Math.sin(p.beam) }, len = beamLength(p, v); p.turnTo(v); p.x -= v.x * 12 * dt; p.y -= v.y * 12 * dt; p.beamLen = len;
         if ((p.beamT -= dt) <= 0) {
-          p.beamT = 0.1; if (p.human) FX.shake = Math.max(FX.shake, 2.4); Sound.hiss(700, 300, 0.26, 0.14, 1.4); Sound.tone('sawtooth', 150, 130, 0.14, 0.12);
+          p.beamT = 0.1; if (p.mine) FX.shake = Math.max(FX.shake, 2.4); Sound.hiss(700, 300, 0.26, 0.14, 1.4); Sound.tone('sawtooth', 150, 130, 0.14, 0.12);
           strike(p, { dir: v, x0: 8, x1: len, w: 11, mult: 0.4, kb: 110, stun: 0.24, soft: true, stop: 0.008, shake: 1.5, gain: 0 }); for (let d = 60; d < len; d += 90) FX.light(p.x + v.x * d, p.y + v.y * d, 120, '#ff62f0', 0.14, 0.4); const e = { x: p.x + v.x * len, y: p.y + v.y * len }; if (len < 400) FX.sparks(e.x, e.y, 24, { x: -v.x, y: -v.y }, 8, NIX_COLORS, 1);
         }
       },

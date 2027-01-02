@@ -1,13 +1,18 @@
 'use strict';
 // 공용 도구: 수학, 도트 캔버스, 디더링, 도트 글꼴
 
+const STEP = 1 / 60; // 싸움의 한 순간(초)
 const TAU = Math.PI * 2;
 const DEPTH = 2 / 3; // 바닥에 누운 그림의 세로 비율. 위치와 판정은 바닥의 실제 거리로 계산한다.
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
-const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
-const pick = (list) => list[(Math.random() * list.length) | 0];
-const easeOut = (t) => 1 - (1 - t) ** 3;
+// 싸움에 쓰는 무작위(온라인에서는 모두 같은 수가 나온다, js/exact.js)와, 화면에만 쓰는 무작위
+const rand = (a = 1, b) => (b === undefined ? roll() * a : a + roll() * (b - a));
+const pick = (list) => list[(roll() * list.length) | 0];
+const fuzz = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const some = (list) => list[(Math.random() * list.length) | 0];
+const shuffled = (list) => list.map((v) => [roll(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
 const groundDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const COLOR = {

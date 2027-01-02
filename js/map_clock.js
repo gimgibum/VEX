@@ -16,7 +16,7 @@ MAPS.push((() => {
     lights: [...posts.map((p) => lit(p.x, p.y, '#ffc060', 150, 1, 66)), ...gears.map((g) => lit(g.x, g.y, '#ffb050', 130, 0.7, 40)), lit(0, 0, '#ffe0a0', 130, 0.5, 40)], air: { kind: 'glint', colors: ['#ffe8b0', '#a8b8ff'] },
     begin: () => ({ bombs: [{ x: 0, y: 0, hop: (o) => touch(o, World.time + 0.1) !== null || touch(o, World.time + 0.2) !== null }], tick: 1 }),
     tick(dt, run) {
-      for (const g of gears) for (const h of World.heroes) { const dx = h.x - g.x, dy = h.y - g.y; if (dx * dx + dy * dy < (g.r + 3) ** 2 && Math.hypot(h.x, h.y) > R) Arena.carry(h, -dy * g.w, dx * g.w, dt); }
+      for (const g of gears) for (const h of World.heroes) { const dx = h.x - g.x, dy = h.y - g.y; if (dx * dx + dy * dy < (g.r + 3) * (g.r + 3) && Math.hypot(h.x, h.y) > R) Arena.carry(h, -dy * g.w, dx * g.w, dt); }
       if (Game.mode !== 'play' || Game.intro < 1) return;
       if ((run.tick -= dt) <= 0) { run.tick = 1; Sound.near = 0.35; Sound.tone('square', run.tock ? 900 : 1200, 500, 0.06, 0.04); run.tock = !run.tock; Sound.near = 1; }
       Arena.smack((f) => (f.base || 0) + Math.max(0, f.z) < 15 && touch(f, World.time) !== null, () => { const a = at(World.time) + Math.PI / 2; return { x: Math.cos(a) * 0.98 + Math.sin(a) * -0.2, y: Math.sin(a) * 0.98 + Math.cos(a) * 0.2 }; }, { mult: 1.2, kb: 270, launch: 180, rest: 1.1 });

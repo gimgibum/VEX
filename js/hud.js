@@ -72,15 +72,19 @@ const Hud = {
     this.plate(g, x - 1, y - 1, w + 2, ht + 2, cut, COLOR.ink);
     this.plate(g, x, y, w, ht, cut, '#33222e');
     g.save(); g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w, y); g.lineTo(x + w - cut, y + ht); g.lineTo(x, y + ht); g.clip();
-    drawFrame(g, h.kit, h.slot ? h.tone : 'base', pose, x + w / 2 - cx, y + ht / 2 + cy, 1, { alpha: h.state === 'out' ? 0.3 : 1 });
+    drawFrame(g, h.kit, h.tone, pose, x + w / 2 - cx, y + ht / 2 + cy, 1, { alpha: h.state === 'out' ? 0.3 : 1 });
     g.restore();
     g.fillStyle = edge; g.fillRect(x + cut, y, w - cut, 1); g.fillRect(x, y + ht - 1, w - cut, 1);
     for (let j = 0; j < ht; j++) g.fillRect(x + this.slant(j, ht, cut), y + j, 1, 1);
   },
+  // 사람의 이름. 도트 글꼴에 없는 글자가 많아 화면의 글꼴로 쓴다. y 는 글자가 놓이는 줄, max 보다 길면 눌러 쓴다
+  name(g, text, x, y, color, align = 0, max = 90, size = 8) {
+    g.font = `700 ${size}px ${(this.font ||= getComputedStyle(document.body).fontFamily)}`; g.textAlign = align ? 'center' : 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 2.4; g.strokeStyle = COLOR.ink; g.strokeText(text, x, y, max); g.fillStyle = color; g.fillText(text, x, y, max); g.textAlign = 'left';
+  },
   status(g, p) {
-    const x = 8, y = 8;
+    const x = 8, y = 8, net = World.online;
     this.portrait(g, p, x, y, 46, 36, 12, STEEL);
-    drawText(g, 'P1', x + 52, y, COLOR.white);
+    if (net) this.name(g, p.who, x + 52, y + 8, COLOR.white, 0, 66); else drawText(g, 'P1', x + 52, y, COLOR.white);
     drawText(g, Math.ceil(p.hp) + '/' + RULES.hp, x + 154, y, COLOR.moon, { align: 1 });
     this.bar(g, x + 44, y + 11, 118, 7, p.hp / RULES.hp, ['#ff8a96', COLOR.crimson, '#8f1536'], p.lag);
     this.bar(g, x + 41, y + 22, 88, 4, p.mp / RULES.mp, [COLOR.white, '#c3c2d4', STEEL]);
@@ -90,7 +94,7 @@ const Hud = {
     World.heroes.filter((h) => h !== World.player).forEach((h, i) => {
       const x = vw - 112, y = 8 + i * 25, c = SLOTS[h.slot];
       this.portrait(g, h, x, y, 28, 20, 7, c);
-      drawText(g, 'C' + h.slot, x + 31, y, h.state === 'out' ? STEEL : c);
+      if (World.online) this.name(g, h.who, x + 32, y + 7, h.state === 'out' ? STEEL : c, 0, 72); else drawText(g, 'C' + h.slot, x + 31, y, h.state === 'out' ? STEEL : c);
       this.bar(g, x + 28, y + 9, 76, 4, h.hp / RULES.hp, [c, c, c], h.lag);
       if (!World.training) this.pips(g, x + 27, y + 15, h.lives, COLOR.gold);
     });
@@ -122,9 +126,16 @@ const Hud = {
     for (const f of World.targets) {
       if (f.dead || f.state === 'drop' || f.z < -5) continue;
       const p = Cam.project(f.x, f.y, f.z), x = Math.round(p.x), y = Math.round(p.y) - (f.kit ? 70 : 64);
-      if (f.human) { g.fillStyle = COLOR.ink; for (let j = 0; j < 5; j++) g.fillRect(x - 5 + j, y + j - 1, 11 - j * 2, 2); g.fillStyle = COLOR.gold; for (let j = 0; j < 4; j++) g.fillRect(x - 3 + j, y + j, 7 - j * 2, 1); continue; }
+      if (f.mine) { g.fillStyle = COLOR.ink; for (let j = 0; j < 5; j++) g.fillRect(x - 5 + j, y + j - 1, 11 - j * 2, 2); g.fillStyle = COLOR.gold; for (let j = 0; j < 4; j++) g.fillRect(x - 3 + j, y + j, 7 - j * 2, 1); continue; }
+      if (World.online) this.name(g, f.who, x, y - (f.bar > 0 ? 4 : -2), SLOTS[f.slot], 1);
       if (f.bar > 0) { const c = f.kit ? SLOTS[f.slot] : null, max = f.kit ? RULES.hp : f.max; this.bar(g, x - 17, y, 34, 3, f.hp / max, c ? [c, c, c] : [COLOR.white, '#c3c2d4', STEEL], f.kit ? f.lag : 0); }
     }
+  },
+  // 온라인 대전: 기다리는 중이거나 지켜보는 중일 때의 알림
+  notice(g, vw, vh) {
+    const { loop } = Room, p = World.player, say = (text, y, size = 11) => this.name(g, text, vw / 2, y, COLOR.white, 1, vw - 20, size);
+    if (loop?.waiting) say('모두가 준비되기를 기다리는 중입니다', vh * 0.3 + 48); else if (loop?.stall > 45) say('방장의 연결을 기다리는 중입니다', vh * 0.3);
+    if (p.state === 'out' && !Game.end && Game.watch) say(`${Game.watch.who} 님을 지켜보는 중입니다. 공격을 누르면 다른 사람을 봅니다`, vh * 0.24, 9);
   },
   draw(g, vw, vh) {
     const p = World.player;
@@ -133,6 +144,6 @@ const Hud = {
     this.foes(g, vw);
     if (World.training) this.record(g, vw);
     this.combo(g, vw, vh);
-    this.cooldowns(p);
+    this.cooldowns(p); if (World.online) this.notice(g, vw, vh);
   },
 };

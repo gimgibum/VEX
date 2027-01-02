@@ -78,7 +78,7 @@ const Input = {
 };
 
 addEventListener('keydown', (e) => {
-  if (!Settings.box || Settings.open || e.ctrlKey || e.metaKey || e.altKey) return; // 그림을 불러오는 동안에는 받지 않고, 설정 창과 브라우저 단축키는 그대로 둔다
+  if (!Settings.box || Settings.open || e.ctrlKey || e.metaKey || e.altKey || (e.target.matches?.('#online input') && e.code !== 'Escape')) return; // 그림을 불러오는 동안에는 받지 않고, 설정 창과 브라우저 단축키는 그대로 둔다
   if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) Settings.show(); return; }
   const action = Keys.action(e.code);
   if (action) e.preventDefault();

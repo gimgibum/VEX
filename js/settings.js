@@ -1,5 +1,5 @@
 'use strict';
-// Esc 로 여는 설정 창: 소리 크기와 키를 바꾸고 이 브라우저에 저장한다. 열려 있는 동안 게임은 멈춘다.
+// Esc 로 여는 설정 창: 소리 크기와 키를 바꾸고 이 브라우저에 저장한다. 열려 있는 동안 게임은 멈추지만, 온라인 대전은 이어진다.
 
 const Settings = {
   STORE: 'noir.settings',
@@ -25,7 +25,7 @@ const Settings = {
     Input.clear(); Input.buffer.clear();
     this.say('');
     this.refresh();
-    const leave = document.getElementById('leave'); leave.hidden = Game.mode === 'title'; leave.textContent = Game.mode === 'select' ? '처음 화면으로' : '캐릭터 선택으로';
+    const leave = document.getElementById('leave'); leave.hidden = Game.mode === 'title'; leave.textContent = Room.live ? '방 나가기' : ['select', 'online'].includes(Game.mode) ? '처음 화면으로' : '캐릭터 선택으로';
     this.box.showModal();
   },
   hide() { this.box.close(); },
@@ -67,7 +67,7 @@ const Settings = {
     for (const el of document.querySelectorAll('#slots kbd')) el.textContent = Keys.show(el.dataset.for) + ({ attack: ' / 클릭', dodge: ' / 우클릭' }[el.dataset.for] || '');
     const move = ['up', 'left', 'down', 'right'].map((a) => Keys.show(a));
     const rows = [['이동', move.join(move.every((m) => m.length === 1) ? '' : ' ')], ['점프', Keys.show('jump')], ['달리기', Keys.show('run') + ' 누르고 이동'], ['화면 돌리기', Keys.show('camL') + ' ' + Keys.show('camR')],
-      ...(World.training ? ['spar'] : []).concat('reset', 'full', 'mute', 'help').map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
+      ...(World.online ? [] : World.training ? ['spar', 'reset'] : ['reset']).concat('full', 'mute', 'help').map((a) => [Keys.name(a), Keys.show(a)]), ['설정', 'Esc']];
     document.getElementById('help').replaceChildren(...rows.map(([name, key]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = name; dd.textContent = key; row.append(dt, dd);
@@ -96,7 +96,7 @@ const Settings = {
       this.save(); this.refresh(); this.say('소리와 키를 기본값으로 되돌렸습니다');
     });
     document.getElementById('resume').addEventListener('click', () => this.hide());
-    document.getElementById('leave').addEventListener('click', () => { this.hide(); if (Game.mode === 'select') Game.title(); else Game.select(); });
+    document.getElementById('leave').addEventListener('click', () => { this.hide(); if (Room.live) Room.leave(); else if (['select', 'online'].includes(Game.mode)) Game.title(); else Game.select(); });
     document.getElementById('gear').addEventListener('click', () => this.show());
     this.box.addEventListener('keydown', (e) => this.capture(e));
     this.box.addEventListener('keyup', (e) => this.capture(e));

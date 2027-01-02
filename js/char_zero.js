@@ -68,7 +68,7 @@ castKit({
         });
       }]],
       parried(p, foe) {
-        World.slow = Math.max(World.slow, 0.55); World.hitStop(0.09); FX.shake = Math.max(FX.shake, 5); FX.play('zero_parry', p.x + p.look.x * 12, p.y + p.look.y * 12, { up: 6 }); FX.text('PARRY', p.x, p.y, 66, '#fff2ea', 2, 0.9); FX.light(p.x, p.y, 190, '#fff2ea', 0.4, 0.6); Sound.just(); Sound.hit(true);
+        World.lag(0.55, foe); World.hitStop(0.09, [p, foe]); if (p.mine || foe.mine || !World.online) FX.shake = Math.max(FX.shake, 5); FX.play('zero_parry', p.x + p.look.x * 12, p.y + p.look.y * 12, { up: 6 }); FX.text('PARRY', p.x, p.y, 66, '#fff2ea', 2, 0.9); FX.light(p.x, p.y, 190, '#fff2ea', 0.4, 0.6); Sound.just(); Sound.hit(true);
         p.cd.skill1 = Math.min(p.cd.skill1, 2); p.safe = 0.5; const far = groundDist(p, foe); if (far < 260) p.turnTo({ x: foe.x - p.x, y: foe.y - p.y }); p.foe = far < 260 ? foe : null; p.start('counter');
       },
     },

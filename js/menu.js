@@ -29,10 +29,10 @@ class Demo {
   face(h, d) { h.turnTo({ x: d.x - h.x, y: d.y - h.y }); }
 }
 
-// 여럿 가운데 하나를 고르는 줄. list: [값, 이름] 목록
-function options(label, list, value, set) {
+// 여럿 가운데 하나를 고르는 줄. list: [값, 이름] 목록. off: 보기만 한다
+function options(label, list, value, set, off = false) {
   const box = document.createElement('div'), name = document.createElement('span'), all = list.map(([v, text]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', v === value);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.disabled = off; b.setAttribute('aria-pressed', v === value);
     b.addEventListener('click', () => { if (b.getAttribute('aria-pressed') === 'true') return; Sound.unlock(); Sound.swing(1); for (const q of all) q.setAttribute('aria-pressed', q === b); set(v); }); return b;
   });
   box.className = 'opt'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', label); name.textContent = label; box.append(name, ...all); return box;
@@ -42,30 +42,25 @@ const LIVES = [[1, '1개'], [3, '3개'], [5, '5개']];
 const Menu = {
   STORE: 'noir.match', match: { bots: 3, level: 'normal', lives: 3 }, // 봇전의 조건. 이 브라우저에 저장한다
   pick: 'noir', cards: {}, tip: null, // tip: 설명을 보고 있는 스킬
-  map: MAPS[0].id, tiles: {}, train: false, wait: 0, // 고른 맵('any' 는 무작위), 훈련장으로 갈지
+  map: MAPS[0].id, tiles: {}, way: 'bots', wait: 0, // 고른 맵('any' 는 무작위), 무엇을 하러 가는 길인지(bots 봇전, train 훈련장, room 온라인 대전의 방)
 
+  // 캐릭터 한 명의 얼굴과 이름이 있는 버튼
+  card(kit) {
+    const b = document.createElement('button'), face = document.createElement('canvas'), name = document.createElement('b'), g = face.getContext('2d'), [pose, cx, cy] = kit.face;
+    b.type = 'button'; b.dataset.char = kit.id; b.className = 'char'; face.width = 44; face.height = 36; name.textContent = kit.name;
+    g.imageSmoothingEnabled = false; drawFrame(g, kit, 'base', pose, 22 - cx, 18 + cy, 1); b.append(face, name); return b;
+  },
   init() {
-    const box = document.getElementById('cards');
     for (const kit of Object.values(CHARS)) {
-      const b = document.createElement('button'), face = document.createElement('canvas'), name = document.createElement('b'), g = face.getContext('2d'), [pose, cx, cy] = kit.face;
-      b.type = 'button'; b.dataset.char = kit.id; b.className = 'char'; face.width = 44; face.height = 36; name.textContent = kit.name;
-      g.imageSmoothingEnabled = false; drawFrame(g, kit, 'base', pose, 22 - cx, 18 + cy, 1);
-      b.append(face, name); box.append(b);
-      b.addEventListener('click', () => this.choose(kit.id));
-      b.addEventListener('dblclick', () => this.maps());
-      this.cards[kit.id] = { b, kit };
+      const b = this.card(kit); document.getElementById('cards').append(b); this.cards[kit.id] = { b, kit };
+      b.addEventListener('click', () => this.choose(kit.id)); b.addEventListener('dblclick', () => this.next());
     }
     for (const m of [...MAPS, { id: 'any', name: '무작위' }]) {
       const b = document.createElement('button'), name = document.createElement('b'); b.type = 'button'; b.className = 'map'; b.dataset.map = m.id; name.textContent = m.name;
       if (m.id === 'any') { const q = document.createElement('i'); q.textContent = '?'; b.append(q, name); } else { const img = new Image(208, 117); img.src = `assets/maps/${m.id}.webp`; img.alt = ''; b.append(img, name); }
-      b.addEventListener('click', () => this.chart(m.id)); b.addEventListener('dblclick', () => Game.start(this.train)); document.getElementById('maps').append(b); this.tiles[m.id] = b;
+      b.addEventListener('click', () => this.chart(m.id)); b.addEventListener('dblclick', () => this.fight()); document.getElementById('maps').append(b); this.tiles[m.id] = b;
     }
-    document.getElementById('go-fight').addEventListener('click', () => Game.start(this.train));
-    document.getElementById('go-back').addEventListener('click', () => Game.select());
-    document.getElementById('change-map').addEventListener('click', () => this.maps());
-    document.getElementById('go-map').addEventListener('click', () => this.maps());
-    for (const id of ['go-title', 'home']) document.getElementById(id).addEventListener('click', () => Game.title());
-    for (const [id, go] of [['mode-bots', () => this.begin(false)], ['mode-train', () => this.begin(true)]]) document.getElementById(id).addEventListener('click', go);
+    for (const [id, go] of Object.entries({ 'go-fight': () => this.fight(), 'go-back': () => this.back(), 'go-map': () => this.next(), 'go-title': () => this.back(), 'change-map': () => this.maps(), home: () => Game.title(), 'mode-bots': () => this.begin('bots'), 'mode-train': () => this.begin('train') })) document.getElementById(id).addEventListener('click', go);
     document.getElementById('again').addEventListener('click', () => Game.start(World.training));
     document.getElementById('change').addEventListener('click', () => Game.select());
     this.load(); this.choose(this.pick, true);
@@ -76,7 +71,15 @@ const Menu = {
     document.getElementById('match').replaceChildren(options('봇', [1, 2, 3].map((n) => [n, n + '명']), this.match.bots, set('bots')), options('난이도', Object.entries(LEVELS).map(([k, l]) => [k, l.name]), this.match.level, set('level')), options('목숨', LIVES, this.match.lives, set('lives')));
   },
   // 시작 화면에서 고른 쪽으로 간다. 얼굴을 눌러 머물게 한 캐릭터가 있으면 그 캐릭터부터 보여 준다
-  begin(train) { Sound.unlock(); Sound.just(); this.train = train; if (Title.held) this.choose(Title.list[Title.shown].id, true); Game.select(); },
+  begin(way) { Sound.unlock(); Sound.just(); this.take(); this.enter(way); },
+  take() { if (Title.held) this.choose(Title.list[Title.shown].id, true); },
+  enter(way) { // 캐릭터 선택 화면. 온라인 대전의 방에서 기술을 보러 올 때도 쓴다
+    this.way = way; const room = way === 'room'; document.querySelector('#go-map span').textContent = room ? '이 캐릭터로 하기' : '맵 고르기'; document.getElementById('go-title').textContent = room ? '방으로 돌아가기' : '처음 화면으로'; Game.select();
+  },
+  // 다음 화면으로, 싸우러, 앞 화면으로
+  next() { if (this.way !== 'room') { this.maps(); return; } Room.me({ char: this.pick }); Room.show(); },
+  fight() { if (this.way !== 'room') { Game.start(this.way === 'train'); return; } clearTimeout(this.wait); Room.set('map', this.map); Room.show(); },
+  back() { if (this.way === 'room') Room.show(); else if (Game.mode === 'stage') Game.select(); else Game.title(); },
 
   choose(id, quiet) {
     if (!quiet) { Sound.unlock(); if (id !== this.pick) Sound.swing(1); }
@@ -108,9 +111,9 @@ const Menu = {
   row(list) { const all = list.map((b) => b.offsetTop); return all.filter((y) => y === all[0]).length; }, // 한 줄에 놓인 수
 
   // 맵 선택 화면
-  maps() {
-    Sound.unlock(); Sound.swing(1); FX.clear(); World.clear(); World.player = null; World.training = false; Game.end = null;
-    document.querySelector('#go-fight span').textContent = this.train ? '훈련 시작' : '봇전 시작'; document.getElementById('match').hidden = this.train; Game.go('stage'); this.chart(this.map, true);
+  maps(way = this.way) {
+    this.way = way; const room = way === 'room'; document.getElementById('go-back').textContent = room ? '방으로 돌아가기' : '캐릭터 선택으로'; Sound.unlock(); Sound.swing(1); FX.clear(); World.clear(); World.player = null; World.training = false; Game.end = null;
+    document.querySelector('#go-fight span').textContent = { bots: '봇전 시작', train: '훈련 시작', room: '이 맵으로 하기' }[way]; document.getElementById('match').hidden = way !== 'bots'; Game.go('stage'); this.chart(this.map, true);
   },
   chart(id, quiet) {
     if (!quiet && id !== this.map) Sound.swing(1); this.map = id; const m = MAPS.find((q) => q.id === id), put = (at, text) => { document.getElementById(at).textContent = text; };
@@ -122,30 +125,37 @@ const Menu = {
   field() { clearTimeout(this.wait); return MAPS.find((m) => m.id === this.map) || pick(MAPS.filter((m) => m !== Arena.map)); },
 
   key(e) { // 메뉴 화면들의 키
+    if (Game.mode === 'online' || Game.mode === 'room') return Room.key(e);
     const a = Keys.action(e.code), enter = e.code === 'Enter' || e.code === 'NumpadEnter', at = document.activeElement;
     if ((enter || e.code === 'Space') && at.matches('.go button:not(.main), .opt button')) { at.click(); return true; } // Tab 으로 고른 버튼
     if (Game.mode === 'title') {
-      if (a === 'left') Title.step(-1); else if (a === 'right') Title.step(1); else if ((enter || e.code === 'Space') && at.matches('#modes button')) at.click(); else if (enter || a === 'attack' || a === 'jump') this.begin(false); else return false;
+      if (a === 'left') Title.step(-1); else if (a === 'right') Title.step(1); else if ((enter || e.code === 'Space') && at.matches('#modes button')) at.click(); else if (enter || a === 'attack' || a === 'jump') this.begin('bots'); else return false;
       return true;
     }
     if (Game.mode === 'stage') {
       const ids = Object.keys(this.tiles), n = this.row(Object.values(this.tiles)), go = { left: -1, right: 1, up: -n, down: n }[a];
       if (go) { if (Math.abs(go) < ids.length) this.chart(ids[(ids.indexOf(this.map) + go + ids.length) % ids.length]); }
-      else if (enter || a === 'attack' || a === 'jump') Game.start(this.train); else if (e.code === 'Backspace') Game.select(); else return false;
+      else if (enter || a === 'attack' || a === 'jump') this.fight(); else if (e.code === 'Backspace') this.back(); else return false;
       return true;
     }
     if (Game.mode === 'select') {
       if (['Enter', 'NumpadEnter', 'Space'].includes(e.code) && at.matches('#pick-skills button')) { at.click(); return true; } // Tab 으로 고른 스킬
       if (a === 'left') this.step(-1); else if (a === 'right') this.step(1);
       else if (a === 'up' || a === 'down') { const n = this.row(Object.values(this.cards).map((c) => c.b)); if (n < 8) this.step(a === 'up' ? -n : n); }
-      else if (enter || a === 'attack' || a === 'jump') this.maps(); else if (e.code === 'Backspace') Game.title(); else return false;
+      else if (enter || a === 'attack' || a === 'jump') this.next(); else if (e.code === 'Backspace') this.back(); else return false;
       return true;
     }
+    if (Room.live) { if (enter) Room.show(); return enter; }
     if (enter || a === 'reset') { Game.start(World.training); return true; }
     return false;
   },
 
-  result(win, place, kos) {
+  result(win, place, kos, list = []) { // list: 온라인 대전의 순위대로 늘어놓은 캐릭터
+    for (const id of ['again', 'change-map', 'change', 'home']) document.getElementById(id).hidden = !!list.length; document.getElementById('to-room').hidden = !list.length;
+    document.getElementById('ranks').replaceChildren(...list.map((h) => {
+      const li = document.createElement('li'), put = (tag, text) => { const e = document.createElement(tag); e.textContent = text; li.append(e); }; li.style.setProperty('--c', SLOTS[h.slot]); li.classList.toggle('mine', h.mine);
+      put('i', h.place); put('b', h.who); put('span', h.kit.name); put('small', `쓰러뜨림 ${h.kos}`); return li;
+    }));
     document.getElementById('result-title').textContent = win ? '승리' : place + '위';
     document.getElementById('result-text').textContent = (win ? `마지막까지 ${Arena.map.name}에 남았습니다.` : '목숨을 모두 잃었습니다.') + (kos ? ` 쓰러뜨린 횟수 ${kos}번` : '');
     document.body.classList.toggle('won', win);

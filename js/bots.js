@@ -52,7 +52,7 @@ class Bot {
 
     if ((this.wayT -= dt) <= 0) { this.wayT = rand(0.15, 0.3); this.way = Arena.route(h, T, this.memo); } // 벽이나 벼랑이 막고 있으면 돌아가는 길
     const way = this.way, off = this.drift(to, d), ready = !way && this.cd <= 0 && Arena.sees(h, T) && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
-    if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3) * World.level.rest; h.tell = { ...plan, dur: plan.dur * World.level.tell, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
+    if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3) * World.level.rest; h.tell = { ...plan, dur: plan.dur * World.level.tell, t: 0, reach: h.kit.reach[plan.name] }; if (T.mine) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
     const risk = Arena.danger(h); if (risk?.hop) this.press('jump'); else if (risk) { if (risk.jump) this.press('jump'); this.mv = { ...risk, on: true }; this.run = true; this.facing = risk; return; }
@@ -88,12 +88,12 @@ class Bot {
   // 이 기술로 나아갈 자리에 바닥이 있는지. goes: 기술을 쓰면 몸이 움직이는 거리(없으면 glide 의 거리)
   sure(h, name, to) {
     const a = h.kit.actions[name], go = a && !name.startsWith('atk') ? a.goes ?? a.glide?.[2] ?? 0 : 0; if (!go) return true;
-    const s = dirOf(Cam.toView(to)), v = Cam.toWorld(s.x, s.y); return [0.5, 1].every((k) => Arena.edge(h.x + v.x * go * k, h.y + v.y * go * k) > 14);
+    const v = eight(to); return [0.5, 1].every((k) => Arena.edge(h.x + v.x * go * k, h.y + v.y * go * k) > 14);
   }
 
   // 상대가 여덟 방향 가운데 가장 가까운 쪽에서 옆으로 얼마나 벗어나 있는지. 부호는 돌아야 할 쪽
   drift(to, d) {
-    const v = Cam.toView(to), a = Math.atan2(v.y, v.x), q = Math.round(a / (TAU / 8)) * (TAU / 8);
+    const v = World.online ? to : Cam.toView(to), a = Math.atan2(v.y, v.x), q = Math.round(a / (TAU / 8)) * (TAU / 8);
     return d * Math.sin(q - a);
   }
   // kit.ai: [기술, 가까운 쪽, 먼 쪽, 쓸 확률, 예고 시간, 옆으로 벗어나도 되는 거리]. 위에서부터 고른다. 매 순간 고르므로 먼 거리 기술은 확률을 낮게 둔다

@@ -48,12 +48,12 @@ function drawChain(g, ax, ay, bx, by, t, sag = 8) {
 /* 팽이: 채찍에 감긴 상대가 풀려나며 제자리에서 돌고, 바라보던 쪽으로 미끄러진다. 부딪힌 상대는 날아가고, 힘이 다하면 비틀거리다 쓰러진다 */
 const TOP = { wrap: 0.17, spin: 0.95, again: 0.8, whips: 2, speed: 215 }; // 감겨 있는 시간, 도는 시간, 다시 치면 적어도 더 도는 시간, 다시 칠 수 있는 횟수, 미끄러지는 속력
 function spinTop(p, f) {
-  const q = { f, v: { ...p.look }, speed: 0, a: Math.atan2(-Cam.toView(p.look).y, -Cam.toView(p.look).x), t: 0, end: TOP.wrap + TOP.spin, left: TOP.whips, bump: new Map(), tick: 0, path: [], over: false };
+  const q = { f, v: { ...p.look }, speed: 0, a: Math.atan2(-p.look.y, -p.look.x), t: 0, end: TOP.wrap + TOP.spin, left: TOP.whips, bump: new Map(), tick: 0, path: [], over: false };
   const more = () => { if (q.left > 0) p.more = { name: 'skill1', t: q.end - q.t, act: 'whipTop', use: () => q.t > TOP.wrap + 0.45 && rand() < 0.012 }; };
   if (!strike(p, { only: [f], mult: 0.5, kb: 0, stun: 0.3, stop: 0.05, gain: 0 }).length) return false;
   const ok = f.hold(p, q.end, (o, k, t) => {
     const dt = t - q.t, was = q.t; q.t = t; f.grip.dur = q.end;
-    if (t < TOP.wrap) { f.turnTo?.(Cam.toWorld(Math.cos(q.a), Math.sin(q.a))); f.show?.('hurt', 0.2); return; }
+    if (t < TOP.wrap) { f.turnTo?.({ x: Math.cos(q.a), y: Math.sin(q.a) }); f.show?.('hurt', 0.2); return; }
     if (was < TOP.wrap) { // 잡아채는 순간
       q.speed = TOP.speed; Sound.whip(); Sound.swing(1); p.jolt(4); more(); FX.sparks(f.x, f.y, 26, q.v, 14, EVA_COLORS, 1); FX.light(f.x, f.y, 130, '#a274ff', 0.3, 0.45);
       q.pool = FX.play('eva_whirl', 0, -1, { follow: f, layer: 'ground', loop: true, dur: 9, fade: 0.12 });
@@ -63,7 +63,7 @@ function spinTop(p, f) {
     f.x += q.v.x * q.speed * dt; f.y += q.v.y * q.speed * dt;
     for (const s of Arena.solids(p)) { if ((s.hc ?? s.h) <= (f.base || 0) + STAIR) continue; const d = Arena.gap(s, f.x, f.y), nx = Arena.gx, ny = Arena.gy, hit = q.v.x * nx + q.v.y * ny; if (d < 11) { f.x += nx * (11 - d); f.y += ny * (11 - d); if (hit < 0) { q.v = { x: q.v.x - 2 * hit * nx, y: q.v.y - 2 * hit * ny }; Sound.punch(false); FX.sparks(f.x, f.y, 20, q.v, 8, EVA_COLORS, 0.7); } } } // 기둥과 벽에서는 튕긴다
     if (Arena.edge(f.x, f.y) < -4) f.grip.dur = q.end = t; // 벼랑을 넘으면 돌던 채로 떨어진다
-    f.turnTo?.(Cam.toWorld(Math.cos(q.a), Math.sin(q.a))); f.show?.('idle', 0); if (f.kit) f.bend = { lean: Math.sin(t * 15) * (2 + tired * 7), drop: 0, x: 0, up: 0 }; else f.sway = Math.sin(q.a) * 12;
+    f.turnTo?.({ x: Math.cos(q.a), y: Math.sin(q.a) }); f.show?.('idle', 0); if (f.kit) f.bend = { lean: Math.sin(t * 15) * (2 + tired * 7), drop: 0, x: 0, up: 0 }; else f.sway = Math.sin(q.a) * 12;
     q.path.push([f.x, f.y, t]); while (t - q.path[0][2] > 0.5) q.path.shift();
     if ((q.tick += dt) > 0.3) { q.tick = 0; p.sting(f, 0.25, '#a274ff'); FX.dust(f.x, f.y); }
     for (const o of World.targets) { // 부딪힌 상대
@@ -78,7 +78,7 @@ function spinTop(p, f) {
   });
   if (!ok) return false;
   q.whip = (v) => { // 도는 팽이를 한 번 더 친다
-    q.left--; q.v = { ...v }; q.speed = TOP.speed * 1.25; q.end = Math.max(q.end, q.t + TOP.again); q.bump.clear(); p.sting(f, 0.6, '#dcc8ff'); World.hitStop(0.05); p.jolt(4); more();
+    q.left--; q.v = { ...v }; q.speed = TOP.speed * 1.25; q.end = Math.max(q.end, q.t + TOP.again); q.bump.clear(); p.sting(f, 0.6, '#dcc8ff'); World.hitStop(0.05, [p]); p.jolt(4); more();
     FX.play('eva_crack', f.x, f.y, { dir: Cam.toView(v).x < 0 ? -1 : 1, up: 2 }); FX.sparks(f.x, f.y, 26, v, 14, EVA_COLORS, 1); FX.light(f.x, f.y, 130, '#a274ff', 0.25, 0.45);
   };
   p.top = q; Sound.vine();
@@ -149,8 +149,8 @@ castKit({
       dur: 0.84, chain: 0.56, free: 0.6, seq: [[0, 0.16, 'skill1', 0, 0], [0.16, 0.32, 'skill1', 1, 2], [0.32, 0.46, 'skill1', 3, 3], [0.46, 0.62, 'skill1', 5, 5], [0.62, 0.84, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.12, -8, 3, 0, -4], [0.18, 10, 3, 0, 8], [0.3, 10, 5, 0, 7], [0.42, -13, 4, 0, -9], [0.6, -8, 5, 0, -6], [0.84, 0, 0, 0, 0]],
       cues: [[0.08, (p) => { p.rope = lash(p, p.look, 126, { dur: 0.36, sweep: 36, crack: false }); }], [0.2, (p) => {
         const v = p.look, near = World.targets.filter((f) => { const dx = f.x - p.x, dy = f.y - p.y; return f !== p && f.exposed && dx * v.x + dy * v.y > -6 && dx * v.x + dy * v.y < 138 && Math.abs(dy * v.x - dx * v.y) < 17 + f.r; }).sort((a, b) => groundDist(a, p) - groundDist(b, p))[0];
-        if (!near) { if (p.human) FX.text('MISS', p.x, p.y, 62, COLOR.silver); return; }
-        if (spinTop(p, near)) { p.rope.t = p.rope.dur; World.hitStop(0.05); }
+        if (!near) { if (p.mine) FX.text('MISS', p.x, p.y, 62, COLOR.silver); return; }
+        if (spinTop(p, near)) { p.rope.t = p.rope.dur; World.hitStop(0.05, [p]); }
       }]],
     },
     whipTop: { dur: 0.46, chain: 0.26, free: 0.32, ...beat('skill1', 0.07, 0.46, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => whipTo(p, p.top?.f)], [0.11, (p) => { const q = p.top; if (!q || q.over) return; q.whip(p.look); }]] },
@@ -161,14 +161,14 @@ castKit({
       cues: [[0, (p) => { Sound.dark(); FX.play('eva_void', 0, 1, { follow: p, up: -12, layer: 'under', dur: 0.6, fade: 0.14 }); }], [0.18, (p) => {
         const foes = World.targets.filter((f) => f !== p && f.exposed && f.z < 40 && groundDist(f, p) < 122); Sound.vine(); FX.light(p.x, p.y, 190, '#a274ff', 0.4, 0.5); FX.ring(p.x, p.y, 122, '#6d3cea', { dur: 0.45, w: 6 });
         for (const f of foes) {
-          if (f.safe > 0) { if (f.human) f.justDodge(); continue; }
+          if (f.safe > 0) { if (f.human) f.justDodge(p); continue; }
           FX.play('eva_hands', f.x, f.y + 2, { layer: f, dur: 0.9 }); strike(p, { only: [f], mult: 0.6, kb: 0, stun: 0.3, gain: 0 }); let cutOff = false; const t0 = World.time;
           const z = lay(p, { x: f.x, y: f.y, r: 1, life: 4, every: 0.5, wait: 0.4,
             each: (q, dt) => { if (cutOff || p.dead || f.dead) return false; const d = groundDist(f, p); if (d > 185) { cutOff = true; Sound.crackle(); FX.text('BREAK', f.x, f.y, 62, COLOR.silver); FX.sparks((f.x + p.x) / 2, (f.y + p.y) / 2, 26, { x: 0, y: 1 }, 14, EVA_COLORS, 0.8); return false; } f.drag = 0.12; if (d > 96 && f.exposed) { const k = ((d - 96) * 0.5 * dt) / d; f.x += (p.x - f.x) * k; f.y += (p.y - f.y) * k; } q.x = f.x; q.y = f.y; },
             tick: () => { if (f.exposed) p.heal(p.sting(f, 0.35, '#a274ff')); } });
           FX.brush('over', 4, (g) => { if (z.t >= z.life || cutOff || f.dead || p.dead || !World.zones.includes(z)) return false; const [ax, ay] = handOf(p), [bx, by] = bodyAt(f, 24); drawChain(g, ax, ay, bx, by, World.time - t0); });
         }
-        if (!foes.length && p.human) FX.text('MISS', p.x, p.y, 62, COLOR.silver);
+        if (!foes.length && p.mine) FX.text('MISS', p.x, p.y, 62, COLOR.silver);
       }]],
     },
 

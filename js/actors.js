@@ -8,6 +8,8 @@ const DIRS = [['S', 1, 0], ['D', 1, 1], ['F', 0, 1], ['D', -1, 1], ['S', -1, 0],
   return { face, x: x / l, y: y / l, dir: x };
 });
 const dirOf = (v) => DIRS[(Math.round((Math.atan2(v.y, v.x) / TAU) * 8) + 8) % 8];
+// 가장 가까운 여덟 방향. 혼자 할 때는 화면에서 본 방향이고, 온라인에서는 모두 같아야 하므로 바닥의 방향이다(화면도 45도씩만 돌기 때문에 보기에는 같다)
+const eight = (v) => { const d = dirOf(World.online ? v : Cam.toView(v)); return World.online ? { x: d.x, y: d.y } : Cam.toWorld(d.x, d.y); };
 const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU / 8); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 45도씩 n번 돈 방향
 
 const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, dodge: 1.5, breath: 1 }; // dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
@@ -17,12 +19,14 @@ const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 
 const World = {
   heroes: [], dummies: [], shots: [], zones: [], walls: [], cages: [], player: null, training: false, time: 0, stop: 0, slow: 0,
   level: null, lives: RULES.lives, // 이번 판의 봇 세기(js/bots.js 의 LEVELS)와 목숨 수
+  online: false, // 온라인 대전: 모두의 기기가 같은 싸움을 계산한다. 그래서 맞을 때의 멈칫거림과 느려짐이 온 세상이 아니라 그 일에 얽힌 캐릭터에게만 일어난다
   still: null, // { t, by } by 만 움직이고 나머지는 모두 멈춘다
   combo: 0, comboT: 0, comboDmg: 0, best: 0, total: 0, log: [],
 
   get targets() { return [...this.heroes, ...this.dummies]; },
   clear() { for (const k of ['heroes', 'dummies', 'shots', 'zones', 'walls', 'cages']) this[k] = []; this.slow = this.stop = 0; this.still = null; },
-  hitStop(t) { this.stop = Math.max(this.stop, t); },
+  hitStop(t, who = []) { if (this.online) for (const o of who) o.jam = Math.max(o.jam, t); else this.stop = Math.max(this.stop, t); }, // 세게 맞으면 잠깐 멈칫한다
+  lag(t, who) { if (!this.online) this.slow = Math.max(this.slow, t); else if (who?.kit) who.lull = Math.max(who.lull, t); }, // 완벽하게 피하거나 받아치면 상대가 느려진다
   record(dmg) {
     this.combo++; this.comboT = 1.8; this.comboDmg += dmg; this.total += dmg;
     this.best = Math.max(this.best, this.combo);
@@ -37,11 +41,11 @@ const World = {
     this.slow = Math.max(0, this.slow - dt);
     if ((this.comboT -= dt) <= 0) this.combo = this.comboDmg = 0;
     if (this.still && (this.still.t -= dt) <= 0) this.still = null;
-    const slowed = this.slow > 0 ? dt * 0.22 : dt, pace = (o) => (this.still && this.still.by !== o ? 0 : o.human ? dt : slowed);
-    for (const h of this.heroes) { h.was = [h.x, h.y]; const k = pace(h); if (!k) continue; Sound.near = h.human ? 1 : 0.4; h.update(k); }
+    const slowed = this.slow > 0 ? dt * 0.22 : dt, pace = (o) => (this.still && this.still.by !== o ? 0 : this.online ? (o.lull > 0 ? dt * 0.22 : dt) : o.human ? dt : slowed);
+    for (const h of this.heroes) { h.was = [h.x, h.y]; const k = h.jam > 0 ? 0 : pace(h); h.jam = Math.max(0, h.jam - dt); h.lull = Math.max(0, h.lull - dt); if (!k) continue; Sound.near = h.mine ? 1 : 0.4; h.update(k); }
     Sound.near = 1;
     for (const d of this.dummies) { const k = pace(d); if (k) d.update(k); }
-    for (const list of [this.shots, this.zones]) for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; Sound.near = s.owner.human ? 1 : 0.4; const k = pace(s.owner); if (k && s.update(k)) list.splice(list.indexOf(s), 1); }
+    for (const list of [this.shots, this.zones]) for (let i = list.length - 1; i >= 0; i--) { const s = list[i]; Sound.near = s.owner.mine ? 1 : 0.4; const k = pace(s.owner); if (k && s.update(k)) list.splice(list.indexOf(s), 1); }
     Sound.near = 1;
     this.separate(); Arena.tick(slowed);
     for (const o of this.targets) Arena.settle(o);
@@ -71,7 +75,7 @@ function strike(p, spec) {
     const gx = f.x - o.x, gy = f.y - o.y, dist = Math.hypot(gx, gy), along = gx * v.x + gy * v.y, across = Math.abs(gy * v.x - gx * v.y);
     const inside = spec.only || (Math.abs(f.z + (f.base || 0) - high) < 40 && (spec.r ? dist < spec.r + f.r : along > spec.x0 - f.r && along < spec.x1 + f.r && across < spec.w + f.r));
     if (inside && !spec.only && !Arena.sees(o, f)) continue; // 벽 너머로는 맞지 않는다
-    if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
+    if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(p); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const tip = spec.far && along > spec.far[0], ice = f.state === 'frozen' ? f.deep : 0; // 얼어 있는 상대를 치면 얼음이 깨지며 더 아프다
     const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
@@ -79,7 +83,7 @@ function strike(p, spec) {
     if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) continue; // pull: 앞까지 끌어온다
     hits.push(f); p.kit.onHit?.(f, spec, p, tip);
     if (spec.mute && f.kit) { f.mute = Math.max(f.mute, spec.mute); FX.text('SILENCE', f.x, f.y, 84, '#9fe8ff'); }
-    if (p.human) World.record(dmg);
+    if (p.mine) World.record(dmg);
     p.mp = Math.min(RULES.mp, p.mp + (spec.gain ?? 3));
     const big = spec.big || crit || tip || ice > 0, hx = f.x - push.x * 4, hy = f.y - push.y * 4 + 1, hz = 26 + Math.max(0, f.z) + rand(-7, 7), dir = Cam.toView(push).x < 0 ? -1 : 1;
     if (behind) { FX.text('BACKSTAB', f.x, f.y, 88, COLOR.ember); p.kit.mark?.(f, v); }
@@ -88,11 +92,12 @@ function strike(p, spec) {
     if (crit || !p.kit.hitFx) FX.play(crit ? 'crit' : p.kit.hit, hx, hy, { up: hz - 18, dir });
     FX.sparks(hx, hy, hz, push, big ? 16 : spec.soft ? 4 : 9, p.kit.sparks, big ? 1.3 : 1);
     FX.light(f.x, f.y, big ? 130 : 90, p.kit.glow || (big ? COLOR.crimson : COLOR.violet), 0.16);
-    FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.human ? COLOR.ember : crit ? COLOR.gold : COLOR.white, crit || f.human ? 2 : 1);
+    FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.mine ? COLOR.ember : crit ? COLOR.gold : COLOR.white, crit || f.mine ? 2 : 1);
   }
   if (hits.length) {
     p.landed = World.time;
-    if (p.human || hits.some((f) => f.human)) { World.hitStop(spec.stop ?? 0.055); FX.shake = Math.max(FX.shake, spec.shake ?? 2); Sound.near = 1; }
+    const near = p.mine || hits.some((f) => f.mine); if (near) { FX.shake = Math.max(FX.shake, spec.shake ?? 2); Sound.near = 1; }
+    if (near || World.online) World.hitStop(spec.stop ?? 0.055, spec.at ? hits : [p, ...hits]); // 떨어져서 맞힌 공격은 맞은 쪽만 멈칫한다
     p.kit.hitSound(spec.big);
   }
   return hits;
@@ -101,12 +106,13 @@ function strike(p, spec) {
 const burstOf = (kit) => (kit.glow ? (kit.burst ||= bakeBurst(34, 12, [COLOR.white, kit.sparks[0], kit.sparks[3]], 6)) : Art.bigBurst); // 크게 맞았을 때의 불꽃은 때린 캐릭터의 색을 띤다
 
 class Actor {
-  constructor(x, y) { Object.assign(this, { x, y, z: 0, vx: 0, vy: 0, vz: 0, dir: 1, white: 0, r: 10, human: false }); }
+  constructor(x, y) { Object.assign(this, { x, y, z: 0, vx: 0, vy: 0, vz: 0, dir: 1, white: 0, r: 10, human: false, jam: 0, lull: 0 }); } // jam: 멈칫하는 시간, lull: 느려진 시간(온라인)
+  get mine() { return this === World.player; } // 이 화면의 사람이 조종하는 캐릭터. human 은 누구든 사람이 조종하는 캐릭터
 }
 
 // 사람이 조종하는 자리. 화면의 방향을 바닥의 방향으로 바꿔 준다.
 class Human {
-  constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, want: null, wantT: 0 }); }
+  constructor() { Object.assign(this, { person: true, mv: { x: 0, y: 0, on: false }, run: false, want: null, wantT: 0 }); }
   update(dt) {
     const m = Input.move();
     this.mv = { ...Cam.toWorld(m.x, m.y), on: m.on }; this.run = Input.held.has('run');
@@ -132,10 +138,10 @@ class Human {
 class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
-    Object.assign(this, { kit, slot, ctl, human: ctl instanceof Human, hp: RULES.hp, mp: 60, lives: World.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
+    Object.assign(this, { kit, slot, ctl, human: !!ctl.person, hp: RULES.hp, mp: 60, lives: World.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
     Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     this.base = Arena.floor(this.x, this.y); this.turnTo(this.hub());
-    this.show('idle', 0);
+    this.show('idle', 0); kit.born?.(this);
   }
   get dead() { return ['gone', 'out', 'fall'].includes(this.state); }
   get exposed() { return ['free', 'hurt', 'tumble', 'frozen'].includes(this.state) && this.z > -5 && this.juggle < 14; }
@@ -146,19 +152,20 @@ class Hero extends Actor {
   to(state) { this.state = state; this.st = 0; }
   hub() { const [x, y] = Arena.map.center || [0, 0], d = Math.hypot(x - this.x, y - this.y) || 1; return { x: (x - this.x) / d, y: (y - this.y) / d }; } // 맵의 가운데 쪽
   // 바라보는 방향은 늘 화면의 여덟 방향 가운데 하나다.
-  turnTo(v) { if (!v) return; const d = dirOf(Cam.toView(v)); this.look = Cam.toWorld(d.x, d.y); this.face = d; if (d.dir) this.dir = d.dir; }
+  turnTo(v) { if (!v) return; this.look = eight(v); this.aspect(); }
+  aspect() { const d = (this.face = dirOf(Cam.toView(this.look))); if (d.dir) this.dir = d.dir; } // 화면에서 어느 쪽 모습이 보이는지
   show(kind, k = 0) { this.bend = null; this.pose = this.kit.pose(kind, this, k); this.turn = 1; }
 
   push(v) { this.vx = this.look.x * v; this.vy = this.look.y * v; } // 바라보는 쪽으로 내딛는다
   ahead(n) { return { x: this.x + this.look.x * n, y: this.y + this.look.y * n }; }
   gone() { return groundDist(this, this.from); } // 돌진으로 실제 나아간 거리
-  jolt(n) { if (this.human || n > 6) FX.shake = Math.max(FX.shake, n); }
+  jolt(n) { if (this.mine || n > 6) FX.shake = Math.max(FX.shake, n); }
   // fx: 몸에 붙어 따라다니는 이펙트, burst: 그 자리에 남는 이펙트. 뒤쪽으로 나가는 것은 캐릭터 뒤에 그린다.
   fx(name, ahead, o, v = this.look) { FX.aim(name, { x: 0, y: 0, dir: this.dir }, v, ahead, { follow: this, layer: Cam.toView(v).y < -0.1 ? this : 'over', ...o }); }
   burst(name, ahead, o) { FX.aim(name, this, this.look, ahead, { layer: Cam.toView(this.look).y < -0.1 ? this : 'over', ...o }); }
   hitFront(spec) { const at = this.ahead(34); FX.light(at.x, at.y, 96, this.kit.glow || COLOR.violet, 0.18, 0.25); return strike(this, spec); }
 
-  start(name) { this.act = this.kit.actions[name]; this.name = name; this.t = 0; this.cue = 0; this.turn = 1; this.tell = null; this.from = { x: this.x, y: this.y }; if (name === 'ult' && this.human && Game.mode === 'play') Cutin.show(this.kit); }
+  start(name) { this.act = this.kit.actions[name]; this.name = name; this.t = 0; this.cue = 0; this.turn = 1; this.tell = null; this.from = { x: this.x, y: this.y }; if (name === 'ult' && this.mine && Game.mode === 'play') Cutin.show(this.kit); }
   stopAct() { this.act = null; this.name = ''; this.turn = 1; }
 
   tryActions() {
@@ -184,9 +191,9 @@ class Hero extends Actor {
     for (const s of SKILL_KEYS) {
       if (!(!a || isAtk || this.t > a.chain) || !ctl.take(s)) continue;
       const def = this.kit.skills[s], more = this.more?.name === s ? this.more : null; if (!def) continue;
-      if (this.mute > 0) { if (this.human) { Sound.empty(); FX.text('SILENCE', this.x, this.y, 64, COLOR.silver); } continue; }
+      if (this.mute > 0) { if (this.mine) { Sound.empty(); FX.text('SILENCE', this.x, this.y, 64, COLOR.silver); } continue; }
       if (more) { this.more = null; this.turnTo(ctl.aim(this, false)); this.vx = this.vy = 0; this.start(more.act); this.step = 0; return; } // 같은 스킬을 이어서 한 번 더
-      if (this.cd[s] > 0 || this.mp < def.mp) { if (this.human) { Sound.empty(); FX.text(this.cd[s] > 0 ? 'WAIT' : 'NO MP', this.x, this.y, 64, COLOR.silver); } continue; }
+      if (this.cd[s] > 0 || this.mp < def.mp) { if (this.mine) { Sound.empty(); FX.text(this.cd[s] > 0 ? 'WAIT' : 'NO MP', this.x, this.y, 64, COLOR.silver); } continue; }
       this.mp -= def.mp; this.cd[s] = def.cd;
       this.turnTo(ctl.aim(this, false)); this.vx = this.vy = 0; this.start(s); this.step = 0;
       return;
@@ -287,16 +294,16 @@ class Hero extends Actor {
   }
 
   // 공격이 나오는 순간에 회피 중이었다면 상대들이 잠시 느려지고 마나를 얻는다.
-  justDodge() {
-    if (!this.dodging || World.slow > 0) return;
-    World.slow = 0.9; this.mp = Math.min(RULES.mp, this.mp + 20); this.dodgeCd = 0;
-    FX.text('JUST', this.x, this.y, 62, COLOR.moon, 2, 0.9); FX.play('clock', this.x, this.y + 14, { layer: 'under' }); FX.light(this.x, this.y, 170, COLOR.moon, 0.6, 0.3); FX.darken(0.6);
+  justDodge(by) {
+    if (!this.dodging || World.slow > 0 || this.justT > World.time) return;
+    World.lag(0.9, by); this.justT = World.time + (World.online ? 0.9 : 0); this.mp = Math.min(RULES.mp, this.mp + 20); this.dodgeCd = 0;
+    FX.text('JUST', this.x, this.y, 62, COLOR.moon, 2, 0.9); FX.play('clock', this.x, this.y + 14, { layer: 'under' }); FX.light(this.x, this.y, 170, COLOR.moon, 0.6, 0.3); if (this.mine) FX.darken(0.6);
     Sound.just();
   }
 
   // 맞았으면 true. 크게 맞거나 기본 공격을 여러 번 이어 맞으면 날아가 눕고, 누워 있는 동안은 맞지 않는다.
   hurt(dmg, v, spec, from) {
-    if (this.safe > 0) { if (this.human) this.justDodge(); return false; }
+    if (this.safe > 0) { if (this.human) this.justDodge(from); return false; }
     if (from && this.act?.parry && this.t > this.act.parry[0] && this.t < this.act.parry[1] && from !== this) { this.act.parried(this, from); return false; } // 받아치기
     const ice = this.state === 'frozen'; if (ice) this.melt(true);
     this.hp = Math.max(0, this.hp - dmg); this.white = 0.07; this.bar = 3; this.by = from; this.byT = 5;
@@ -309,7 +316,7 @@ class Hero extends Actor {
     else { this.stun = spec.stun ?? (spec.big ? 0.5 : 0.32); this.to('hurt'); }
     if (spec.chill) this.chill = Math.max(this.chill, spec.chill);
     if (spec.venom) { this.venom = Math.max(this.venom, spec.venom); this.venomT = Math.min(this.venomT, 0.6); this.venomBy = from; }
-    if (this.human) { World.combo = World.comboDmg = 0; FX.shake = Math.max(FX.shake, 5); Sound.near = 1; Sound.hurt(); }
+    if (this.mine) { World.combo = World.comboDmg = 0; FX.shake = Math.max(FX.shake, 5); Sound.near = 1; Sound.hurt(); }
     return true;
   }
   in_hurt(dt) { this.slide(dt, 9); if (this.st >= this.stun) { this.to('free'); return; } this.show('hurt', clamp(this.st / this.stun, 0, 1)); }
@@ -317,13 +324,13 @@ class Hero extends Actor {
   // 상대를 움찔하게 하지 않고 체력만 깎는다. 이것만으로는 쓰러지지 않는다
   sting(f, mult, color) {
     if (f.dead || f.safe > 0) return 0; const n = Math.max(1, Math.round(RULES.atk * (this.human ? 1 : World.level.power) * mult)); f.hp = Math.max(1, f.hp - n); f.bar = Math.max(f.bar, 1.5);
-    if (f.kit) { f.by = this; f.byT = 5; } if (this.human) World.record(n); FX.text(n, f.x, f.y, 52 + Math.max(0, f.z), color, 1, 0.6); return n;
+    if (f.kit) { f.by = this; f.byT = 5; } if (this.mine) World.record(n); FX.text(n, f.x, f.y, 52 + Math.max(0, f.z), color, 1, 0.6); return n;
   }
   heal(n) { const was = this.hp; this.hp = Math.min(RULES.hp, this.hp + Math.round(n)); if (this.hp > was) FX.text('+' + (this.hp - was), this.x, this.y, 60 + Math.max(0, this.z), '#7dffb0', 1, 0.8); }
 
   // 붙잡힘: move(자신, 0~1, 지난 시간)가 자리를 정하고, 다 되면 done(자신)이 놓아준다
   hold(by, dur, move, done) {
-    if (!this.exposed || this.safe > 0) { if (this.human) this.justDodge(); return false; }
+    if (!this.exposed || this.safe > 0) { if (this.human) this.justDodge(by); return false; }
     this.stopAct(); this.tell = null; this.air = false; this.vx = this.vy = this.vz = 0; this.by = by; this.byT = 5; this.grip = { by, dur, move, done, t: 0 }; this.to('held'); return true;
   }
   in_held(dt) { this.show('tumble', clamp(0.4 + Math.sin(this.st * 9) * 0.25, 0, 1)); gripped(this, dt); }
@@ -376,7 +383,7 @@ class Hero extends Actor {
     const k = Math.min(1, 170 / (Math.hypot(this.vx, this.vy) || 1)); this.vx *= k; this.vy *= k;
     Arena.keepOut(this, 9);
     FX.text('RING OUT', this.x, this.y, 30, this.slot ? SLOTS[this.slot] : COLOR.ember, 2, 1.2);
-    Sound.near = this.human ? 1 : 0.7; Sound.fall();
+    Sound.near = this.mine ? 1 : 0.7; Sound.fall();
   }
   in_fall(dt) {
     this.vz -= 620 * Arena.pull * dt; this.z += this.vz * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.vx *= Math.exp(-1.5 * dt); this.vy *= Math.exp(-1.5 * dt);
@@ -404,7 +411,7 @@ class Hero extends Actor {
     FX.play('drop', this.x, this.y + 1); FX.play('ring', this.x, this.y + 1, { layer: 'ground' }); FX.light(this.x, this.y, 180, COLOR.moon, 0.6, 0.5); Sound.just();
   }
   in_out() {}
-  in_win(dt) { this.slide(dt, 9); this.turnTo(Cam.toWorld(0, 1)); this.show('win', clamp(this.st / 0.6, 0, 1)); }
+  in_win(dt) { this.slide(dt, 9); this.face = DIRS[2]; this.show('win', clamp(this.st / 0.6, 0, 1)); }
 
   draw(g) {
     if (this.state === 'gone' || this.state === 'out' || (this.state === 'drop' && this.st < 0.25)) return;

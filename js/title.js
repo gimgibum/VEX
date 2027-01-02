@@ -63,7 +63,7 @@ const Title = {
   draw(dt) {
     if (!this.list?.length) return; const key = [innerWidth, innerHeight, devicePixelRatio].join();
     if (this.made?.key !== key) { this.made = this.build(this.list[this.n]); this.next = null; Cutin.size(this.made.W, this.made.H); }
-    this.t += dt; if (!this.next && this.t > 1.2 && !this.held) this.next = this.build(this.list[this.to]); // 다음 캐릭터는 미리 만들어 둔다
+    this.t += dt; if (!this.next && (this.leaving || (this.t > 1.2 && !this.held))) this.next = this.build(this.list[this.to]); // 다음 캐릭터는 미리 만들어 둔다
     if (this.t > 1.3 && !this.ready) this.ready = Arena.warm(this.maps[1], 6); // 다음 맵도 조금씩 구워 둔다. 다 되지 않았으면 이번에는 맵을 그대로 둔다
     if (this.t >= this.end && this.next) { // 띠가 닫힌 사이에 맵을 바꾼다
       const on = this.made.faces.map((f) => f.on); this.made = this.next; this.turn(this.to); this.made.faces.forEach((f, i) => { f.on = on[i]; });
