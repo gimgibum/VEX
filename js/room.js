@@ -151,9 +151,9 @@ const Room = {
     if (kit.cut) { const s = (W * 1.5) / kit.cut.width; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(kit.cut, W * 0.5 - kit.cut.width * s * at.x, H * 0.5 - kit.cut.height * s * at.y, kit.cut.width * s, kit.cut.height * s); } return c;
   },
   async share() {
-    const url = location.origin + location.pathname + location.search + '#' + this.code; Sound.unlock();
-    if (navigator.share && document.body.classList.contains('touch')) { try { await navigator.share({ title: 'VEX', text: `VEX 온라인 대전 방 ${this.code}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); toast('초대 링크를 복사했습니다'); } catch { prompt('이 링크를 보내 주세요', url); }
+    const file = location.protocol === 'file:', url = file ? this.code : location.origin + location.pathname + location.search + '#' + this.code; Sound.unlock(); // 파일로 연 게임은 남에게 보낼 주소가 없어 코드만 보낸다
+    if (!file && navigator.share && document.body.classList.contains('touch')) { try { await navigator.share({ title: 'VEX', text: `VEX 온라인 대전 방 ${this.code}`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); toast(file ? '방 코드를 복사했습니다' : '초대 링크를 복사했습니다'); } catch { prompt('친구에게 보내 주세요', url); }
   },
   key(e) { // 방과 들어가는 화면의 키. 처리했으면 true
     const enter = e.code === 'Enter' || e.code === 'NumpadEnter', at = document.activeElement; if (enter || e.code === 'Space') { if (at.matches('button')) { at.click(); return true; } if (Game.mode === 'room' && enter) { this.go(); return true; } return false; }
