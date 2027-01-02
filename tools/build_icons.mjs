@@ -8,10 +8,9 @@ const load = (file, name) => new Function(readFileSync(at(file), 'utf8') + ';ret
 const CAST = load('js/cast.js', 'CAST'), EFFECTS = load('js/effects.js', 'EFFECTS'), cache = new Map();
 const png = (p) => { if (!cache.has(p)) cache.set(p, readPNG(at(p))); return cache.get(p); };
 
-// fx: [이펙트, 프레임, 줄이는 배수, 칸에서 가운데가 올 자리 x, y, 방향]   man: [동작, 방향, 프레임, 발밑이 올 자리 x, y]   line: [색, 점들]
+// fx: [이펙트, 프레임, 줄이는 배수, 칸에서 가운데가 올 자리 x, y, 방향]   man: [동작, 방향, 프레임, 발밑이 올 자리 x, y]
 const fx = (name, n, k = 2, x = 21, y = 15, face = 'S') => ({ fx: name, n, k, x, y, face });
 const man = (anim, n, x = 10, y = 53, dir = 0) => ({ man: anim, n, x, y, dir });
-const line = (...pts) => ({ pts });
 const dodge = [fx('smoke', 5, 1, 3, 22), man('dash', 1, 25, 41)];
 // 시트에 없는 그림은 여기서 바로 찍는다. draw(dot) 에서 dot(x, y, 0xrrggbb)
 const art = (draw) => ({ draw });
@@ -28,10 +27,17 @@ const gem = (cx, cy, h = 9, w = 3.4) => art((dot) => { const wide = (y) => (y < 
 const halo = (cx, cy, rx, ry) => art((dot) => { for (let a = 0; a < 90; a++) { const t = (a / 90) * Math.PI * 2; dot(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry, 0x88d0ff); dot(cx + Math.cos(t) * rx, cy + Math.sin(t) * ry + 1, 0x2a5f9a); } });
 const beam = (x0, y) => art((dot) => { for (let x = x0; x < W; x++) for (let j = -7; j <= 7; j++) { const q = Math.abs(j) + Math.sin(x * 0.7) * 0.7, r = Math.min(1, (x - x0) / 8); if (q < 7 * r) dot(x, y + j, q < 2 * r ? 0xffffff : q < 4 * r ? 0xffc4fa : q < 5.5 * r ? 0xff62f0 : 0x8a1fd0); } for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const d = Math.hypot(i, j); if (d < 8) dot(x0 + i, y + j, d < 4 ? 0xffffff : d < 6 ? 0xffc4fa : 0xff62f0); } });
 const scythe = (cx, cy, turn) => art((dot) => { const c = Math.cos(turn), s = Math.sin(turn); for (const edge of [1, 0]) for (let Y = -20; Y <= 20; Y++) for (let X = -22; X <= 22; X++) { const u = X * c + Y * s, v = -X * s + Y * c, g = edge * 1.2, out = Math.hypot(u + 3, v + 5), hole = Math.hypot(u + 4.5, v - 1); const blade = v < 3 + g && u < 9 && out < 17 + g && hole > 15.5 - g, staff = Math.abs(u - 9) < 1.6 + g && v > -16 - g && v < 20; if (!blade && !staff) continue; dot(cx + X, cy + Y, edge ? 0x14240e : blade ? (out > 15 ? 0xfdfff2 : out > 13 ? 0xd8fa94 : 0x8adf4a) : 0xa8885a); } });
-const chain = (x0, y0, x1, y1) => art((dot) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 4); for (let i = 0; i <= n; i++) { const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n), w = i & 1 ? 1 : 2; for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) if (Math.abs(j) <= w && Math.abs(k) <= 3 - w) dot(x + k, y + j, Math.abs(j) === w || Math.abs(k) === 3 - w ? 0xa274ff : 0x150b34); } });
+// 쇠사슬. 넓은 고리와 옆에서 본 고리가 번갈아 이어진다. pts: 지나는 점들
+const chain = (...pts) => art((dot) => {
+  const walk = []; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4); for (let k = 0; k < n; k++) walk.push([x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]); }
+  const links = []; for (let i = 0, k = 0; i + 1 < walk.length; i += 14, k++) { const a = walk[i], b = walk[Math.min(walk.length - 1, i + 4)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; links.push([a[0], a[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l, k & 1]); }
+  for (const e of [1, 0]) for (const side of [1, 0]) for (const [cx, cy, ux, uy, flat] of links) if (flat === side) for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { // 넓은 고리는 가운데가 뚫려 있다
+    const px = Math.round(cx) + x, py = Math.round(cy) + y, u = Math.abs((px - cx) * ux + (py - cy) * uy), v = (py - cy) * ux - (px - cx) * uy, d = flat ? Math.hypot(Math.max(0, u - 1.7), v) : Math.hypot(Math.max(0, u - 1), v);
+    if (d > (flat ? 0.7 : 2.1) + e) continue; dot(px, py, e || (!flat && d < 0.8) ? 0x150b34 : v < -0.4 ? 0xf2f0ff : flat ? 0xa9a4cc : v > 1 ? 0x7d76a8 : 0xc9c5e6); }
+});
 const floor = (y0, y1) => art((dot) => { for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) if ((y - y0 > 1 && y1 - y > 2) || (x + y) & 1) dot(x, y, (x + y * 2) % 15 < 2 ? 0xffffff : (x + y * 2) % 15 < 6 ? 0xa9dcf7 : 0x78bfe8); });
-// 채찍에 감겨 도는 팽이
-const top = (cx, y0) => art((dot) => { const w = [2, 2, 3, 7, 9, 10, 10, 9, 8, 7, 5, 4, 3, 2, 1, 1]; for (const e of [1, 0]) w.forEach((r, i) => { for (let x = -r - e; x <= r + e; x++) for (let j = -e; j <= e; j++) { const band = (i + Math.round(x * 0.3) + 20) % 4 < 2; dot(cx + x, y0 + i + j, e ? 0x150b34 : band ? (x < -r * 0.3 ? 0xffffff : 0xa274ff) : x < 0 ? 0x6d3cea : 0x3a1e8a); } }); });
+// 쇠사슬에 감겨 도는 팽이
+const top = (cx, y0) => art((dot) => { const w = [2, 2, 3, 7, 9, 10, 10, 9, 8, 7, 5, 4, 3, 2, 1, 1]; for (const e of [1, 0]) w.forEach((r, i) => { for (let x = -r - e; x <= r + e; x++) for (let j = -e; j <= e; j++) { const y = i + Math.round(x * 0.3) + 20, band = y % 5, gap = (((x + (Math.floor(y / 5) & 1) * 2) % 4) + 4) % 4 === 0; dot(cx + x, y0 + i + j, e ? 0x150b34 : band > 2 || i < 3 ? (x < 0 ? 0x6d3cea : 0x3a1e8a) : gap && band === 1 ? 0x150b34 : band === 0 ? 0xf2f0ff : band === 1 ? 0xc9c5e6 : 0x7d76a8); } }); });
 const night = art((dot) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, y > 24 - x * 0.42 ? 0x3a0a18 : 0x0b0812); });
 const RED = 0xdc2a50, LILY = 0x6d3cea, VINE = 0x3f9e36;
 const ICONS = {
@@ -39,7 +45,7 @@ const ICONS = {
   nix: [[man('basic', 3, 15, 49), fx('nix_bolt', 2, 2, 31, 14)], [fx('nix_disc', 1, 2, 9, 21), fx('nix_disc', 3, 2, 31, 21), fx('nix_disc', 5, 2, 22, 9)], [fx('nix_core', 7, 3, 12, 15), fx('nix_bolt', 2, 3, 32, 17)], [man('idle', 0, 21, 57, 2), fx('nix_emp', 9, 3, 21, 15)], [beam(11, 15)], dodge],
   alice: [[man('basic', 3, 13, 46), fx('alice_card', 1, 1, 31, 14)], [card('club', 8, 18), card('diamond', 17, 13), card('spade', 26, 13), card('heart', 35, 18)], [fx('alice_poof', 4, 2, 11, 20), fx('alice_poof', 6, 3, 34, 9), card('spade', 23, 14, 13, 19)], [fx('alice_circle', 6, 2, 21, 22), fx('alice_burst', 10, 3, 21, 12), card('diamond', 21, 20, 13, 17)], [card('heart', 7, 15, 13, 23), card('heart', 21, 13, 13, 23), card('heart', 35, 15, 13, 23)], dodge],
   zero: [[man('basic', 3), cut(20, 4, 40, 25, 3, RED)], [man('skill1', 2, 9), fx('zero_parry', 3, 3, 26, 14), cut(16, 26, 36, 3, 3, RED)], [cut(4, 7, 37, 24, 2, RED), cut(3, 20, 39, 9, 3, RED), cut(12, 2, 28, 28, 2, RED), cut(31, 1, 14, 29, 2, RED), cut(22, 3, 36, 27, 2, RED)], [man('skill3', 2, 12), cut(0, 17, 41, 17, 2, RED), cut(27, 7, 39, 27, 2, RED), cut(39, 7, 27, 27, 2, RED)], [night, cut(-8, 27, 50, 3, 3, RED)], dodge],
-  eva: [[man('basic', 3, 15, 46), chain(15, 20, 34, 11), fx('eva_crack', 1, 2, 34, 11)], [cut(6, 24, 38, 24, 1.6, LILY, 0xa274ff, -4), cut(38, 25, 6, 25, 1.6, LILY, 0xa274ff, -4), top(22, 9), line([0, 4], [5, 2], [10, 6], [14, 13]), cut(35, 6, 38, 17, 1.6, LILY, 0xffffff, 2), cut(9, 20, 6, 12, 1.6, LILY, 0xffffff, 2)], [chain(21, 15, 1, 4), chain(21, 15, 41, 6), chain(21, 15, 4, 28), chain(21, 15, 39, 27), fx('eva_hit', 3, 3, 21, 15)], [fx('eva_void', 10, 4, 31, 8), cut(6, 29, 29, 9, 3, LILY), man('dash', 3, 7, 45)], [fx('eva_void', 10, 3, 21, 11), fx('eva_hands', 9, 3, 8, 21), fx('eva_hands', 11, 3, 34, 21)], dodge],
+  eva: [[man('basic', 3, 15, 46), chain([15, 20], [22, 20], [34, 11]), fx('eva_crack', 1, 2, 34, 11)], [cut(6, 24, 38, 24, 1.6, LILY, 0xa274ff, -4), cut(38, 25, 6, 25, 1.6, LILY, 0xa274ff, -4), top(22, 9), chain([0, 7], [5, 3], [10, 5], [14, 13]), cut(35, 6, 38, 17, 1.6, LILY, 0xffffff, 2), cut(9, 20, 6, 12, 1.6, LILY, 0xffffff, 2)], [chain([21, 15], [0, 3]), chain([21, 15], [42, 5]), chain([21, 15], [3, 29]), chain([21, 15], [40, 28]), fx('eva_hit', 3, 3, 21, 15)], [fx('eva_void', 10, 4, 31, 8), chain([8, 29], [30, 9]), man('dash', 3, 7, 45)], [fx('eva_void', 10, 3, 21, 11), fx('eva_hands', 9, 3, 8, 21), fx('eva_hands', 11, 3, 34, 21)], dodge],
   frost: [[man('basic', 3, 16, 41), fx('frost_thrust', 4, 3, 29, 15)], [floor(15, 30), cut(-2, 27, 38, 20, 3, 0x3c94e4, 0xffffff, 6), cut(4, 30, 42, 25, 2, 0x3c94e4, 0xffffff, 5), man('dash', 1, 26, 39)], [fx('frost_spike', 7, 3, 7, 20), fx('frost_spike', 7, 2, 18, 15), fx('frost_spike', 7, 2, 34, 15)], [halo(21, 20, 17, 7), gem(12, 9, 7, 2.6), gem(30, 9, 7, 2.6), man('idle', 0, 21, 44, 2), gem(4, 17), gem(38, 17), gem(13, 22, 8), gem(29, 22, 8)], [floor(17, 30), fx('frost_spike', 7, 2, 5, 14), fx('frost_spike', 7, 2, 37, 14), fx('frost_flakes', 5, 2, 21, 12)], dodge],
   thorn: [[man('basic', 3, 17, 44), fx('thorn_reap', 5, 2, 27, 16)], [cut(20, 29, 3, 2, 6, VINE, 0xd8fa94, 9), cut(22, 1, 39, 28, 6, VINE, 0xd8fa94, 9), fx('thorn_soul', 6, 2, 21, 15)], [fx('thorn_spin', 5, 2, 21, 22), scythe(19, 17, 0.55)], [fx('thorn_cloud', 6, 3, 21, 26), fx('thorn_spore', 9, 2, 21, 13)], [0, 1, 2, 3, 4].map((i) => fx('thorn_spine', 7, 2, 4 + i * 8.5, [15, 12, 11, 12, 15][i])).concat(cut(-2, 27, 44, 27, 3, 0x14240e, VINE, -3)), dodge],
   noir: [[], [], [], [{ pose: 'idleF', x: 11, y: 53, ghost: 0x4a3c96 }, { pose: 'idleF', x: 30, y: 53 }, cut(2, 27, 40, 17, 3, RED)], [], []], // 나머지 그림은 원본 시트에 있다
@@ -59,10 +65,6 @@ ids.forEach((id, row) => ICONS[id].forEach((layers, col) => {
     } else if (l.man) {
       const s = png(`assets/sprites/${id}.png`), [sx, sy, w, h, ax, ay] = CAST[id][l.man].slice((l.dir * ({ idle: 1, dash: 4 }[l.man] || 8) + l.n) * 6);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((sy + y) * s.w + sx + x) * 4; if (s.data[i + 3] > 127) put(l.x - ax + x, l.y - ay + y, s.data[i], s.data[i + 1], s.data[i + 2]); }
-    } else if (l.pts) { // 채찍 줄: 검은 테두리 위에 보라색, 그 위에 흰 심
-      for (const [dy, c] of [[-1, 0x150b34], [2, 0x150b34], [1, 0xa274ff], [0, 0xffffff]]) for (let k = 1; k < l.pts.length; k++) {
-        const [x0, y0] = l.pts[k - 1], [x1, y1] = l.pts[k]; for (let x = x0; x <= x1; x++) dot(x, Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)) + dy, c);
-      }
     } else {
       const e = EFFECTS[l.fx], s = png(e.src), [top, w, h, , , cols] = e.faces[l.face], sx = (l.n % cols) * w, sy = top + Math.floor(l.n / cols) * h;
       let x0 = w, y0 = h, x1 = 0, y1 = 0;
