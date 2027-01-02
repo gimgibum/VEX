@@ -72,6 +72,7 @@ class Signal {
     const base = 'vex-noir-' + code, name = (who) => base + (who === 'host' ? '' : '-' + who), who = (src) => (src === base ? 'host' : src.startsWith(base + '-') ? src.slice(base.length + 1) : ''), got = (q) => this.receive(q);
     const add = (make, to) => { const road = make({ got, who, open: () => { for (const [who, q] of this.sent) road.send(to(who), q); this.on.ready?.(); }, missing: () => this.on.missing?.(), taken: () => this.on.taken?.() }); road.to = to; this.roads.push(road); }; // 늦게 열린 길로도 지금까지의 쪽지를 모두 보낸다. 같은 쪽지는 받는 쪽에서 거른다
     if (test.peer !== '') add((o) => new PeerRoad(test.peer || PEER_SERVER, name(me), o), name);
+    this.again = setInterval(() => { for (const [who, q] of this.sent) for (const r of this.roads) if (r.ok) r.send(r.to(who), q); }, 2500); // 중개 서버는 쪽지를 잃어버릴 때가 있다. 이어질 때까지(forget) 거듭 보낸다
     if (crypto.subtle) roomLock(code).then((lock) => { if (!this.done) for (const url of test.relays || RELAYS) add((o) => new RelayRoad(url, me, lock, o), (who) => who); });
   }
   // 내 컴퓨터에서 시험할 때만 ?peer=ws://… 와 ?relay=ws://… 로 중개 서버를 바꿀 수 있다
@@ -81,7 +82,7 @@ class Signal {
     const what = q?.b?.sdp?.type || q?.b?.ice?.candidate; if (typeof what !== 'string' || !q.from || typeof q.from !== 'string') return; const key = q.from + ' ' + what; if (this.seen.has(key)) return; this.seen.add(key); this.on.got(q.from, q.b);
   }
   forget(who) { this.sent = this.sent.filter((s) => s[0] !== who); }
-  close() { this.done = true; for (const r of this.roads) r.close(); this.roads = []; }
+  close() { this.done = true; clearInterval(this.again); for (const r of this.roads) r.close(); this.roads = []; }
 }
 
 class Link {

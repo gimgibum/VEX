@@ -46,9 +46,9 @@ const Room = {
     this.after(12, () => { if (!this.found) { this.lost = true; this.draw(); } }); this.lost = false; this.clock(true); this.show(); if (!again) Sound.just();
   },
   join(code) {
-    if (!this.able()) return; this.close(); this.code = code; this.host = false; this.id = token(8); this.live = true; let heard = false; $('net-code').value = code; this.busy(true); this.say(`${code} 방을 찾는 중입니다`, true);
+    if (!this.able()) return; this.close(); this.code = code; this.host = false; this.id = token(8); this.live = true; let heard = false; const since = performance.now(); $('net-code').value = code; this.busy(true); this.say(`${code} 방을 찾는 중입니다`, true);
     const fail = (msg) => { if (this.live && !this.state) this.enter(msg); }, none = () => { if (!heard) fail(`${code} 방을 찾지 못했습니다. 코드를 확인하거나, 방장의 화면이 열려 있는지 물어보세요`); };
-    this.signal = new Signal(code, this.id, { got: (from, b) => { if (from !== 'host') return; if (!heard && b.sdp) { heard = true; this.say('방장과 연결하는 중입니다', true); } link.hear(b); }, missing: () => this.after(1.5, none) });
+    this.signal = new Signal(code, this.id, { got: (from, b) => { if (from !== 'host') return; if (!heard && b.sdp) { heard = true; this.say('방장과 연결하는 중입니다', true); } link.hear(b); }, missing: () => this.after(Math.max(1.5, 9 - (performance.now() - since) / 1000), none) });
     const link = new Link(this.signal, 'host', true, { open: () => link.tell({ t: 'hello', v: RULEBOOK, name: this.name, char: Menu.pick }), ctl: (m) => this.heed(m), fast: (b) => this.loop?.receive(b), close: (was) => { if (this.links.get('host') !== link) return; if (was || this.state) this.leave('방장과 연결이 끊겼습니다'); else fail('연결하지 못했습니다. 회사나 학교의 인터넷은 막혀 있을 수 있습니다. 다른 인터넷으로 해 보세요'); } });
     this.links.set('host', link); this.after(14, none); this.after(32, () => fail('연결하지 못했습니다. 잠시 뒤에 다시 해 보세요')); this.clock(true);
   },
