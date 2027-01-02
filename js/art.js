@@ -93,7 +93,7 @@ function loadImage(src) {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('이미지를 읽지 못했습니다: ' + src));
-    img.src = src;
+    img.src = src + (Fresh.art && '?v=' + Fresh.art); // 그림이 바뀌면 새로 받는다
   });
 }
 

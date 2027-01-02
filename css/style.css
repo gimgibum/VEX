@@ -36,6 +36,12 @@ body {
 }
 #toast.on { opacity: 1; }
 
+/* 새 버전이 올라왔을 때의 알림 단추(js/fresh.js) */
+#fresh { position: fixed; z-index: 20; left: 50%; top: 12px; translate: -50% 0; padding: 8px 20px; border: 2px solid #fff; background: #e8c878; color: #17111e; font: inherit; font-weight: 700; font-size: 15px; white-space: nowrap; transform: skewX(-12deg); cursor: pointer; touch-action: manipulation; }
+#fresh b { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; }
+#fresh:hover { background: #ffe09a; }
+#fresh[hidden], .play #fresh { display: none; }
+
 /* 캐릭터 선택과 결과 */
 #select, #stage, #online, #room, #result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; touch-action: auto; }
 .select #select { display: flex; justify-content: safe flex-end; overflow-y: auto; background: linear-gradient(#0b081200 34%, #0b0812c0 62%); }

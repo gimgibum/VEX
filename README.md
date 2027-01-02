@@ -109,6 +109,7 @@ main에 올리면 이 주소에도 1~2분 뒤 반영됩니다. 내 컴퓨터에�
 | 경로 | 내용 |
 | --- | --- |
 | `js/exact.js` | 어느 브라우저에서나 끝자리까지 같은 수학 함수와, 씨앗으로 정해지는 무작위. 온라인 대전에 필요합니다 |
+| `js/fresh.js` | 새로 올린 버전이 있으면 새 것으로 열기 |
 | `js/core.js` | 수학, 디더링, 도트 글꼴 |
 | `js/view.js` | 3D 카메라와 WebGL 그리기 |
 | `js/map_base.js` | 맵 목록(`MAPS`), 맵에 적는 항목의 설명, 무늬와 입체 조각을 만드는 도구 |
@@ -140,6 +141,7 @@ node tools/build_sprites.mjs    # Noir: 원본 시트에서 잘라 냅니다
 node tools/build_cast.mjs <여덟 방향 시트 폴더> <옆모습 원화 폴더> <방향별 원화 폴더> <Yuri의 걷기, 뛰기 시트.png>    # Yuri부터 Thorn까지 일곱: 쓰는 프레임만 모읍니다
 node tools/build_beasts.mjs <Fang과 Granite의 모션 묶음 폴더>    # Fang, Granite
 node tools/build_icons.mjs      # 기술 아이콘: 캐릭터와 이펙트 시트에서 만듭니다
+node tools/stamp.mjs            # 게임을 고친 뒤 올리기 전에: 바뀐 파일을 모두가 새로 받도록 index.html 에 표시를 붙입니다
 node tools/build_logo.mjs       # 로고: 원본 그림의 가장자리를 다듬어 assets/logo.png 로 줄입니다. 네온 빛은 js/title.js 가 그립니다
 ```
 

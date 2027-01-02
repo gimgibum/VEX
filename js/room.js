@@ -96,7 +96,7 @@ const Room = {
   /* ---- 손님이 하는 일 ---- */
   heed(m) { // 방장이 한 말
     if (m.t === 'room') { const s = this.trim(m.s), first = !this.state; if (!s) return; this.state = s; if (first) { this.quit(); if (location.hash.slice(1) !== this.code) history.replaceState(null, '', '#' + this.code); Sound.just(); this.show(); } else this.draw(); }
-    else if (m.t === 'no') { const why = { version: '방장과 게임 버전이 다릅니다. 둘 다 새로 고친 뒤 다시 들어오세요', full: '방이 가득 찼습니다', out: '방장이 내보냈습니다' }[m.why] || '들어갈 수 없는 방입니다'; this.leave(why); }
+    else if (m.t === 'no') { if (m.why === 'version') Fresh.look(); const why = { version: '방장과 게임 버전이 다릅니다. 둘 다 새로 고친 뒤 다시 들어오세요', full: '방이 가득 찼습니다', out: '방장이 내보냈습니다' }[m.why] || '들어갈 수 없는 방입니다'; this.leave(why); }
     else if (m.t === 'start' && this.sound(m.match)) { this.count = m.match.n; this.fight(m.match, () => { this.loop = new Follow(m.match, this.id, this.links.get('host')); this.settle(() => this.shout({ t: 'loaded', n: m.match.n })); }); }
     else if (m.t === 'snap') this.loop?.snap?.(m); else if (m.t === 'dropped') { if (this.loop && m.n === this.count) { this.loop = null; this.show(); toast('연결이 늦어져 봇이 이어받았습니다'); } } else if (m.t === 'bye') this.leave('방장이 방을 닫았습니다');
   },
