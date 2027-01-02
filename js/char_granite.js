@@ -184,8 +184,8 @@ function pound(p, n) {
   strike(p, { at: o, r: R, skip: World.targets.filter(low), mult: 5, kb: 210, launch: 210, stop: 0.15, shake: 14, big: true, near: R, gain: 0 });
 }
 castKit({
-  id: 'granite', name: 'Granite', job: '바위 거인 · 맨주먹', about: '목숨은 언제나 하나지만 체력이 500이고 피해가 1.5배입니다. 덜 밀려나고, 주먹과 스킬을 쓰는 동안 가벼운 공격에 움찔하지 않습니다. 떨어지면 체력 100을 잃고 돌기둥을 딛고 돌아옵니다(목숨 3개인 판에서 두 번).',
-  hp: 500, lives: 1, power: 1.5, heft: 0.3, r: 12, tall: 54, // heft 0.3: 넉백을 다른 캐릭터의 30%만 받는다
+  id: 'granite', name: 'Granite', job: '바위 거인 · 맨주먹', about: '목숨은 언제나 하나지만 체력이 400이고 피해가 1.5배입니다. 덜 밀려나고, 주먹과 스킬을 쓰는 동안 가벼운 공격에 움찔하지 않습니다. 떨어지면 체력 100을 잃고 돌기둥을 딛고 돌아옵니다(목숨 3개인 판에서 두 번).',
+  hp: 400, lives: 1, power: 1.5, heft: 0.3, r: 12, tall: 54, // heft 0.3: 넉백을 다른 캐릭터의 30%만 받는다
   edge: '#6c6a78', ghost: '#8e8c9a', glow: '#ff9a3a', sparks: GRANITE_COLORS, cadence: [2.9, 5.2], paces: 4, cheer: ['skill1', 3], face: ['idle20', 1, 35],
   hitFx(f, x, y, up, v, big) { FX.play('granite_hit', x, y, { up: up - 20 }); FX.debris(x, y, STONES, big ? 9 : 4); if (big) { FX.ring(f.x, f.y, 40, '#c4c2cc', { dur: 0.26, w: 5 }); Sound.rock(); } },
   names: { attack: '암석 주먹', skill1: '거신의 손', skill2: '땅속 잠행', skill3: '용암 심장', ult: '대지 붕괴', dodge: '어깨 돌진' },
