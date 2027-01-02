@@ -1,12 +1,34 @@
 'use strict';
 /* 시작 화면: 천천히 도는 3D 맵 위로 빛줄기가 비스듬히 갈라지고, 그 안에서 캐릭터가 한 명씩 나타난다. 캐릭터가 바뀔 때마다 뒤의 맵도 바뀐다.
+   아래에 늘어놓은 얼굴을 누르면 그 캐릭터가 바로 나와 머물고, 한 번 더 누르면 다시 차례로 돈다.
    빛줄기와 캐릭터 그림은 궁극기 컷인(js/cutin.js)의 것을 함께 쓴다 */
 const Title = {
   STAY: 4.6, // 한 명이 머무는 시간(초)
   n: 0, t: 0, list: null, maps: null, made: null, next: null, ready: false,
+  to: 1, end: 4.6, held: false, hot: -1, // to: 다음에 나올 캐릭터, end: 바뀌는 시각, held: 눌러서 고른 캐릭터라 머물러 있다, hot: 커서가 놓인 얼굴
 
   first() { this.maps = shuffled(MAPS); this.list = shuffled(Object.values(CHARS).filter((k) => k.cut)); return this.maps[0]; },
-  stop() { if (!this.made) return; const { g } = Cutin; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.made = this.next = null; Cutin.made = null; },
+  // 다시 시작 화면으로 돌아왔을 때. 머물던 캐릭터는 그대로 둔다
+  again() { this.t = 0; this.ready = false; this.turn(this.n); },
+  turn(n) { this.n = n; this.t = 0; this.to = (n + 1) % this.list.length; this.end = this.held ? Infinity : this.STAY; this.next = null; },
+
+  /* ---- 얼굴을 눌러 고르기 ---- */
+  get leaving() { return this.t >= this.end - 0.3; },
+  get shown() { return this.leaving ? this.to : this.n; }, // 나와 있거나 막 나오는 캐릭터
+  pick(i) {
+    Sound.unlock(); Sound.swing(1);
+    if (i === this.shown) { this.held = !this.held; if (!this.leaving) { this.end = this.held ? Infinity : this.t + this.STAY; this.to = (this.n + 1) % this.list.length; this.next = null; } return; }
+    this.held = true; this.to = i; this.next = this.build(this.list[i]); if (!this.leaving) this.end = this.t + 0.3; // 이미 물러나는 중이면 나올 캐릭터만 바꾼다
+  },
+  step(n) { const l = this.list.length; this.pick((this.shown + n + l) % l); },
+  // 화면의 (x, y) 에 있는 얼굴의 번호, 없으면 -1. 손가락으로도 누르기 쉽게 위아래를 조금 넉넉하게 본다
+  at(x, y) {
+    const m = this.made; if (!m) return -1; x *= m.r; y *= m.r;
+    return m.faces.findIndex((f) => { const v = (y - f.y) / f.h, left = f.x + f.cut * (1 - clamp(v, 0, 1)); return v > -0.3 && v < 1.25 && x > left - f.w * 0.06 && x < left + f.w * 1.06; });
+  },
+  hover(x, y) { this.hot = this.at(x, y); View.canvas.style.cursor = this.hot < 0 ? '' : 'pointer'; },
+
+  stop() { this.hot = -1; View.canvas.style.cursor = ''; if (!this.made) return; const { g } = Cutin; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; this.made = this.next = null; Cutin.made = null; },
 
   // 캐릭터 한 명의 그림을 화면 크기에 맞춰 만든다
   build(kit) {
@@ -41,13 +63,13 @@ const Title = {
   draw(dt) {
     if (!this.list?.length) return; const key = [innerWidth, innerHeight, devicePixelRatio].join();
     if (this.made?.key !== key) { this.made = this.build(this.list[this.n]); this.next = null; Cutin.size(this.made.W, this.made.H); }
-    this.t += dt; if (!this.next && this.t > 1.2) this.next = this.build(this.list[(this.n + 1) % this.list.length]); // 다음 캐릭터는 미리 만들어 둔다
+    this.t += dt; if (!this.next && this.t > 1.2 && !this.held) this.next = this.build(this.list[this.to]); // 다음 캐릭터는 미리 만들어 둔다
     if (this.t > 1.3 && !this.ready) this.ready = Arena.warm(this.maps[1], 6); // 다음 맵도 조금씩 구워 둔다. 다 되지 않았으면 이번에는 맵을 그대로 둔다
-    if (this.t >= this.STAY && this.next) { // 띠가 닫힌 사이에 맵을 바꾼다
-      const on = this.made.faces.map((f) => f.on); this.n = (this.n + 1) % this.list.length; this.t = 0; this.made = this.next; this.next = null; this.made.faces.forEach((f, i) => { f.on = on[i]; });
+    if (this.t >= this.end && this.next) { // 띠가 닫힌 사이에 맵을 바꾼다
+      const on = this.made.faces.map((f) => f.on); this.made = this.next; this.turn(this.to); this.made.faces.forEach((f, i) => { f.on = on[i]; });
       if (this.ready) { this.maps.push(this.maps.shift()); Arena.load(this.maps[0]); Game.last = performance.now(); } this.ready = false;
     }
-    const m = this.made, { t } = this, out = clamp((t - this.STAY + 0.3) / 0.28, 0, 1), into = 1 - easeOut(clamp((t - 0.06) / 0.34, 0, 1)), open = easeOut(clamp(t / 0.16, 0, 1)) * (1 - out * out);
+    const m = this.made, { t } = this, out = clamp((t - this.end + 0.3) / 0.28, 0, 1), into = 1 - easeOut(clamp((t - 0.06) / 0.34, 0, 1)), open = easeOut(clamp(t / 0.16, 0, 1)) * (1 - out * out);
     Cutin.beams(t < 0.3 ? t : 0.3 + (t - 0.3) * 0.34, Math.min(open, 0.955), 0, m); this.paint(m, t, dt, { open, out, into });
   },
   paint(m, t, dt, { open, out, into }) {
@@ -65,7 +87,8 @@ const Title = {
       for (let i = -2; i < 3; i++) g.drawImage(n, i * n.width + go, wide ? -m.thick * 0.98 : -m.thick * 0.95); g.restore();
     }
     // 캐릭터
-    const drift = (t - 2) * unit * 0.008, far = into * unit * 0.5 + out * out * unit * -0.5, x = m.x + (far + drift) / L, y = m.y - (wide ? 0 : ((far + drift) * slope) / L), show = (t > 0.06 ? 1 : 0) * (1 - out);
+    const drift = (t < this.STAY ? t - 2 : this.STAY - 2 + Math.sin((t - this.STAY) * 0.6) / 0.6) * unit * 0.008, // 오래 머물 때는 천천히 오간다
+      far = into * unit * 0.5 + out * out * unit * -0.5, x = m.x + (far + drift) / L, y = m.y - (wide ? 0 : ((far + drift) * slope) / L), show = (t > 0.06 ? 1 : 0) * (1 - out);
     if (show > 0) {
       const put = (img, d, v) => { g.globalAlpha = v * show; g.drawImage(img, x + d, y - (wide ? 0 : d * slope), m.iw, m.ih); };
       g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * show; g.drawImage(halo, x - pad, y - pad); g.globalCompositeOperation = 'source-over';
@@ -76,10 +99,10 @@ const Title = {
     // 로고: 빛이 숨 쉬듯 밝아진다
     g.imageSmoothingEnabled = false; g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16 + 0.16 * Math.sin(t * 2.4) + 0.6 * (1 - lit); g.drawImage(m.sign, Math.round(m.lx - m.pad), Math.round(m.ly - m.pad)); g.globalCompositeOperation = 'source-over';
     // 얼굴 여덟: 지금 나온 캐릭터가 밝다
-    for (const f of m.faces) {
-      const here = f.kit === m.kit && !out; f.on += ((here ? 1 : 0) - f.on) * (1 - Math.exp(-dt * 12)); const up = f.on * f.h * 0.1, sx = Math.round(f.x), sy = Math.round(f.y - up);
+    for (const [i, f] of m.faces.entries()) {
+      const here = i === this.shown; f.on += ((here ? 1 : i === this.hot ? 0.45 : 0) - f.on) * (1 - Math.exp(-dt * 12)); const up = f.on * f.h * 0.1, sx = Math.round(f.x), sy = Math.round(f.y - up);
       g.beginPath(); for (const [u, v] of [[f.cut, 0], [f.w + f.cut, 0], [f.w, f.h], [0, f.h]]) g.lineTo(sx + u, sy + v); g.closePath(); g.fillStyle = '#0b0812'; g.fill(); g.globalAlpha = 0.5 + 0.5 * f.on; g.drawImage(f.img, sx, sy); g.globalAlpha = 1; g.lineWidth = Math.max(1, unit * (0.0016 + f.on * 0.0026)); g.strokeStyle = f.on > 0.5 ? '#ffffff' : '#8f8da6'; g.stroke();
-      if (f.on > 0.05) { g.globalAlpha = f.on; g.fillStyle = f.kit.cutTone[1]; g.fillRect(sx, sy + f.h + unit * 0.008, f.w * clamp(t / this.STAY, 0, 1), Math.max(2, unit * 0.006)); g.globalAlpha = 1; }
+      if (here && !out) { g.globalAlpha = f.on; g.fillStyle = f.kit.cutTone[1]; g.fillRect(sx, sy + f.h + unit * 0.008, f.w * (this.held ? 1 : clamp(1 - (this.end - t) / this.STAY, 0, 1)), Math.max(2, unit * 0.006)); g.globalAlpha = 1; }
     }
     // 이름과 하는 일
     if (wide) { const c = g.createRadialGradient(W, H, 0, W, H, H * 0.42); c.addColorStop(0, '#0b0812e0'); c.addColorStop(0.45, '#0b0812a0'); c.addColorStop(1, '#0b081200'); g.fillStyle = c; g.fillRect(W - H * 0.42, H * 0.58, H * 0.42, H * 0.42); }

@@ -25,6 +25,7 @@ const Settings = {
     Input.clear(); Input.buffer.clear();
     this.say('');
     this.refresh();
+    const leave = document.getElementById('leave'); leave.hidden = Game.mode === 'title'; leave.textContent = Game.mode === 'select' ? '처음 화면으로' : '캐릭터 선택으로';
     this.box.showModal();
   },
   hide() { this.box.close(); },
@@ -95,7 +96,7 @@ const Settings = {
       this.save(); this.refresh(); this.say('소리와 키를 기본값으로 되돌렸습니다');
     });
     document.getElementById('resume').addEventListener('click', () => this.hide());
-    document.getElementById('leave').addEventListener('click', () => { this.hide(); Game.select(); });
+    document.getElementById('leave').addEventListener('click', () => { this.hide(); if (Game.mode === 'select') Game.title(); else Game.select(); });
     document.getElementById('gear').addEventListener('click', () => this.show());
     this.box.addEventListener('keydown', (e) => this.capture(e));
     this.box.addEventListener('keyup', (e) => this.capture(e));

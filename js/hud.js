@@ -25,7 +25,7 @@ const Hud = {
   },
   // 남은 목숨
   pips(g, x, y, n, color) {
-    for (let i = 0; i < RULES.lives; i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
+    for (let i = 0; i < World.lives; i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
   },
 
   // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다. 캐릭터를 고를 때마다 다시 채운다.

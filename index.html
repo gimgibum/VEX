@@ -12,7 +12,12 @@
 <canvas id="beam" aria-hidden="true"></canvas>
 <canvas id="cut" aria-hidden="true"></canvas>
 
-<p id="prompt">아무 키나 화면을 눌러 시작</p>
+<p id="prompt" role="alert"></p>
+<nav id="modes" aria-label="게임 고르기">
+  <button id="mode-bots" type="button" class="main"><b>봇전</b><small>봇과 싸우기</small></button>
+  <button id="mode-net" type="button"><b>온라인 대전</b><small>친구와 싸우기</small></button>
+  <button id="mode-train" type="button"><b>훈련장</b><small>기술 연습하기</small></button>
+</nav>
 <p id="toast" role="status"></p>
 
 <section id="select" aria-labelledby="select-title">
@@ -22,21 +27,22 @@
     <ul id="pick-skills"></ul>
   </div>
   <div id="cards"></div>
-  <p>봇 세 명과 싸웁니다. 체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고, 세 개를 모두 잃으면 탈락합니다. 체력은 200입니다. 피해는 맞을 때마다 10% 안에서 오르내리고, 12% 확률로 치명타(×1.6)가 됩니다.</p>
-  <div class="go"><button id="go-brawl" type="button" class="main">난투 맵 고르기 <kbd>Enter</kbd></button><button id="go-train" type="button">훈련장 <kbd>T</kbd></button></div>
+  <p>체력이 다 닳거나 맵 밖으로 떨어지면 목숨을 하나 잃고, 모두 잃으면 탈락합니다. 체력은 200입니다. 피해는 맞을 때마다 10% 안에서 오르내리고, 12% 확률로 치명타(×1.6)가 됩니다.</p>
+  <div class="go"><button id="go-map" type="button" class="main">맵 고르기 <kbd>Enter</kbd></button><button id="go-title" type="button">처음 화면으로</button></div>
 </section>
 
 <section id="stage" aria-labelledby="stage-title">
   <h1 id="stage-title">맵 선택</h1>
   <div id="map-info" aria-live="polite"><strong id="map-name"></strong><p id="map-about"></p></div>
   <div id="maps"></div>
+  <div id="match" class="opts"></div>
   <div class="go"><button id="go-fight" type="button" class="main"><span></span> <kbd>Enter</kbd></button><button id="go-back" type="button">캐릭터 선택으로</button></div>
 </section>
 
 <section id="result" aria-labelledby="result-title">
   <h1 id="result-title"></h1>
   <p id="result-text"></p>
-  <div class="go"><button id="again" type="button" class="main">다시 싸우기 <kbd>Enter</kbd></button><button id="change-map" type="button">맵 바꾸기</button><button id="change" type="button">캐릭터 바꾸기</button></div>
+  <div class="go"><button id="again" type="button" class="main">다시 싸우기 <kbd>Enter</kbd></button><button id="change-map" type="button">맵 바꾸기</button><button id="change" type="button">캐릭터 바꾸기</button><button id="home" type="button">처음 화면으로</button></div>
 </section>
 
 <div id="side">

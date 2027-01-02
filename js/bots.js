@@ -1,6 +1,14 @@
 'use strict';
 // 봇: 상대를 고르고, 다가가고, 붉은 범위로 예고한 다음 공격한다. 벼랑 끝은 피해 다니지만, 기술을 쓰는 사이에 상대가 움직이면 헛디디기도 한다.
 
+// 봇의 세기. power 주는 피해의 배수, tell 예고하는 시간의 배수, rest 다음 공격까지 쉬는 시간의 배수, wit 피하고 받아칠 확률의 배수
+const LEVELS = {
+  easy: { name: '쉬움', power: 0.55, tell: 1.4, rest: 1.7, wit: 0.4 },
+  normal: { name: '보통', power: 0.8, tell: 1, rest: 1, wit: 1 },
+  hard: { name: '어려움', power: 1, tell: 0.7, rest: 0.55, wit: 2.2 },
+};
+World.level = LEVELS.normal;
+
 class Bot {
   constructor() { Object.assign(this, { mv: { x: 0, y: 0, on: false }, run: false, facing: null, queue: new Map(), cd: rand(1.8, 3.4), target: null, think: 0, side: pick([-1, 1]), seen: null, memo: {}, wayT: 0, way: null }); }
   take(a) { return this.queue.delete(a); }
@@ -44,7 +52,7 @@ class Bot {
 
     if ((this.wayT -= dt) <= 0) { this.wayT = rand(0.15, 0.3); this.way = Arena.route(h, T, this.memo); } // 벽이나 벼랑이 막고 있으면 돌아가는 길
     const way = this.way, off = this.drift(to, d), ready = !way && this.cd <= 0 && Arena.sees(h, T) && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
-    if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3); h.tell = { ...plan, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
+    if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3) * World.level.rest; h.tell = { ...plan, dur: plan.dur * World.level.tell, t: 0, reach: h.kit.reach[plan.name] }; if (T.human) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다
     const risk = Arena.danger(h); if (risk?.hop) this.press('jump'); else if (risk) { if (risk.jump) this.press('jump'); this.mv = { ...risk, on: true }; this.run = true; this.facing = risk; return; }
@@ -72,7 +80,7 @@ class Bot {
     for (const s in h.kit.when || {}) {
       if (h.kit.when[s] !== 'guard' || h.cd[s] > 0 || h.mute > 0 || h.mp < h.kit.skills[s].mp) continue;
       const f = World.heroes.find((q) => q !== h && q.exposed && groundDist(q, h) < 80 && ((q.tell && q.tell.t > q.tell.dur - 0.12) || (q.act && q.name !== 'dodge' && q.t < 0.05))); if (!f || this.wary === f.from + f.st) continue;
-      this.wary = f.from + f.st; if (rand() > 0.3) continue; this.facing = { x: f.x - h.x, y: f.y - h.y }; h.turnTo(this.facing); this.press(s); return true;
+      this.wary = f.from + f.st; if (rand() > 0.3 * World.level.wit) continue; this.facing = { x: f.x - h.x, y: f.y - h.y }; h.turnTo(this.facing); this.press(s); return true;
     }
     return false;
   }
@@ -101,7 +109,7 @@ class Bot {
 
   // 자기를 향한 공격이 막 나올 때 가끔 피한다. 벼랑 쪽으로는 피하지 않는다.
   evade(h) {
-    for (const f of World.heroes) { const a = f.act; if (f === h || !a?.leap || h.air) continue; const at = a.leap[0] + groundDist(f, h) / a.leap[1]; if (f.t < at - 0.25 || f.t > at - 0.1 || this.seen === f.from) continue; this.seen = f.from; if (rand() < 0.4) { this.press('jump'); return true; } } // 바닥을 쓸고 오는 공격은 뛰어넘는다
+    for (const f of World.heroes) { const a = f.act; if (f === h || !a?.leap || h.air) continue; const at = a.leap[0] + groundDist(f, h) / a.leap[1]; if (f.t < at - 0.25 || f.t > at - 0.1 || this.seen === f.from) continue; this.seen = f.from; if (rand() < 0.4 * World.level.wit) { this.press('jump'); return true; } } // 바닥을 쓸고 오는 공격은 뛰어넘는다
     if (this.parry(h)) return true;
     if (h.dodgeCd > 0) return false;
     for (const f of World.heroes) {
@@ -110,7 +118,7 @@ class Bot {
       if (d > 90 || (dx * f.look.x + dy * f.look.y) / d < 0.6) continue;
       if (this.seen === f.from) return false;
       this.seen = f.from; // 한 번의 공격에는 한 번만 생각한다
-      if (rand() > 0.16) return false;
+      if (rand() > 0.16 * World.level.wit) return false;
       const way = [-1, 1].map((s) => ({ x: (-dy / d) * s, y: (dx / d) * s })).sort((a, b) => Arena.edge(h.x + b.x * 70, h.y + b.y * 70) - Arena.edge(h.x + a.x * 70, h.y + a.y * 70))[0];
       if (Arena.edge(h.x + way.x * 80, h.y + way.y * 80) < 24) return false;
       this.mv = { ...way, on: true }; this.facing = way; this.press('dodge');

@@ -51,7 +51,7 @@ const Keys = {
 Keys.restore({});
 
 const Input = {
-  held: new Set(), buffer: new Map(), clock: 0, stick: { x: 0, y: 0 }, aim: null, mouse: false, onAny: null,
+  held: new Set(), buffer: new Map(), clock: 0, stick: { x: 0, y: 0 }, aim: null, mouse: false,
 
   // aim: 마우스로 공격할 때 커서의 화면 위치. 키나 버튼으로 공격하면 지운다.
   press(action, aim = null) {
@@ -83,8 +83,7 @@ addEventListener('keydown', (e) => {
   const action = Keys.action(e.code);
   if (action) e.preventDefault();
   if (e.repeat) return;
-  if (Input.onAny && Input.onAny()) return;
-  if (['select', 'stage', 'result'].includes(Game.mode) && Menu.key(e)) { e.preventDefault(); return; }
+  if (Game.mode !== 'play' && Menu.key(e)) { e.preventDefault(); return; }
   if (action) Input.press(action);
 });
 addEventListener('keyup', (e) => { const a = Keys.action(e.code); if (a) Input.release(a); });
@@ -99,13 +98,15 @@ async function toggleFullscreen() {
 function bindPointer(canvas) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
-    if (Input.onAny && Input.onAny()) return;
+    if (Game.mode === 'title') { const i = Title.at(e.clientX, e.clientY); if (i >= 0 && !e.button) Title.pick(i); return; } // 시작 화면의 얼굴
     if (e.pointerType !== 'mouse') return;
     if (e.button === 2) { Input.press('dodge'); Input.release('dodge'); }
     if (e.button !== 0) return;
     Input.mouse = true;
     Input.press('attack', { x: e.clientX, y: e.clientY });
   });
+  canvas.addEventListener('pointermove', (e) => { if (Game.mode === 'title' && e.pointerType === 'mouse') Title.hover(e.clientX, e.clientY); });
+  canvas.addEventListener('pointerleave', () => { Title.hot = -1; });
   addEventListener('pointermove', (e) => { if (Input.mouse && Input.aim) Input.aim = { x: e.clientX, y: e.clientY }; }); // 누른 채 움직이면 다음 공격이 커서를 따라간다
   addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { Input.release('attack'); Input.mouse = false; } });
 

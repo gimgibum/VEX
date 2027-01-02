@@ -10,12 +10,13 @@ const DIRS = [['S', 1, 0], ['D', 1, 1], ['F', 0, 1], ['D', -1, 1], ['S', -1, 0],
 const dirOf = (v) => DIRS[(Math.round((Math.atan2(v.y, v.x) / TAU) * 8) + 8) % 8];
 const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU / 8); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 45도씩 n번 돈 방향
 
-const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, botPower: 0.8, dodge: 1.5, breath: 1 }; // dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
+const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, dodge: 1.5, breath: 1 }; // dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
 const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d']; // 자리마다 다른 색. 0번이 플레이어
 const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 캐릭터도 있다
 
 const World = {
   heroes: [], dummies: [], shots: [], zones: [], walls: [], cages: [], player: null, training: false, time: 0, stop: 0, slow: 0,
+  level: null, lives: RULES.lives, // 이번 판의 봇 세기(js/bots.js 의 LEVELS)와 목숨 수
   still: null, // { t, by } by 만 움직이고 나머지는 모두 멈춘다
   combo: 0, comboT: 0, comboDmg: 0, best: 0, total: 0, log: [],
 
@@ -73,7 +74,7 @@ function strike(p, spec) {
     if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const tip = spec.far && along > spec.far[0], ice = f.state === 'frozen' ? f.deep : 0; // 얼어 있는 상대를 치면 얼음이 깨지며 더 아프다
-    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : RULES.botPower) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
+    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
     const push = spec.r && !spec.dir && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
     if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) continue; // pull: 앞까지 끌어온다
     hits.push(f); p.kit.onHit?.(f, spec, p, tip);
@@ -131,7 +132,7 @@ class Human {
 class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
-    Object.assign(this, { kit, slot, ctl, human: ctl instanceof Human, hp: RULES.hp, mp: 60, lives: RULES.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
+    Object.assign(this, { kit, slot, ctl, human: ctl instanceof Human, hp: RULES.hp, mp: 60, lives: World.lives, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
     Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     this.base = Arena.floor(this.x, this.y); this.turnTo(this.hub());
     this.show('idle', 0);
@@ -315,7 +316,7 @@ class Hero extends Actor {
 
   // 상대를 움찔하게 하지 않고 체력만 깎는다. 이것만으로는 쓰러지지 않는다
   sting(f, mult, color) {
-    if (f.dead || f.safe > 0) return 0; const n = Math.max(1, Math.round(RULES.atk * (this.human ? 1 : RULES.botPower) * mult)); f.hp = Math.max(1, f.hp - n); f.bar = Math.max(f.bar, 1.5);
+    if (f.dead || f.safe > 0) return 0; const n = Math.max(1, Math.round(RULES.atk * (this.human ? 1 : World.level.power) * mult)); f.hp = Math.max(1, f.hp - n); f.bar = Math.max(f.bar, 1.5);
     if (f.kit) { f.by = this; f.byT = 5; } if (this.human) World.record(n); FX.text(n, f.x, f.y, 52 + Math.max(0, f.z), color, 1, 0.6); return n;
   }
   heal(n) { const was = this.hp; this.hp = Math.min(RULES.hp, this.hp + Math.round(n)); if (this.hp > was) FX.text('+' + (this.hp - was), this.x, this.y, 60 + Math.max(0, this.z), '#7dffb0', 1, 0.8); }

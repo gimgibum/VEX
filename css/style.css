@@ -9,15 +9,22 @@ body {
 #beam, #cut { visibility: hidden; pointer-events: none; }
 .title :is(#beam, #cut), .play.cutin :is(#beam, #cut) { visibility: visible; } /* 시작 화면과 궁극기 컷인 */
 
-#prompt {
-  position: fixed; left: 50%; translate: -50% 0; bottom: 5.5%; padding: 9px 44px; text-align: center; white-space: nowrap;
-  font-size: clamp(15px, 2.6vh, 24px); font-weight: 700; letter-spacing: .06em; color: #fff; text-shadow: 0 0 10px #dc2a50, 0 1px 3px #000; pointer-events: none;
-  background: linear-gradient(90deg, #dc2a5000, #dc2a50a8 30% 70%, #dc2a5000);
-}
-@media (orientation: landscape) { #prompt { left: 27%; } }
-#prompt { display: none; }
-.title.ready #prompt { display: block; animation: pulse 1.1s ease-in-out infinite alternate; }
-@keyframes pulse { from { opacity: 1; } to { opacity: .6; } }
+/* 시작하지 못했을 때의 알림 */
+#prompt { position: fixed; inset: auto 0 5.5%; padding: 9px 20px; text-align: center; font-size: 16px; font-weight: 700; color: #fff; background: #dc2a50a8; }
+#prompt:empty { display: none; }
+/* 시작 화면의 버튼. 가로 화면은 왼쪽 로고 아래, 세로 화면은 얼굴 아래 */
+#modes { position: fixed; left: 50%; translate: -50% 0; bottom: max(3.5%, env(safe-area-inset-bottom)); display: none; gap: clamp(6px, 1vw, 14px); }
+.title.ready #modes { display: flex; }
+#modes button { min-width: clamp(96px, 13vw, 210px); min-height: clamp(50px, 9.5vh, 84px); padding: 4px clamp(8px, 1.4vw, 22px); transform: skewX(-12deg); background: #1b1522d8; border: 2px solid #8f8da6; color: #fff; font: inherit; cursor: pointer; transition: background .12s, translate .12s; }
+#modes button:hover { background: #352c40; translate: 0 -3px; }
+#modes button.main { background: #dc2a50; border-color: #ff8c7a; }
+#modes button.main:hover { background: #f0406a; }
+#modes :is(b, small) { display: block; white-space: nowrap; transform: skewX(12deg); line-height: 1.3; }
+#modes b { font-size: clamp(15px, 2.7vh, 24px); font-weight: 800; letter-spacing: .03em; }
+#modes small { font-size: clamp(10px, 1.6vh, 14px); color: #ffffffb8; }
+#modes :focus-visible { outline: 3px solid #e8c878; outline-offset: 3px; }
+@media (orientation: landscape) { #modes { left: 27%; } }
+@media (orientation: portrait) { #modes { width: 92%; } #modes button { flex: 1 1 auto; min-width: 0; min-height: 58px; padding: 4px 6px; } #modes b { font-size: clamp(14px, 4.4vw, 24px); } #modes small { font-size: clamp(10px, 2.9vw, 14px); } }
 
 #toast {
   position: fixed; left: 50%; top: 18%; translate: -50% 0; padding: 7px 18px; max-width: 90vw;
@@ -69,6 +76,14 @@ body {
 .map b { font-weight: 600; font-size: 13px; white-space: nowrap; }
 .map:hover :is(img, i), .map.on :is(img, i) { opacity: 1; }
 .map.on { color: #fff; border-color: #e6e8ff; border-bottom-color: #dc2a50; background: #43142a; transform: translateY(-5px); }
+/* 여럿 가운데 하나를 고르는 줄 */
+.opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 26px; }
+.opts[hidden] { display: none; }
+.opt { display: flex; align-items: center; }
+.opt span { margin-right: 12px; font-size: 14px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.opt button { min-height: 36px; min-width: 52px; margin-left: -2px; padding: 0 12px; transform: skewX(-12deg); background: #17111ee0; border: 2px solid #55516a; color: #cbc9d8; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.opt button:hover { background: #352c40; color: #fff; }
+.opt [aria-pressed='true'] { position: relative; background: #43142a; border-color: #e6e8ff; border-bottom-color: #dc2a50; color: #fff; font-weight: 700; }
 .go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .go button { min-height: 48px; padding: 0 22px; transform: skewX(-12deg); background: #221c2a; border: 2px solid #8f8da6; color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .go button:hover { background: #352c40; }
@@ -104,7 +119,10 @@ body {
   .char canvas { width: 66px; height: 54px; }
   .char b { font-size: 12px; }
   .char.on { transform: none; }
-  .go button { min-height: 44px; }
+  .go button { min-height: 44px; padding: 0 16px; font-size: 15px; }
+  .opts { gap: 5px 12px; }
+  .opt span { margin-right: 7px; font-size: 12px; }
+  .opt button { min-height: 34px; min-width: 40px; padding: 0 8px; font-size: 12px; }
   #result h1 { font-size: 44px; }
 }
 /* 옆으로 눕힌 휴대폰: 왼쪽은 캐릭터가 움직이는 자리로 비우고 오른쪽에 메뉴를 모은다 */

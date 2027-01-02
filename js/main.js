@@ -11,17 +11,19 @@ const Game = {
     document.body.classList.toggle('training', World.training);
     Input.buffer.clear(); Cutin.stop(); Title.stop();
   },
+  // 시작 화면
+  title() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; if (Arena.map !== Title.maps[0]) Arena.load(Title.maps[0]); this.go('title'); Title.again(); },
   select() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; if (Arena.map !== MAPS[0]) Arena.load(MAPS[0]); this.mx = this.my = undefined; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); }, // 캐릭터 시범은 늘 첫 맵에서 보여 준다
 
   start(training) {
-    const map = Menu.field(), kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
+    const map = Menu.field(), { match } = Menu, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
     Sound.quiet = false; Sound.unlock(); Sound.just(); FX.clear(); if (map !== Arena.map) Arena.load(map); this.cx = this.cy = this.cz = undefined;
-    World.clear(); Object.assign(World, { training, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
+    World.clear(); Object.assign(World, { training, level: LEVELS[training ? 'normal' : match.level], lives: training ? RULES.lives : match.lives, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
     Cam.yaw = Cam.yawTo = 0; Cam.refresh();
     const [mx, my] = map.center || [0, 0], at = (x, y) => Arena.place([mx + x, my + y]); Arena.reset();
     World.player = new Hero(mine, 0, new Human(), training ? at(-70, 20) : map.spawns[0]); World.heroes.push(World.player);
     if (training) World.dummies = [[40, 20], [96, -58], [120, 40, true], [20, -110], [-20, 120]].map(([x, y, armor]) => new Dummy(...at(x, y), armor));
-    else for (let i = 1; i < 4; i++) World.heroes.push(new Hero(rest[(i - 1) % rest.length], i, new Bot(), map.spawns[i]));
+    else for (let i = 1; i <= match.bots; i++) World.heroes.push(new Hero(rest[(i - 1) % rest.length], i, new Bot(), match.bots > 1 ? map.spawns[i] : this.across(map.spawns)));
     if (!training) for (const h of World.heroes) { h.to('drop'); h.st = -0.35 - h.slot * 0.18; FX.after(0.35 + h.slot * 0.18, () => { FX.play('drop', h.x, h.y + 1); FX.light(h.x, h.y, 160, SLOTS[h.slot], 0.5, 0.5); }); }
     this.intro = training ? 1 : 0; this.end = null; this.spot = { x: World.player.x, y: World.player.y };
     prepare(World.heroes);
@@ -29,6 +31,7 @@ const Game = {
     this.go('play'); Cutin.ready(mine);
     if (training) toast('훈련장입니다. ' + (document.body.classList.contains('touch') ? '대련 버튼으로' : Keys.show('spar') + ' 키로') + ' 대련 상대를 부를 수 있습니다'); else toast(map.name);
   },
+  across: ([a, ...rest]) => [...rest].sort((p, q) => Math.hypot(q[0] - a[0], q[1] - a[1]) - Math.hypot(p[0] - a[0], p[1] - a[1]))[0], // 둘이 싸울 때는 가장 먼 자리에서 마주 본다
   // 목숨을 모두 잃었을 때
   fighterOut(h) {
     const left = World.heroes.filter((o) => o.state !== 'out');
@@ -246,7 +249,6 @@ async function boot() {
   Settings.init();
   Menu.init();
   bindPointer(View.canvas);
-  Input.onAny = () => { Input.onAny = null; Sound.unlock(); Sound.just(); Game.select(); return true; };
   document.body.classList.add('ready', 'title');
   requestAnimationFrame(frame);
 }
