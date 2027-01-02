@@ -81,7 +81,7 @@ castKit({
     skill3: ['29', '펼칠 때 6', '결정 3 × 5', '마지막 8', '얼음을 깨면 +16'],
     ult: ['68', '얼릴 때 12', '직접 깨뜨리면 +56'],
   },
-  skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 25, cd: 12 }, ult: { mp: 60, cd: 20 } },
+  skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 30, cd: 7 }, skill3: { mp: 30, cd: 14 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 74, w: 15 }, skill1: { x0: 0, x1: 190, w: 22 }, skill2: { x0: 0, x1: 210, w: 20 }, skill3: { r: 50 }, ult: { r: 200 } },
   ai: [['ult', 0, 190, 0.1, 0.75], ['skill3', 0, 120, 0.06, 0.4], ['skill1', 60, 170, 0.07, 0.5, 20], ['skill2', 60, 195, 0.05, 0.6, 22], ['attack', 0, 68, 1, 0.44]],
   when: { skill3: 'guard' }, // 봇은 공격이 들어올 때도 쓴다

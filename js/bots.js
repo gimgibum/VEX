@@ -31,7 +31,7 @@ class Bot {
     this.cd -= dt;
     if ((this.think -= dt) <= 0 || !this.target || this.target.dead) { this.think = rand(1.6, 3.4); this.side = pick([-1, 1]); this.choose(h); }
     this.mv = { x: 0, y: 0, on: false }; this.run = false;
-    const ice = World.heroes.find((f) => f !== h && f.state === 'frozen' && f.by === h && groundDist(f, h) < 240); if (ice) { this.target = ice; this.cd = Math.min(this.cd, 0); } // 얼려 둔 상대부터 깨뜨린다
+    const ice = World.heroes.find((f) => f !== h && ['frozen', 'bound'].includes(f.state) && f.by === h && groundDist(f, h) < 240); if (ice) { this.target = ice; this.cd = Math.min(this.cd, 0); } // 얼리거나 묶어 둔 상대부터 친다
     const T = this.target;
     if (h.state !== 'free' || !T) return;
     const dx = T.x - h.x, dy = T.y - h.y, d = Math.hypot(dx, dy) || 1, to = { x: dx / d, y: dy / d };
@@ -51,7 +51,7 @@ class Bot {
     if (this.evade(h)) return;
 
     if ((this.wayT -= dt) <= 0) { this.wayT = rand(0.15, 0.3); this.way = Arena.route(h, T, this.memo); } // 벽이나 벼랑이 막고 있으면 돌아가는 길
-    const way = this.way, off = this.drift(to, d), ready = !way && this.cd <= 0 && Arena.sees(h, T) && ['free', 'hurt', 'frozen'].includes(T.state) && T.safe < 0.2;
+    const way = this.way, off = this.drift(to, d), ready = !way && this.cd <= 0 && Arena.sees(h, T) && ['free', 'hurt', 'frozen', 'bound'].includes(T.state) && T.safe < 0.2;
     if (ready) { const plan = this.attack(h, T, d, off); if (plan) { this.cd = rand(1, 2.3) * World.level.rest; h.tell = { ...plan, dur: plan.dur * World.level.tell, t: 0, reach: h.kit.reach[plan.name] }; if (T.mine) Sound.warn(); return; } }
 
     // 움직일 쪽: 칠 준비가 됐으면 다가가고, 아니면 거리를 두고 옆으로 돈다

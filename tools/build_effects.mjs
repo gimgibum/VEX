@@ -107,7 +107,6 @@ for (const [who, ramp, list] of [
     hit: { id: 'lightning/zap-hit', from: 0, to: 20, step: 2, fps: 30, min: 0.45 },
     crack: { id: 'melee/whip-crack', from: 7, to: 17, fps: 34, min: 0.5, crop: [52, 130, 0], at: 78 },
     void: { id: 'shadow/void-orb', from: 0, to: 92, step: 4, fps: 16, min: 0.4, own: true },
-    hands: { id: 'shadow/grasping-hands', from: 6, to: 90, step: 4, fps: 20, min: 0.4, own: true },
     boom: { id: 'lightning/thunderclap', from: 3, to: 40, step: 2, fps: 28, min: 0.45 },
     whirl: { id: 'water/whirlpool', from: 0, to: 60, step: 4, fps: 24, min: 0.4 },
     daze: { id: 'status/stunned', from: 0, to: 60, step: 4, fps: 16, min: 0.45 } }],

@@ -144,7 +144,7 @@ class Hero extends Actor {
     this.show('idle', 0); kit.born?.(this);
   }
   get dead() { return ['gone', 'out', 'fall'].includes(this.state); }
-  get exposed() { return ['free', 'hurt', 'tumble', 'frozen'].includes(this.state) && this.z > -5 && this.juggle < 14; }
+  get exposed() { return ['free', 'hurt', 'tumble', 'frozen', 'bound'].includes(this.state) && this.z > -5 && this.juggle < 14; }
   get solid() { return (this.state === 'free' || this.state === 'hurt') && !this.act?.pass && this.z < 30; }
   get dodging() { return this.name === 'dodge' && this.act && this.safe > 0; }
   get running() { return !this.act && this.ctl.run && this.ctl.mv.on; }
@@ -312,6 +312,7 @@ class Hero extends Actor {
     if (this.shielded(from, spec)) return false;
     const ice = this.state === 'frozen'; if (ice) this.melt(true);
     this.hp = Math.max(0, this.hp - dmg); this.white = 0.07; this.bar = 3; this.by = from; this.byT = 5;
+    if (this.state === 'bound' && this.hp > 0) { this.juggle++; this.ache(spec, from); return true; } // 묶여 있으면 맞아도 밀려나지 않는다
     this.stopAct(); this.tell = this.grip = null; this.step = 0; this.air = false;
     if (spec.gain === undefined || spec.gain) this.juggle++;
     const k = ice && !(spec.kb < 0) ? Math.max(200, (spec.kb || 0) * 1.4) : spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';
@@ -319,10 +320,13 @@ class Hero extends Actor {
     if (k > 0) this.turnTo({ x: -v.x, y: -v.y }); // 때린 쪽을 보며 뒤로 밀린다
     if (launched) { this.vz = Math.max(spec.launch || 0, this.hp <= 0 ? 170 : 90); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
     else { this.stun = spec.stun ?? (spec.big ? 0.5 : 0.32); this.to('hurt'); }
+    this.ache(spec, from); return true;
+  }
+  // 맞은 뒤에 남는 것
+  ache(spec, from) {
     if (spec.chill) this.chill = Math.max(this.chill, spec.chill);
     if (spec.venom) { this.venom = Math.max(this.venom, spec.venom); this.venomT = Math.min(this.venomT, 0.6); this.venomBy = from; }
     if (this.mine) { World.combo = World.comboDmg = 0; FX.shake = Math.max(FX.shake, 5); Sound.near = 1; Sound.hurt(); }
-    return true;
   }
   // 몸을 지키는 것(ward: cover 를 가진 Zone)이 대신 맞았으면 true
   shielded(from, spec) { if (!from || from === this || !World.zones.includes(this.ward) || !this.ward.cover(this, from, spec)) return false; this.warded = World.time; return true; }
@@ -338,11 +342,23 @@ class Hero extends Actor {
   // 붙잡힘: move(자신, 0~1, 지난 시간)가 자리를 정하고, 다 되면 done(자신)이 놓아준다
   hold(by, dur, move, done) {
     if (!this.exposed || this.safe > 0) { if (this.human) this.justDodge(by); return false; }
-    if (this.shielded(by)) return false;
+    if (this.state === 'bound' || this.shielded(by)) return false; // 사슬에 묶여 있으면 끌려가지 않는다
     this.stopAct(); this.tell = null; this.air = false; this.vx = this.vy = this.vz = 0; this.by = by; this.byT = 5; this.grip = { by, dur, move, done, t: 0 }; this.to('held'); return true;
   }
   in_held(dt) { this.show('tumble', clamp(0.4 + Math.sin(this.st * 9) * 0.25, 0, 1)); gripped(this, dt); }
   throwOff(vx, vy, vz) { this.grip = null; this.vx = vx; this.vy = vy; this.vz = vz; this.z = Math.max(1, this.z); this.to('tumble'); }
+
+  // 묶임: t 초 동안 그 자리에서 움직이지 못한다. 그동안 맞아도 밀려나지 않고, 풀리면 잠깐 맞지 않는다
+  tie(by, t) {
+    if (this.safe > 0) { if (this.human) this.justDodge(by); return false; }
+    if (!this.exposed || this.hp <= 0 || Arena.edge(this.x, this.y) < 0 || this.shielded(by)) return false;
+    this.stopAct(); this.tell = null; this.air = false; this.vx = this.vy = this.vz = 0; this.by = by; this.byT = 5; this.stun = t; this.peg = { x: this.x, y: this.y }; this.to('bound'); return true;
+  }
+  loose() { if (this.state !== 'bound') return; this.to('free'); this.juggle = 0; this.safe = 0.5; }
+  in_bound(dt) {
+    this.x = this.peg.x; this.y = this.peg.y; this.z = Math.max(0, this.z - 420 * dt); this.show('hurt', 0.25); this.bend = { lean: Math.sin(this.st * 19) * 2.4 * (0.4 + 0.6 * Math.max(0, Math.sin(this.st * 3.4))), drop: 3, x: 0, up: 0 };
+    if (this.st >= this.stun) this.loose();
+  }
 
   // 얼어붙음: t 초 동안 움직이지 못한다. deep 은 그동안 맞으면 더해지는 피해의 배수
   freeze(by, t, deep = 1.5) {
@@ -518,7 +534,9 @@ class Dummy extends Actor {
   }
   get exposed() { return !this.dead && this.state !== 'held'; }
   get solid() { return !this.dead && this.z < 30 && this.state !== 'held'; }
-  hold(by, dur, move, done) { if (!this.exposed) return false; this.vx = this.vy = this.vz = 0; this.grip = { by, dur, move, done, t: 0 }; this.state = 'held'; return true; }
+  hold(by, dur, move, done) { if (!this.exposed || this.state === 'bound') return false; this.vx = this.vy = this.vz = 0; this.grip = { by, dur, move, done, t: 0 }; this.state = 'held'; return true; }
+  tie(by, t) { if (!this.exposed) return false; this.vx = this.vy = this.vz = 0; this.state = 'bound'; this.st = 0; this.stun = t; return true; }
+  loose() { if (this.state === 'bound') this.state = 'free'; }
   throwOff(vx, vy, vz) { this.grip = null; this.state = 'free'; this.vx = vx; this.vy = vy; this.vz = vz; this.z = Math.max(1, this.z); this.rest = 0; }
   freeze(by, t, deep = 1.5) { if (!this.exposed || this.state === 'frozen') return false; this.state = 'frozen'; this.st = 0; this.stun = t; this.deep = deep; this.tags = {}; Sound.ice(); return true; }
   melt(hit) { this.state = 'free'; this.deep = 0; FX.play('frost_shatter', this.x, this.y, { up: this.z, dur: hit ? 0.6 : 0.4 }); Sound.crackle(); }
@@ -527,7 +545,7 @@ class Dummy extends Actor {
     this.hp -= dmg; this.white = 0.07; this.bar = 3;
     const side = Cam.toView(v).x;
     this.swayV += (Math.abs(side) > 0.3 ? side : pick([-0.5, 0.5])) * (spec.big ? 190 : 110) * (this.armor ? 0.6 : 1);
-    if (spec.launch) this.vz = spec.launch * (this.armor ? 0.5 : 0.8);
+    if (spec.launch && this.state !== 'bound') this.vz = spec.launch * (this.armor ? 0.5 : 0.8);
     if (rand() < 0.7) FX.debris(this.x, this.y, [COLOR.gold, '#b59d9b', '#917a86'], 3);
     if (this.hp <= 0) this.crumble();
     return true;
@@ -547,6 +565,7 @@ class Dummy extends Actor {
     this.st += dt; fadeTags(this, dt);
     if (this.state === 'held') { gripped(this, dt); return; }
     if (this.state === 'frozen' && this.st > this.stun) this.melt(false);
+    if (this.state === 'bound') { this.z = Math.max(0, this.z - 420 * dt); this.vx = this.vy = this.vz = 0; if (this.st > this.stun) this.loose(); }
     this.x += this.vx * dt; this.y += this.vy * dt; const k = Math.exp(-(this.z > 0 ? 1.1 : 6) * dt); this.vx *= k; this.vy *= k;
     if (this.z <= 0 && Arena.edge(this.x, this.y) < -3) { this.crumble(); return; }
     if (this.z <= 0 && this.state === 'free' && (this.rest += dt) > 1) { const q = 1 - Math.exp(-dt * 5); this.x = lerp(this.x, this.home[0], q); this.y = lerp(this.y, this.home[1], q); } // 옮겨진 허수아비는 제자리로 돌아간다

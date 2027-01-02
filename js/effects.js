@@ -61,7 +61,6 @@ const EFFECTS = {
   eva_hit: {"src":"assets/effects/eva_hit.png","n":11,"fps":30,"faces":{"S":[0,106,59,70,33,11]}},
   eva_crack: {"src":"assets/effects/eva_crack.png","n":11,"fps":34,"faces":{"S":[0,79,61,26,59,11]}},
   eva_void: {"src":"assets/effects/eva_void.png","n":24,"fps":16,"faces":{"S":[0,124,130,61,129,16]}},
-  eva_hands: {"src":"assets/effects/eva_hands.png","n":22,"fps":20,"faces":{"S":[0,104,81,52,71,19]}},
   eva_boom: {"src":"assets/effects/eva_boom.png","n":19,"fps":28,"faces":{"S":[0,246,108,124,88,8]}},
   eva_whirl: {"src":"assets/effects/eva_whirl.png","n":16,"fps":24,"faces":{"S":[0,108,65,55,32,16]}},
   eva_daze: {"src":"assets/effects/eva_daze.png","n":15,"fps":16,"faces":{"S":[0,43,27,21,54,15]}},

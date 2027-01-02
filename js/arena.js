@@ -108,7 +108,7 @@ const Arena = {
   // 이 자리에 곧 떨어질 것이 있으면 피할 방향
   danger(o) { for (const b of this.run?.bombs || []) { if (b.hop) { if (b.hop(o)) return { hop: true }; continue; } if (b.hw) { const e = this.gap(b, o.x, o.y); if (e < 18 && !(b.base < (o.base || 0))) return { x: this.gx, y: this.gy, jump: b.base > 0 && e > -14 }; continue; } const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy); if (d < b.r + 16) return d > 1 ? { x: dx / d, y: dy / d } : { x: 1, y: 0 }; } return null; },
   // 바닥이 움직이는 자리: 발을 붙이고 있는 캐릭터를 (vx, vy) 의 빠르기로 옮긴다
-  carry(o, vx, vy, dt) { if (o.z > 0 || o.dead || ['fall', 'gone', 'out', 'drop', 'held', 'win'].includes(o.state)) return false; o.x += vx * dt; o.y += vy * dt; return true; },
+  carry(o, vx, vy, dt) { if (o.z > 0 || o.dead || ['fall', 'gone', 'out', 'drop', 'held', 'bound', 'win'].includes(o.state)) return false; o.x += vx * dt; o.y += vy * dt; return true; },
   // 맵의 장치에 맞았다. test(f) 가 참인 것만 맞고, 방향은 dir(f)
   smack(test, dir, { mult = 1.5, kb = 260, launch = 200, rest = 1 } = {}) {
     for (const f of World.targets) { if (!f.exposed || f.state === 'win' || (f.smackT || 0) > World.time || !test(f)) continue; f.smackT = World.time + rest; const d = dir(f), dmg = Math.round(RULES.atk * mult * rand(0.9, 1.1)); if (!f.hurt(dmg, d, { kb, launch, big: true, gain: 0 }, null)) continue; Sound.near = f.mine ? 1 : 0.5; Sound.slam(); Sound.near = 1; FX.sparks(f.x, f.y, 26, d, 16, ['#ffffff', '#ffd76a', '#ff7a3c'], 1); if (f.mine) FX.shake = Math.max(FX.shake, 6); FX.text(dmg, f.x, f.y, 56 + Math.max(0, f.z), f.mine ? COLOR.ember : COLOR.white, f.mine ? 2 : 1); }
