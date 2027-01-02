@@ -1,5 +1,5 @@
 'use strict';
-// Granite: 목숨은 하나뿐이지만 체력이 두 배이고, 한 방이 무겁고, 잘 밀려나지 않는 바위 거인. 돌기둥을 솟구치고 넘어뜨리고, 상대를 집어 던진다. 수치는 임시다.
+// Granite: 목숨은 하나뿐이지만 체력이 두 배이고, 한 방이 무겁고, 잘 밀려나지 않는 바위 거인. 돌기둥을 솟구치고 넘어뜨리고, 바위를 갑옷처럼 두른다. 수치는 임시다.
 
 const GRANITE_COLORS = ['#ffc24a', '#8e8c9a', '#e2e0ea', '#ff7a1e'], STONES = ['#8e8c9a', '#5e5c6a', '#3a3844', '#ff8a2a'];
 /* 여섯 모난 현무암 기둥. kind 굵기가 다른 여섯 가지, up 바닥 위로 솟은 높이, heat 갈라진 틈이 달아오른 정도(0~3) */
@@ -105,7 +105,7 @@ function tipTower(p) { // 기둥을 밀어 넘어뜨린다
     for (let i = 0; i < 7; i++) { const a = 14 + i * 25, x = o.x + v.x * a, y = o.y + v.y * a; if (Arena.edge(x, y) < 4) break; FX.dust(x, y, 2); FX.debris(x, y, STONES, 5); if (i & 1) FX.play('granite_crash', x, y + 1, { dir: i & 2 ? 1 : -1, layer: 'over' }); FX.light(x, y, 110, '#ff8a2a', 0.26, 0.35); }
     for (const d of [-1, 1]) for (let i = 0; i < 9; i++) { const a = i * 20, x = o.x + v.x * a - v.y * d * 15, y = o.y + v.y * a + v.x * d * 15; if (Arena.edge(x, y) > 4) FX.parts.push({ x, y, z: 2, vx: -v.y * d * fuzz(60, 190), vy: v.x * d * fuzz(60, 190), vz: fuzz(20, 90), g: 240, life: fuzz(0.3, 0.6), t: 0, color: some(['#8e8c9a', '#c4c2cc', '#5e5c6a']), size: some([2, 3, 3]) }); }
     fissures({ x: o.x + v.x * 10, y: o.y + v.y * 10 }, L, 3, 1.1, (t) => 40 + t * 900, (t) => 1.1 - t * 1.3, { dir: Math.atan2(v.y, v.x), fan: 0.16, start: 6 });
-    strike(p, { at: { x: o.x, y: o.y, z: 0 }, dir: v, x0: -R, x1: L + 8, w, mult: 1.8, kb: 330, launch: 190, big: true, stop: 0.11, shake: 9, gain: 0 });
+    strike(p, { at: { x: o.x, y: o.y, z: 0 }, dir: v, x0: -R, x1: L + 8, w, mult: 1.8, kb: 195, launch: 140, big: true, stop: 0.11, shake: 9, gain: 0 });
   });
 }
 
@@ -133,27 +133,19 @@ function clampWalls(p) {
   } });
 }
 
-/* 집어 던지기: 앞의 상대를 머리 위로 들어 올려, 보는 쪽으로 내던진다. 날아가는 상대에 부딪친 이들도 함께 날아간다 */
-const TOSS = { at: 0.15, far: 58, w: 26, hold: 0.56 };
-function grab(p) {
-  const v = p.look, near = World.targets.filter((f) => { const dx = f.x - p.x, dy = f.y - p.y, a = dx * v.x + dy * v.y; return f !== p && f.exposed && f.z < 40 && a > -12 && a < TOSS.far + f.r && Math.abs(dy * v.x - dx * v.y) < TOSS.w + f.r && Arena.sees(p, f); }).sort((a, b) => groundDist(a, p) - groundDist(b, p));
-  const f = near.find((f) => f.hold(p, TOSS.hold, (o, k, t) => {
-    if (p.name !== 'toss') { o.throwOff(0, 0, 40); return; } const e = easeOut(Math.min(1, t / 0.2)); o.x = lerp(o.x, p.x - p.look.x * 3, e); o.y = lerp(o.y, p.y - p.look.y * 3, e); o.z = Math.max(o.z, 52 * e);
-  }, (o) => hurl(p, o)));
-  Sound.swing(0); if (!f) { p.cd.skill3 *= 0.5; const a = p.ahead(30); FX.dust(a.x, a.y, 2); return; } // 허공을 잡으면 절반만 기다린다
-  Sound.hit(true); Sound.growl(); p.jolt(4); FX.sparks(f.x, f.y, 24, v, 12, GRANITE_COLORS, 0.8); FX.ring(f.x, f.y, 30, '#c4c2cc', { dur: 0.2, w: 4 }); p.start('toss');
-}
-function hurl(p, o) {
-  const v = { ...p.look }, hit = [p, o]; o.x = p.x + v.x * 14; o.y = p.y + v.y * 14; o.z = Math.max(o.z, 46); Sound.swing(0); Sound.slam(); p.jolt(6); thump(p, 34, 24, { dur: 0.26, up: 44 }); FX.dust(p.x, p.y, 3);
-  strike(p, { only: [o], dir: v, mult: 1.9, kb: 450, launch: 120, big: true, stop: 0.08, shake: 6, gain: 0 });
-  lay(p, { x: o.x, y: o.y, r: 1, life: 1.6, puff: 0, each(z, dt) {
-    if (o.dead) return false; const fly = o.z > 3 && !['down', 'getup'].includes(o.state);
-    if (fly) { if ((z.puff -= dt) <= 0) { z.puff = 0.03; FX.parts.push({ x: o.x + fuzz(-6, 6), y: o.y + fuzz(-4, 4), z: o.z + fuzz(4, 26), vx: -v.x * 40, vy: -v.y * 40, vz: fuzz(-10, 20), g: 60, life: fuzz(0.2, 0.45), t: 0, color: some(STONES), size: some([2, 2, 3]) }); }
-      for (const f of World.targets) if (!hit.includes(f) && f.exposed && groundDist(f, o) < 24 + f.r && Math.abs(f.z - o.z) < 46) { hit.push(f); strike(p, { only: [f], dir: v, mult: 1.2, kb: 280, launch: 150, big: true, stop: 0.07, shake: 5, gain: 0 }); }
-      return undefined; }
-    if (Arena.edge(o.x, o.y) < 2) return false; Sound.slam(); Sound.rock(); p.jolt(4); FX.play('granite_crash', o.x, o.y + 2); FX.debris(o.x, o.y, STONES, 12); FX.ring(o.x, o.y, 50, '#c4c2cc', { dur: 0.28, w: 6 }); fissures({ x: o.x, y: o.y }, 46, 7, 0.7, (t) => t * 480, (t) => 1 - t * 1.7, { start: 6 });
-    strike(p, { at: { x: o.x, y: o.y, z: 0 }, r: 46, skip: hit, mult: 0.9, kb: 190, launch: 110, stop: 0.05, shake: 4, gain: 0 }); return false;
-  } });
+/* 바위 갑옷: 발밑에서 솟은 바위가 몸을 두른 채 따라다닌다. 두르고 있는 동안 덜 아프고, 시간이 다 되면 깨지며 둘레에 튄다 */
+const PLATE = { life: 4, soft: 0.65, r: 62 };
+function plate(p) {
+  const until = (p.plate = World.time + PLATE.life), rocks = Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * TAU + fuzz(-0.08, 0.08), H: [25, 17, 21][i % 3] + fuzz(-2, 2), R: fuzz(6, 7.6), lean: fuzz(0.3, 0.5), jag: JAGS[i % 4].map((n) => n * 0.55), late: (i % 3) * 0.04, from: i * 31 })), on = () => p.plate === until && !p.dead && !['fall', 'drop', 'out'].includes(p.state); let gone = 0;
+  Sound.rock(); Sound.crumble(); p.jolt(4); FX.ring(p.x, p.y, 46, '#ffb04a', { dur: 0.3, w: 5, core: '#fff0c0' }); FX.light(p.x, p.y, 140, '#ff8a2a', 0.4, 0.5); fissures({ x: p.x, y: p.y }, 44, 7, 0.9, (t) => t * 400, (t) => 1.1 - t * 1.4, { start: 8 }); for (const q of rocks) { const x = p.x + Math.cos(q.a) * 18, y = p.y + Math.sin(q.a) * 18; FX.debris(x, y, STONES, 2); FX.dust(x, y, 1); }
+  for (const side of [-1, 1]) { // 몸 뒤의 바위와 몸 앞의 바위를 따로 그린다
+    const body = new Actor(p.x, p.y); FX.brush(body, PLATE.life + 0.3, (g, t) => {
+      if (!on() && !gone) gone = t; if (gone) return false; const v = Cam.toWorld(0, 1); body.x = p.x + v.x * side * 9; body.y = p.y + v.y * side * 9; const heat = t < 0.3 ? 3 : PLATE.life - t < 0.7 ? 1 + (((t * 14) | 0) & 1) * 2 : 2;
+      carve(g, rocks.filter((q) => (Math.cos(q.a) * v.x + Math.sin(q.a) * v.y) * side > 0).map((q) => { const c = Math.cos(q.a), k = Math.sin(q.a), up = easeOut(clamp((t - q.late) / 0.16, 0, 1)), l = Math.sin(q.lean), h = Math.cos(q.lean), r = 20 + Math.sin(t * 7 + q.a * 3) * 0.6; return { o: [p.x + c * r - c * l * q.H * (1 - up), p.y + k * r - k * l * q.H * (1 - up), q.H * (up - 1) * h + 1], a: [c * l, k * l, h], l: q.H, p: [-k * q.R, c * q.R, 0], q: [c * h * q.R * 0.62, k * h * q.R * 0.62, -l * q.R * 0.62], jag: q.jag, from: q.from, heat }; }), (p.base || 0) + Math.max(0, p.z));
+    });
+  }
+  FX.after(PLATE.life, () => { if (!on()) return; p.plate = 0; Sound.rock(); Sound.crumble(); p.jolt(4); FX.ring(p.x, p.y, PLATE.r, '#c4c2cc', { dur: 0.28, w: 6 }); for (const q of rocks) { const x = p.x + Math.cos(q.a) * 20, y = p.y + Math.sin(q.a) * 20; for (let i = 0; i < 4; i++) FX.parts.push({ x, y, z: fuzz(6, 30), vx: Math.cos(q.a) * fuzz(90, 260), vy: Math.sin(q.a) * fuzz(90, 260), vz: fuzz(30, 160), g: 480, life: fuzz(0.4, 0.8), t: 0, color: some(STONES), size: some([2, 3, 3]), bounce: true }); }
+    strike(p, { at: { x: p.x, y: p.y, z: p.z }, r: PLATE.r, mult: 0.8, kb: 40, stun: 0.35, stop: 0.05, shake: 3, gain: 0 }); });
 }
 /* 대지 붕괴: 땅을 네 번 내려친다. R 그때마다 금이 간 땅의 반지름 */
 const COLLAPSE = { at: [0.62, 1.04, 1.46, 2.08], R: [86, 122, 158, 190] };
@@ -167,49 +159,50 @@ function pound(p, n) {
   FX.flash = Math.max(FX.flash, 0.3); Sound.crumble(); Sound.hiss(700, 60, 1, 0.9, 0.5);
   for (const [r, c, H] of [[30, 5, 52], [74, 9, 44], [118, 13, 36], [162, 17, 28]]) for (let i = 0; i < c; i++) { const a = ((i + r * 0.013) / c) * TAU; column(o.x + Math.cos(a) * (r + (i % 2) * 12), o.y + Math.sin(a) * (r + (i % 2) * 12), H + ((i * 7) % 5) * 4, { kind: (i * 3 + (r | 0)) % 6, wait: r * 0.0009 + (i % 3) * 0.015, hold: 0.34, sink: 0.4, heat: 3 }); }
   ringOut({ ...o, look: p.look }, 4, 96, (x, y, v, i) => { if (Arena.edge(x, y) > 0) FX.after(i * 0.03, () => FX.play('granite_burst', x, y, { layer: layerAt(v), dir: i & 1 ? 1 : -1 })); }); FX.play('granite_burst', o.x, o.y, { layer: 'under' });
-  strike(p, { at: o, r: R, skip: World.targets.filter(low), mult: 5, kb: 310, launch: 240, stop: 0.15, shake: 14, big: true, near: R, gain: 0 });
+  strike(p, { at: o, r: R, skip: World.targets.filter(low), mult: 5, kb: 210, launch: 210, stop: 0.15, shake: 14, big: true, near: R, gain: 0 });
 }
 castKit({
   id: 'granite', name: 'Granite', job: '바위 거인 · 맨주먹', about: '목숨은 언제나 하나지만 체력이 500이고, 피해가 다른 캐릭터의 1.5배이며, 맞아도 덜 밀려나고, 스킬을 쓰는 동안에는 가벼운 공격에 움찔하지 않습니다.',
   hp: 500, lives: 1, power: 1.5, heft: 0.3, r: 12, tall: 54, // heft 0.3: 넉백을 다른 캐릭터의 30%만 받는다
   edge: '#6c6a78', ghost: '#8e8c9a', glow: '#ff9a3a', sparks: GRANITE_COLORS, cadence: [2.9, 5.2], paces: 4, cheer: ['skill1', 3], face: ['idle20', 1, 35],
   hitFx(f, x, y, up, v, big) { FX.play('granite_hit', x, y, { up: up - 20 }); FX.debris(x, y, STONES, big ? 9 : 4); if (big) { FX.ring(f.x, f.y, 40, '#c4c2cc', { dur: 0.26, w: 5 }); Sound.rock(); } },
-  names: { attack: '암석 주먹', skill1: '거석 넘기기', skill2: '협곡 압착', skill3: '집어 던지기', ult: '대지 붕괴', dodge: '어깨 돌진' },
+  names: { attack: '암석 주먹', skill1: '거석 넘기기', skill2: '협곡 압착', skill3: '바위 갑옷', ult: '대지 붕괴', dodge: '어깨 돌진' },
   shout: '대지여,|무너져라!', // 궁극기를 쓸 때 화면에 크게 뜨는 말
   cutTone: ['#1a0c08', '#ff5a12', '#ffb060', '#d8d4e0'], // 컷인의 색: 깊은 색, 본래 색, 밝은 색, 곁들이는 색
   tips: { // 캐릭터 선택 화면에서 스킬을 눌렀을 때 나오는 설명
-    skill1: '앞에 커다란 돌기둥을 솟구친 다음 내려쳐 앞으로 쓰러뜨립니다. 솟을 때 부딪치면 멈칫하고, 기둥이 넘어간 줄에 있던 상대는 모두 멀리 날아갑니다. 옆으로 비키면 피할 수 있습니다.',
-    skill2: '앞쪽 양옆에서 돌벽이 솟아 가운데로 부딪칩니다. 사이에 있던 상대는 한곳으로 몰려 1.2초쯤 움직이지 못합니다. 그사이에 집어 던지거나 기둥을 쓰러뜨리세요.',
-    skill3: '바로 앞의 상대를 머리 위로 들어 올렸다가 내던집니다. 들고 있는 동안 이동 키로 던질 쪽을 고를 수 있고, 날아가는 상대에 부딪친 이들도 날아갑니다. 잡지 못하면 절반만 기다리면 됩니다.',
+    skill1: '앞에 커다란 돌기둥을 솟구친 다음 내려쳐 앞으로 쓰러뜨립니다. 솟을 때 부딪치면 멈칫하고, 기둥이 넘어간 줄에 있던 상대는 모두 깔립니다. 옆으로 비키면 피할 수 있습니다.',
+    skill2: '앞쪽 양옆에서 돌벽이 솟아 가운데로 부딪칩니다. 사이에 있던 상대는 한곳으로 몰려 1.2초쯤 움직이지 못합니다. 그사이에 기둥을 쓰러뜨리세요.',
+    skill3: '땅에서 솟은 바위를 몸에 두릅니다. 4초 동안 받는 피해가 35% 줄고, 시간이 다 되면 바위가 깨지며 둘레의 상대에게 튑니다.',
     ult: '땅을 네 번 내려칩니다. 칠 때마다 금이 더 멀리 퍼지고, 네 번째에는 금이 간 땅이 통째로 솟구쳐 상대를 바깥으로 날립니다. 땅이 울리는 순간 뛰어오르면 피할 수 있습니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다 (1.5배까지 셈한 값)
     attack: ['16.5 → 17 → 21 → 30', '공중 21'],
     skill1: ['33', '기둥이 솟을 때 6', '쓰러질 때 27'],
     skill2: ['13.5', '1.2초쯤 멈춤'],
-    skill3: ['28.5', '날아가다 부딪친 상대 18', '떨어진 자리 둘레 13.5'],
+    skill3: ['12', '바위가 깨질 때', '받는 피해 -35% (4초)'],
     ult: ['115.5', '내려치기 13.5 × 3', '마지막 75'],
   },
-  skills: { skill1: { mp: 24, cd: 7 }, skill2: { mp: 20, cd: 9 }, skill3: { mp: 20, cd: 8 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 60, w: 26 }, skill1: { x0: 20, x1: TOWER.ahead + TOWER.L + 8, w: TOWER.w }, skill2: { x0: CLAMP.ahead - CLAMP.half, x1: CLAMP.ahead + CLAMP.half, w: 48 }, skill3: { x0: 0, x1: TOSS.far, w: TOSS.w }, ult: { r: 158 } },
-  ai: [['ult', 0, 130, 0.12, 0.6], ['skill3', 0, 56, 0.22, 0.34, 26], ['skill1', 40, 180, 0.08, 0.45, 22], ['skill2', 30, 108, 0.1, 0.4, 34], ['attack', 0, 58, 1, 0.46]],
-  show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill3'],
-  gap: { skill1: 110, skill2: 68, skill3: 34 },
+  skills: { skill1: { mp: 24, cd: 7 }, skill2: { mp: 20, cd: 9 }, skill3: { mp: 18, cd: 13 }, ult: { mp: 60, cd: 20 } },
+  reach: { attack: { x0: 0, x1: 60, w: 26 }, skill1: { x0: 20, x1: TOWER.ahead + TOWER.L + 8, w: TOWER.w }, skill2: { x0: CLAMP.ahead - CLAMP.half, x1: CLAMP.ahead + CLAMP.half, w: 48 }, skill3: { r: 30 }, ult: { r: 158 } },
+  ai: [['ult', 0, 130, 0.12, 0.6], ['skill3', 0, 130, 0.03, 0.12], ['skill1', 40, 180, 0.08, 0.45, 22], ['skill2', 30, 108, 0.1, 0.4, 34], ['attack', 0, 58, 1, 0.46]],
+  when: { skill3: (h) => h.hp < h.max * 0.85 },
+  show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill2'],
+  gap: { skill1: 110, skill2: 68, skill3: 40 },
   art() { for (const [heat, top] of [[0, 32], [1, 32], [2, 44], [3, 68]]) for (let k = 0; k < 6; k++) for (let up = 2; up <= top; up += 2) basalt(k, up, heat); }, // 싸우는 도중에 끊기지 않게 미리 찍어 둔다
   actions: {
     // 오른 주먹, 두 주먹, 밀쳐 내기, 땅 내려치기
-    atk1: { dur: 0.46, chain: 0.27, free: 0.35, ...beat('basic', 0.14, 0.46, 'heavy', { cut: [1, 3, 4, 4, 5, 7] }), cues: [[0.07, (p) => { p.push(170); Sound.swing(0); }], [0.13, (p) => thump(p, 36, 16)], [0.14, (p) => p.hitFront({ mult: 1.1, x0: -10, x1: 62, w: 24, kb: 80, stop: 0.06, shake: 3 })]] },
-    atk2: { dur: 0.46, chain: 0.27, free: 0.35, ...beat('skill3', 0.14, 0.46, 'heavy', { cut: [2, 2, 4, 4, 6, 7] }), cues: [[0.07, (p) => { p.push(170); Sound.swing(0); }], [0.13, (p) => thump(p, 36, 18)], [0.14, (p) => p.hitFront({ mult: 1.15, x0: -10, x1: 62, w: 26, kb: 80, stop: 0.06, shake: 3 })]] },
-    atk3: { dur: 0.54, chain: 0.36, free: 0.44, ...beat('skill2', 0.18, 0.54, 'heavy', { cut: [1, 3, 4, 4, 5, 7] }), cues: [[0.1, (p) => { p.push(200); Sound.swing(1); }], [0.17, (p) => { thump(p, 32, 30, { dur: 0.24, up: 24 }); thump(p, 26, 27, { dur: 0.2, up: 15 }); }], [0.18, (p) => p.hitFront({ mult: 1.4, x0: -14, x1: 58, w: 40, kb: 130, stop: 0.08, shake: 4 })]] },
+    atk1: { dur: 0.46, chain: 0.27, free: 0.35, ...beat('basic', 0.14, 0.46, 'heavy', { cut: [1, 3, 4, 4, 5, 7] }), cues: [[0.07, (p) => { p.push(170); Sound.swing(0); }], [0.13, (p) => thump(p, 36, 16)], [0.14, (p) => p.hitFront({ mult: 1.1, x0: -10, x1: 62, w: 24, kb: 55, stop: 0.06, shake: 3 })]] },
+    atk2: { dur: 0.46, chain: 0.27, free: 0.35, ...beat('skill3', 0.14, 0.46, 'heavy', { cut: [2, 2, 4, 4, 6, 7] }), cues: [[0.07, (p) => { p.push(170); Sound.swing(0); }], [0.13, (p) => thump(p, 36, 18)], [0.14, (p) => p.hitFront({ mult: 1.15, x0: -10, x1: 62, w: 26, kb: 55, stop: 0.06, shake: 3 })]] },
+    atk3: { dur: 0.54, chain: 0.36, free: 0.44, ...beat('skill2', 0.18, 0.54, 'heavy', { cut: [1, 3, 4, 4, 5, 7] }), cues: [[0.1, (p) => { p.push(200); Sound.swing(1); }], [0.17, (p) => { thump(p, 32, 30, { dur: 0.24, up: 24 }); thump(p, 26, 27, { dur: 0.2, up: 15 }); }], [0.18, (p) => p.hitFront({ mult: 1.4, x0: -14, x1: 58, w: 40, kb: 95, stop: 0.08, shake: 4 })]] },
     atk4: {
       dur: 0.8, chain: 0.62, free: 0.64, seq: [[0, 0.16, 'skill1', 1, 2], [0.16, 0.25, 'skill1', 3, 3], [0.25, 0.36, 'skill1', 4, 4], [0.36, 0.58, 'skill1', 5, 5], [0.58, 0.8, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.2, -5, 0, 5, -2], [0.26, 9, 6, 0, 7], [0.5, 7, 5, 0, 6], [0.8, 0, 0, 0, 0]],
-      cues: [[0.12, (p) => { p.push(190); Sound.swing(0); }], [0.25, (p) => { const a = p.ahead(38); Sound.slam(); Sound.rock(); fissures(a, 46, 6, 0.8, (t) => t * 500, (t) => 1.1 - t * 1.6, { start: 4 }); FX.play('granite_crash', a.x, a.y + 1, { layer: layerAt(p.look) }); FX.light(a.x, a.y, 130, '#ff8a2a', 0.25, 0.45); strike(p, { at: { ...a, z: p.z }, r: 46, dir: p.look, mult: 2, kb: 235, launch: 150, stop: 0.12, shake: 7, big: true, gain: 6 }); }]],
+      cues: [[0.12, (p) => { p.push(190); Sound.swing(0); }], [0.25, (p) => { const a = p.ahead(38); Sound.slam(); Sound.rock(); fissures(a, 46, 6, 0.8, (t) => t * 500, (t) => 1.1 - t * 1.6, { start: 4 }); FX.play('granite_crash', a.x, a.y + 1, { layer: layerAt(p.look) }); FX.light(a.x, a.y, 130, '#ff8a2a', 0.25, 0.45); strike(p, { at: { ...a, z: p.z }, r: 46, dir: p.look, mult: 2, kb: 160, launch: 120, stop: 0.12, shake: 7, big: true, gain: 6 }); }]],
     },
     // 공중에서 몸째로 떨어져 내린다
     airAtk: {
       dur: 0.9, chain: 0.9, free: 0.9, seq: [[0, 0.14, 'skill1', 3, 3], [0.14, 0.9, 'skill1', 4, 4]],
       cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); p.slammed = false; Sound.swing(0); }], [0.14, (p) => { p.vz = -460; Sound.swing(1); }]],
-      each(p, dt) { if (p.t < 0.14 || p.slammed || p.z + p.vz * dt * 2 > 4 || Arena.edge(p.x, p.y) < 0) return; p.slammed = true; Sound.slam(); Sound.rock(); p.jolt(5); FX.ring(p.x, p.y, 58, '#c4c2cc', { dur: 0.3, w: 7 }); FX.debris(p.x, p.y, STONES, 10); fissures({ x: p.x, y: p.y }, 50, 7, 0.7, (t) => t * 500, (t) => 1 - t * 1.7, { start: 8 }); strike(p, { at: { x: p.x, y: p.y, z: 0 }, r: 52, mult: 1.4, kb: 170, launch: 110, stop: 0.08, shake: 5 }); },
+      each(p, dt) { if (p.t < 0.14 || p.slammed || p.z + p.vz * dt * 2 > 4 || Arena.edge(p.x, p.y) < 0) return; p.slammed = true; Sound.slam(); Sound.rock(); p.jolt(5); FX.ring(p.x, p.y, 58, '#c4c2cc', { dur: 0.3, w: 7 }); FX.debris(p.x, p.y, STONES, 10); fissures({ x: p.x, y: p.y }, 50, 7, 0.7, (t) => t * 500, (t) => 1 - t * 1.7, { start: 8 }); strike(p, { at: { x: p.x, y: p.y, z: 0 }, r: 52, mult: 1.4, kb: 120, launch: 95, stop: 0.08, shake: 5 }); },
     },
     dodge: RUSH,
 
@@ -222,13 +215,8 @@ castKit({
       cues: [[0, (p) => { Sound.growl(); FX.light(p.x, p.y, 110, '#ff8a2a', 0.3, 0.3); }], [0.06, clampWalls]],
     },
     skill3: {
-      hard: true, dur: 0.66, chain: 0.5, free: 0.54, seq: [[0, 0.08, 'skill2', 4, 4], [0.08, 0.34, 'skill3', 1, 1], [0.34, 0.66, 'skill3', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.07, -5, 0, 2, -4], [0.15, 11, 4, 0, 12], [0.32, 8, 4, 0, 9], [0.66, 0, 0, 0, 0]],
-      cues: [[0, (p) => { Sound.growl(); p.push(150); }], [TOSS.at, grab]],
-    },
-    // 들어 올려 던진다
-    toss: {
-      hard: true, dur: 1.04, chain: 0.78, free: 0.82, seq: [[0, 0.08, 'skill3', 1, 1], [0.08, 0.16, 'skill3', 2, 2], [0.16, 0.54, 'skill3', 3, 3], [0.54, 0.66, 'skill3', 4, 4], [0.66, 0.84, 'skill3', 5, 5], [0.84, 1.04, 'skill3', 6, 7]], sway: [[0, 6, 7, 0, 4], [0.18, -3, 0, 4, -2], [0.48, -8, 0, 2, -5], [0.57, 11, 4, 0, 11], [0.78, 8, 3, 0, 8], [1.04, 0, 0, 0, 0]],
-      each(p) { if (p.t > 0.5) return; if (p.human) p.turnTo(p.ctl.facing); else if (Arena.edge(p.x, p.y) < 230) { const v = Arena.inward(p.x, p.y); p.turnTo({ x: -v.x, y: -v.y }); } }, cues: [], // 봇은 가까운 벼랑 쪽으로 던진다
+      hard: true, dur: 0.6, chain: 0.42, free: 0.46, seq: [[0, 0.12, 'ult', 1, 2], [0.12, 0.2, 'ult', 3, 3], [0.2, 0.28, 'ult', 4, 4], [0.28, 0.44, 'ult', 5, 5], [0.44, 0.6, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.16, -3, 0, 4, -2], [0.24, 5, 6, 0, 4], [0.42, 4, 4, 0, 3], [0.6, 0, 0, 0, 0]],
+      cues: [[0, (p) => { Sound.growl(); FX.light(p.x, p.y, 110, '#ff8a2a', 0.3, 0.3); }], [0.22, (p) => { Sound.slam(); plate(p); }]],
     },
 
     /* 궁극기 대지 붕괴: 네 번 내려칠 때마다 금이 멀리 퍼지고, 마지막에 모두 솟구친다 */

@@ -78,7 +78,7 @@ function strike(p, spec) {
     if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(p); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const tip = spec.far && along > spec.far[0], ice = f.state === 'frozen' ? f.deep : 0; // 얼어 있는 상대를 치면 얼음이 깨지며 더 아프다
-    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.kit.power || 1) * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * rand(0.9, 1.1));
+    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.kit.power || 1) * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * (f.plate > World.time ? PLATE.soft : 1) * rand(0.9, 1.1)); // plate: 바위 갑옷을 두르고 있는 동안
     const push = spec.r && !spec.dir && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
     if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) { if (f.warded === World.time) hits.blocked = true; continue; } // pull: 앞까지 끌어온다
     hits.push(f); p.kit.onHit?.(f, spec, p, tip, dmg);
@@ -192,7 +192,7 @@ class Hero extends Actor {
       this.turnTo(ctl.aim(this, false)); this.vx = this.vy = 0; this.start(s); this.step = 0;
       return;
     }
-    if ((!a || this.t >= a.chain) && this.tired <= 0 && (ctl.take('attack', 0.3) || ctl.held('attack'))) {
+    if ((!a || (this.t >= a.chain && !a.calm)) && this.tired <= 0 && (ctl.take('attack', 0.3) || ctl.held('attack'))) {
       this.turnTo(ctl.aim(this, true));
       this.step = (isAtk || this.stepT > 0) && this.step < 4 ? this.step + 1 : 1;
       this.start('atk' + this.step);

@@ -113,18 +113,31 @@ const FX = {
     drawPart(g, c, 0, 0);
     g.restore();
   },
-  // 화면이 칼에 잘린 것처럼 두 조각으로 어긋난다. split: { x, y, a 화면에서 지나는 점과 각도, t, dur, by 벌어지는 도트 수 }
+  // 화면이 유리처럼 깨져 조각마다 어긋난다. split: { x, y 깨지는 가운데, lines 금이 지나는 점과 각도 { x, y, a } 들, t, dur, by 벌어지는 도트 수 }
+  shards(q) {
+    let list = [[[0, 0], [View.w, 0], [View.w, View.h], [0, View.h]]];
+    for (const l of q.lines) { // 금마다 조각을 둘로 가른다
+      const nx = -Math.sin(l.a), ny = Math.cos(l.a), side = ([x, y]) => (x - l.x) * nx + (y - l.y) * ny, next = [];
+      for (const poly of list) for (const s of [-1, 1]) {
+        const out = []; poly.forEach((p, i) => { const r = poly[(i + 1) % poly.length], d = side(p) * s, e = side(r) * s; if (d >= 0) out.push(p); if ((d > 0 && e < 0) || (d < 0 && e > 0)) { const k = d / (d - e); out.push([lerp(p[0], r[0], k), lerp(p[1], r[1], k)]); } });
+        if (out.length > 2) next.push(out);
+      }
+      list = next;
+    }
+    return list.map((poly) => { const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length, d = Math.hypot(cx - q.x, cy - q.y) || 1, k = fuzz(0.55, 1.3); return { poly, cx, cy, dx: ((cx - q.x) / d) * k, dy: ((cy - q.y) / d) * k, turn: fuzz(-0.05, 0.05) }; });
+  },
   drawSplit(g, scene) {
     const q = this.split; if (!q) return;
-    const { canvas, scale } = View, [c, k] = makeCanvas(canvas.width, canvas.height), v = q.t / q.dur, open = q.by * (v < 0.75 ? easeOut(v / 0.75) : 1 - ((v - 0.75) / 0.25) ** 2), ux = Math.cos(q.a), uy = Math.sin(q.a), R = 4000;
-    k.drawImage(scene, 0, 0, c.width, c.height); k.drawImage(canvas, 0, 0);
-    g.save(); g.fillStyle = COLOR.ink; g.fillRect(0, 0, View.w, View.h);
-    for (const s of [-1, 1]) {
-      g.save(); g.beginPath(); g.moveTo(q.x - ux * R, q.y - uy * R); g.lineTo(q.x + ux * R, q.y + uy * R); g.lineTo(q.x + ux * R - uy * R * s, q.y + uy * R + ux * R * s); g.lineTo(q.x - ux * R - uy * R * s, q.y - uy * R + ux * R * s); g.closePath(); g.clip();
-      g.drawImage(c, snap(ux * open * s), snap(uy * open * s), c.width / scale, c.height / scale); g.restore();
+    const { canvas, scale } = View, v = q.t / q.dur, open = v < 0.72 ? easeOut(v / 0.72) : 1 - ((v - 0.72) / 0.28) ** 2; q.parts ||= this.shards(q);
+    if (this.copy?.[0].width !== canvas.width || this.copy[0].height !== canvas.height) this.copy = makeCanvas(canvas.width, canvas.height);
+    const [c, k] = this.copy; k.drawImage(scene, 0, 0, c.width, c.height); k.drawImage(canvas, 0, 0);
+    g.save(); g.fillStyle = '#1c0408'; g.fillRect(0, 0, View.w, View.h); g.lineJoin = 'round';
+    for (const s of q.parts) {
+      g.save(); g.translate(s.cx + s.dx * open * q.by, s.cy + s.dy * open * q.by); g.rotate(s.turn * open); g.translate(-s.cx, -s.cy);
+      g.beginPath(); s.poly.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.save(); g.clip(); g.drawImage(c, 0, 0, c.width / scale, c.height / scale); g.restore();
+      g.globalAlpha = Math.min(1, open * 1.6); g.strokeStyle = '#ff3c3c'; g.lineWidth = 2.4; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.stroke(); g.restore();
     }
     g.restore();
-    dotLine(g, q.x - ux * 900, q.y - uy * 900, q.x + ux * 900, q.y + uy * 900, '#ff3c3c', 3); dotLine(g, q.x - ux * 900, q.y - uy * 900, q.x + ux * 900, q.y + uy * 900, '#ffffff', 1);
   },
   drawGhosts(g) { for (const s of this.ghosts) { const p = Cam.project(s.x, s.y, s.z); drawFrame(g, s.kit, s.tone, s.pose, p.x, p.y, s.dir, { alpha: 0.55 * (1 - s.t / s.life), bend: s.bend }); } },
   drawParts(g) {
