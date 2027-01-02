@@ -60,7 +60,7 @@ const FX = {
   debris(x, y, colors, n) {
     for (let i = 0; i < n; i++) this.parts.push({ x: x + fuzz(-8, 8), y: y + fuzz(-5, 5), z: fuzz(8, 44), vx: fuzz(-90, 90), vy: fuzz(-60, 60), vz: fuzz(40, 190), g: 520, life: fuzz(0.6, 1.2), t: 0, color: some(colors), size: some([1, 2, 2, 3]), bounce: true });
   },
-  ghost(a, tone, pose, life = 0.26, shift = 0) { const v = Cam.toWorld(shift, 0); this.ghosts.push({ x: a.x + v.x, y: a.y + v.y, z: a.z, dir: a.dir * (a.turn || 1), kit: a.kit, tone, pose, bend: a.bend, life, t: 0 }); },
+  ghost(a, tone, pose, life = 0.26, shift = 0) { const v = Cam.toWorld(shift, 0); this.ghosts.push({ x: a.x + v.x, y: a.y + v.y, z: a.z, dir: a.dir * (a.turn || 1), kit: a.kit, tone, pose, bend: a.bend, roll: a.act?.tumble?.(a) || 0, life, t: 0 }); },
   text(str, x, y, up, color, scale = 1, life = 0.75) { this.texts.push({ str: String(str), x, y, up, color, scale, life, t: 0, off: fuzz(-7, 7), vx: fuzz(-12, 12) }); },
   darken(t) { this.darkT = t; },
   // 게임에서 직접 그리는 이펙트(칼금, 사슬, 광선). fn(g, 지난 시간, 0~1 진행). fn 이 false 를 돌려주면 거기서 끝난다. layer 는 sprite 와 같다
@@ -139,7 +139,7 @@ const FX = {
     }
     g.restore();
   },
-  drawGhosts(g) { for (const s of this.ghosts) { const p = Cam.project(s.x, s.y, s.z); drawFrame(g, s.kit, s.tone, s.pose, p.x, p.y, s.dir, { alpha: 0.55 * (1 - s.t / s.life), bend: s.bend }); } },
+  drawGhosts(g) { for (const s of this.ghosts) { const p = Cam.project(s.x, s.y, s.z); drawFrame(g, s.kit, s.tone, s.pose, p.x, p.y, s.dir, { alpha: 0.55 * (1 - s.t / s.life), bend: s.bend, roll: s.roll }); } },
   drawParts(g) {
     for (const p of this.parts) {
       const up = p.base ?? 0; if (p.leaf) { const c = Cam.raw(p.x, p.y, p.z + up), l = Art.leaves[p.leaf]; if (p.life - p.t > 0.12 || ((p.t * 40) | 0) & 1) drawPart(g, l[((p.t * 11 + p.x) | 0) & 7], Math.round(c.x), Math.round(c.y)); continue; } // 나부끼는 꽃잎

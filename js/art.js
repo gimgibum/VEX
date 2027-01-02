@@ -162,11 +162,12 @@ async function loadArt() {
 
 // 캐릭터 한 프레임. (x, y)는 화면에서 발이 닿는 도트 자리. 프레임 위치는 js/sprites.js 와 js/cast.js 에 있다.
 // bend: 몸을 도트 단위로 기울이고 낮춘다. lean 머리가 옆으로 가는 도트 수, drop 윗몸이 내려앉는 도트 수, x 와 up 은 몸 전체를 옮길 거리
-function drawFrame(g, kit, tone, pose, x, y, dir, { alpha = 1, bend = null } = {}) {
+function drawFrame(g, kit, tone, pose, x, y, dir, { alpha = 1, bend = null, roll = 0 } = {}) {
   const [sx, sy, sw, sh, ax, ay] = kit.sprites[pose], img = kit.tone(tone);
   g.save();
   g.globalAlpha = alpha;
   g.translate(snap(x + (bend ? bend.x : 0)), snap(y - (bend ? bend.up : 0)));
+  if (roll) { g.translate(0, -24); g.rotate((roll * Math.PI) / 2); g.translate(0, 24); } // roll: 몸 가운데를 축으로 화면에서 90도씩 돌린 횟수(구르기)
   if (dir < 0 && !kit.sided) g.scale(-1, 1); // sided: 왼쪽을 보는 그림이 따로 있다
   if (!bend || (!bend.lean && !bend.drop)) g.drawImage(img, sx, sy, sw, sh, -ax, -ay, sw, sh);
   else {

@@ -198,11 +198,15 @@ castKit({
       dur: 0.8, chain: 0.62, free: 0.64, seq: [[0, 0.16, 'skill1', 1, 2], [0.16, 0.25, 'skill1', 3, 3], [0.25, 0.36, 'skill1', 4, 4], [0.36, 0.58, 'skill1', 5, 5], [0.58, 0.8, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.2, -5, 0, 5, -2], [0.26, 9, 6, 0, 7], [0.5, 7, 5, 0, 6], [0.8, 0, 0, 0, 0]],
       cues: [[0.12, (p) => { p.push(190); Sound.swing(0); }], [0.25, (p) => { const a = p.ahead(38); Sound.slam(); Sound.rock(); fissures(a, 46, 6, 0.8, (t) => t * 500, (t) => 1.1 - t * 1.6, { start: 4 }); FX.play('granite_crash', a.x, a.y + 1, { layer: layerAt(p.look) }); FX.light(a.x, a.y, 130, '#ff8a2a', 0.25, 0.45); strike(p, { at: { ...a, z: p.z }, r: 46, dir: p.look, mult: 2, kb: 160, launch: 120, stop: 0.12, shake: 7, big: true, gain: 6 }); }]],
     },
-    // 공중에서 몸째로 떨어져 내린다
+    // 공중에서 몸째로 떨어져 내린다. 발밑이 낭떠러지면 바닥이 나올 때까지 그대로 날아간다
     airAtk: {
-      dur: 0.9, chain: 0.9, free: 0.9, seq: [[0, 0.14, 'skill1', 3, 3], [0.14, 0.9, 'skill1', 4, 4]],
-      cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); p.slammed = false; Sound.swing(0); }], [0.14, (p) => { p.vz = -460; Sound.swing(1); }]],
-      each(p, dt) { if (p.t < 0.14 || p.slammed || p.z + p.vz * dt * 2 > 4 || Arena.edge(p.x, p.y) < 0) return; p.slammed = true; Sound.slam(); Sound.rock(); p.jolt(5); FX.ring(p.x, p.y, 58, '#c4c2cc', { dur: 0.3, w: 7 }); FX.debris(p.x, p.y, STONES, 10); fissures({ x: p.x, y: p.y }, 50, 7, 0.7, (t) => t * 500, (t) => 1 - t * 1.7, { start: 8 }); strike(p, { at: { x: p.x, y: p.y, z: 0 }, r: 52, mult: 1.4, kb: 120, launch: 95, stop: 0.08, shake: 5 }); },
+      dur: 1.2, chain: 1.2, free: 1.2, land: 'crash', seq: [[0, 0.1, 'skill1', 2, 2], [0.1, 1.2, 'skill1', 3, 3]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); p.dives = false; Sound.swing(0); }]],
+      each(p) { if (p.t < 0.14 || p.dives || Arena.edge(p.x, p.y) < 4) return; p.dives = true; p.vz = Math.min(p.vz, -460); Sound.swing(1); },
+    },
+    // 내려서는 순간 바닥을 친다. 몸을 일으킬 때까지 다음 동작을 못 한다
+    crash: {
+      dur: 0.56, chain: 0.44, free: 0.46, seq: [[0, 0.07, 'skill1', 4, 4], [0.07, 0.32, 'skill1', 5, 5], [0.32, 0.56, 'skill1', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.05, 0, 9, 0, 0], [0.14, 0, 4, 0, 0], [0.22, 0, 6, 0, 0], [0.56, 0, 0, 0, 0]],
+      cues: [[0, (p) => { Sound.slam(); Sound.rock(); p.jolt(5); FX.ring(p.x, p.y, 58, '#c4c2cc', { dur: 0.3, w: 7 }); FX.dust(p.x, p.y, 4); FX.debris(p.x, p.y, STONES, 10); fissures({ x: p.x, y: p.y }, 50, 7, 0.7, (t) => t * 500, (t) => 1 - t * 1.7, { start: 8 }); strike(p, { at: { x: p.x, y: p.y, z: 0 }, r: 52, mult: 1.4, kb: 120, launch: 95, stop: 0.08, shake: 5 }); }]],
     },
     dodge: RUSH,
 

@@ -280,9 +280,9 @@ class Hero extends Actor {
   fly(dt) {
     const hang = this.name === 'dodge' && this.t < 0.2; if (!hang) this.vz -= 900 * Arena.pull * dt; this.z += this.vz * (hang ? 0.3 : 1) * dt; // 공중에서 회피하는 동안은 떨어지지 않는다
     if (this.z > 0) return;
-    this.air = false; if (this.name === 'airAtk') this.stopAct();
+    this.air = false; const land = this.act?.land; if (this.name === 'airAtk') { this.padT = World.time + 0.6; this.stopAct(); } // 공격하며 내려온 발판은 잠시 튀기지 않는다. 바로 튀면 공중 공격을 끝없이 이어 칠 수 있다
     if (Arena.edge(this.x, this.y) < -3) { this.fallOff(); return; }
-    this.z = this.vz = 0;
+    this.z = this.vz = 0; if (land) this.start(land); // land: 공중 공격으로 내려서는 순간 이어지는 기술
     FX.play('land', this.x, this.y, { layer: 'under' }); Sound.land();
   }
 
@@ -443,7 +443,7 @@ class Hero extends Actor {
     if (this.state === 'gone' || this.state === 'out' || (this.state === 'drop' && this.st < 0.25)) return;
     if (this.state === 'free' && this.safe > 0 && !this.act && !(this.calm > World.time) && ((World.time * 24) | 0) & 1) return;
     const p = Cam.project(this.x, this.y, this.z), blink = this.tell && ((this.tell.t * 16) | 0) & 1;
-    drawFrame(g, this.kit, this.white > 0 ? 'flash' : blink ? '#ff2a48' : this.tone, this.pose, p.x, p.y, this.dir * this.turn, { bend: this.bend, alpha: this.z < -260 ? clamp(1 - (-this.z - 260) / 240, 0, 1) : 1 });
+    drawFrame(g, this.kit, this.white > 0 ? 'flash' : blink ? '#ff2a48' : this.tone, this.pose, p.x, p.y, this.dir * this.turn, { bend: this.bend, roll: this.act?.tumble?.(this) || 0, alpha: this.z < -260 ? clamp(1 - (-this.z - 260) / 240, 0, 1) : 1 });
     if (this.state === 'frozen') iceBlock(g, this, p);
   }
 }

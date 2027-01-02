@@ -98,7 +98,7 @@ const Arena = {
   /* ---- 맵이 스스로 하는 일 ---- */
   tick(dt) {
     for (const p of this.map.pads || []) for (const h of World.heroes) {
-      if (h.z > 2 || h.dead || (h.padT || 0) > World.time || !['free', 'hurt', 'tumble', 'down'].includes(h.state) || Math.hypot(h.x - p.x, h.y - p.y) > p.r) continue;
+      if (h.z > 2 || h.dead || h.name === 'airAtk' || (h.padT || 0) > World.time || !['free', 'hurt', 'tumble', 'down'].includes(h.state) || Math.hypot(h.x - p.x, h.y - p.y) > p.r) continue;
       const free = h.state === 'free'; h.padT = World.time + (free ? 0.25 : 5); h.vz = free ? p.vz : p.vz * 0.7; h.z = 1; if (!free) { const a = rand(TAU); h.vx += Math.cos(a) * 110; h.vy += Math.sin(a) * 110; } // 쓰러진 채로 계속 튀지 않게 옆으로 밀어낸다
       Sound.near = h.mine ? 1 : 0.5; Sound.jump(); Sound.just(); FX.ring(p.x, p.y, p.r * 2.2, p.color, { dur: 0.35, w: 4 }); FX.light(p.x, p.y, 120, p.color, 0.4, 0.5); Sound.near = 1;
       if (h.state === 'free') { h.stopAct(); h.tell = null; h.air = true; h.airUsed = false; } else h.to('tumble');

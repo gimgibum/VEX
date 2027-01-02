@@ -55,7 +55,7 @@ function flurry(p, n) {
 }
 
 /* 차원참: 모두가 멈춘 사이 넓은 둘레에 칼금이 쌓이고, 칼을 넣는 순간 그 금을 따라 화면이 깨진다 */
-const RIFT = { ahead: 112, r: 130, from: 0.52, to: 1.5 };
+const RIFT = { ahead: 104, r: 108, from: 0.52, to: 1.5 };
 function tear(p, at) {
   const c0 = Cam.project(at.x, at.y, 20), M = 60, [sheet, pen] = makeCanvas(Math.ceil(View.w) + M * 2, Math.ceil(View.h) + M * 2), cuts = [], base = fuzz(TAU);
   const big = Array.from({ length: 6 }, (_, i) => { const a = base + (i * 5 * TAU) / 12 + fuzz(-0.16, 0.16), off = fuzz(-62, 62); return { x: c0.x - Math.sin(a) * off, y: c0.y + Math.cos(a) * off * 0.8, a, len: 1700, w: 7, t: 0.05 + i * 0.115 }; });
@@ -88,7 +88,7 @@ castKit({
     skill1: ['12 + 33', '튕겨 내기 12', '칼바람 22', '이어 베기 33'],
     skill2: ['18 ~ 44', '기다린 만큼', '칼금 +1 (끝까지 기다리면 +2)'],
     skill3: ['39 ~ 64', '베기 3.3 × 8', '십자 베기 13', '칼금 하나마다 +5 (다섯 개까지)'],
-    ult: ['84 ~ 114', '칼금 베기 4 × 9', '공간 깨기 48', '칼금 하나마다 +6'],
+    ult: ['55 ~ 75', '칼금 베기 2.6 × 9', '공간 깨기 32', '칼금 하나마다 +4'],
   },
   skills: { skill1: { mp: 10, cd: 6 }, skill2: { mp: 20, cd: 7 }, skill3: { mp: 25, cd: 10 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 72, w: 20 }, skill2: { x0: 0, x1: 128, w: 56 }, skill3: { x0: 0, x1: 88, w: 32 }, ult: { at: RIFT.ahead, r: RIFT.r } },
@@ -115,7 +115,7 @@ castKit({
       }]],
     },
     // 공중에서 아래로 내리긋는다
-    airAtk: { dur: 0.5, chain: 0.5, free: 0.5, seq: [[0, 0.12, 'skill2', 1, 2], [0.12, 0.5, 'skill2', 3, 5]], sway: [[0, 0, 0, 0, 0], [0.1, -8, 0, 4, -3], [0.15, 11, 3, 0, 7], [0.5, 6, 2, 0, 4]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 110); Sound.swing(2); }], [0.13, (p) => { p.vz = -230; slit(p, 74, 96, { up: 18 }); strike(p, { x0: -14, x1: 66, w: 22, mult: 1.6, kb: 120, launch: 90, cut: 1, stop: 0.07, shake: 4 }); }]] },
+    airAtk: { dur: 0.5, chain: 0.5, free: 0.5, seq: [[0, 0.12, 'skill2', 1, 2], [0.12, 0.5, 'skill2', 3, 5]], sway: [[0, 0, 0, 0, 0], [0.1, -8, 0, 4, -3], [0.15, 11, 3, 0, 7], [0.5, 6, 2, 0, 4]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 110); Sound.swing(2); }], [0.13, (p) => { if (Arena.edge(p.x, p.y) > 4) p.vz = -230; slit(p, 74, 96, { up: 18 }); strike(p, { x0: -14, x1: 66, w: 22, mult: 1.6, kb: 120, launch: 90, cut: 1, stop: 0.07, shake: 4 }); }]] },
     dodge: SLIP,
 
     // 튕겨내기: 칼을 세우고 기다린다. 그동안 맞으면 clash 로 이어지고, 한 번 더 누르면 riposte
@@ -193,13 +193,13 @@ castKit({
       }],
       ...Array.from({ length: 9 }, (_, i) => [0.6 + i * 0.08, (p) => {
         const a = (i * 2.4) + 1, r = RIFT.r * (0.25 + 0.7 * ((i * 0.37) % 1)), x = p.rift.x + Math.cos(a) * r, y = p.rift.y + Math.sin(a) * r; p.flits.push({ x, y, t: p.t - RIFT.from, dir: i & 1 ? 1 : -1, pose: p.pose }); Sound.swing(i % 4); if (i % 3 === 0) Sound.flash();
-        const foes = p.caught.filter((f) => f.exposed); if (foes.length) strike(p, { only: foes, mult: 0.4, kb: 0, stun: 0.9, soft: true, stop: 0, shake: 2, gain: 0 });
+        const foes = p.caught.filter((f) => f.exposed); if (foes.length) strike(p, { only: foes, mult: 0.26, kb: 0, stun: 0.9, soft: true, stop: 0, shake: 2, gain: 0 });
       }]),
       [1.44, () => edgeAlong(2600, 900, 0.5)],
       [RIFT.to, (p) => {
         const at = p.rift, v = { ...p.look }; World.still = null; FX.split = p.shatter(); p.shatter = null; FX.flash = 0.6; Sound.slam(); Sound.crumble(); Sound.crackle(); Sound.flash(); p.jolt(13); FX.light(at.x, at.y, RIFT.r * 1.8, '#fff2ea', 0.4, 0.8);
         for (let i = 0; i < 70; i++) { const a = fuzz(TAU), r = RIFT.r * Math.sqrt(fuzz()), q = fuzz(30, 190); FX.parts.push({ x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r, z: fuzz(6, 70), vx: Math.cos(a) * q, vy: Math.sin(a) * q, vz: fuzz(10, 210), g: 420, life: fuzz(0.5, 1.1), t: 0, color: some(['#ffffff', '#fff2ea', '#ffa088', '#ff3c3c', '#bc1624']), size: some([1, 2, 2, 3]) }); } // 깨진 공간의 조각
-        for (const f of p.caught) { if (!f.exposed) continue; const n = gashed(f); delete f.tags.cut; strike(p, { only: [f], dir: v, mult: 4.8 + n * 0.6, kb: 205, launch: 200, stop: 0.16, shake: 13, big: true, gain: 0 }); FX.play('zero_shard', f.x, f.y, { dur: 0.7 }); }
+        for (const f of p.caught) { if (!f.exposed) continue; const n = gashed(f); delete f.tags.cut; strike(p, { only: [f], dir: v, mult: 3.2 + n * 0.4, kb: 150, launch: 140, stop: 0.16, shake: 13, big: true, gain: 0 }); FX.play('zero_shard', f.x, f.y, { dur: 0.7 }); }
         p.caught = null;
       }]],
     },
