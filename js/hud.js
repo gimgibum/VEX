@@ -67,12 +67,12 @@ const Hud = {
   },
 
   // 비스듬히 자른 창 안의 얼굴
-  portrait(g, h, x, y, w, ht, cut, edge) {
+  portrait(g, h, x, y, w, ht, cut, edge, up = 0) { // up: 낮은 창에서는 눈이 보이도록 그만큼 올린다
     const [pose, cx, cy] = h.kit.face;
     this.plate(g, x - 1, y - 1, w + 2, ht + 2, cut, COLOR.ink);
     this.plate(g, x, y, w, ht, cut, '#33222e');
     g.save(); g.beginPath(); g.moveTo(x + cut, y); g.lineTo(x + w, y); g.lineTo(x + w - cut, y + ht); g.lineTo(x, y + ht); g.clip();
-    drawFrame(g, h.kit, h.tone, pose, x + w / 2 - cx, y + ht / 2 + cy, 1, { alpha: h.state === 'out' ? 0.3 : 1 });
+    drawFrame(g, h.kit, h.tone, pose, x + w / 2 - cx, y + ht / 2 + cy - up, 1, { alpha: h.state === 'out' ? 0.3 : 1 });
     g.restore();
     g.fillStyle = edge; g.fillRect(x + cut, y, w - cut, 1); g.fillRect(x, y + ht - 1, w - cut, 1);
     for (let j = 0; j < ht; j++) g.fillRect(x + this.slant(j, ht, cut), y + j, 1, 1);
@@ -91,7 +91,13 @@ const Hud = {
     if (!World.training) this.pips(g, x + 40, y + 30, p, COLOR.gold);
   },
   foes(g, vw) {
-    World.heroes.filter((h) => h !== World.player).forEach((h, i) => {
+    const foes = World.heroes.filter((h) => h !== World.player), many = foes.length > 3; this.under = 8 + foes.length * (many ? 17 : 25); // under: 목록이 끝나는 높이
+    if (many) foes.forEach((h, i) => { // 많으면 얇은 줄로
+      const x = vw - 106, y = 7 + i * 17, c = SLOTS[h.slot], out = h.state === 'out', name = out ? STEEL : c; this.portrait(g, h, x, y, 22, 13, 4, c, 2);
+      if (World.online) this.name(g, h.who, x + 26, y + 6, name, 0, 34, 7); else drawText(g, 'C' + h.slot, x + 25, y - 1, name);
+      this.bar(g, x + 23, y + 9, 74, 3, h.hp / h.max, [c, c, c], h.lag); this.pips(g, vw - 9 - (h.kit.lives || World.lives) * 8, y + 1, h, COLOR.gold);
+    });
+    else foes.forEach((h, i) => {
       const x = vw - 112, y = 8 + i * 25, c = SLOTS[h.slot];
       this.portrait(g, h, x, y, 28, 20, 7, c);
       if (World.online) this.name(g, h.who, x + 32, y + 7, h.state === 'out' ? STEEL : c, 0, 72); else drawText(g, 'C' + h.slot, x + 31, y, h.state === 'out' ? STEEL : c);
@@ -103,7 +109,7 @@ const Hud = {
   combo(g, vw, vh) {
     if (World.combo < 2 || World.comboT <= 0) return;
     const side = document.body.classList.contains('touch') && vw > vh; // 가로로 든 휴대폰에서는 버튼을 피해 안쪽에 쓴다
-    const x = side ? Math.round(vw * 0.64) : vw - 14, y = Math.round(vh * (side ? 0.2 : 0.38)), pop = World.comboT > 1.72 ? 1 : 0;
+    const x = side ? Math.round(vw * 0.64) : vw - 14, y = Math.max(Math.round(vh * (side ? 0.2 : 0.38)), side ? 0 : this.under + 12), pop = World.comboT > 1.72 ? 1 : 0;
     drawText(g, World.combo, x, y - (pop ? 4 : 0), World.combo >= 20 ? COLOR.ember : COLOR.white, { scale: 3 + pop, align: 1 });
     // 이어 칠 수 있는 시간이 줄어드는 칼자국
     const n = Math.round(72 * clamp(World.comboT / 1.8, 0, 1));

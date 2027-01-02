@@ -14,7 +14,7 @@ MAPS.push((() => {
   return {
     id: 'metro', name: '지하철역', about: '선로 위에 있으면 지나가는 열차에 치여 날아갑니다. 경고등이 켜지면 승강장으로 올라가세요. 양 끝과 앞쪽은 낭떠러지입니다.',
     floors: [{ pts: rectOf(span(-X, X, TOP, END)), skirt: -420 }], blocks: [back, front, ...steps, { x: 0, y: TOP - 2, hw: X, hd: 6, h: 190, mask: false }, ...pillars, ...seats, ...vends, ...bins, ...boxes, car],
-    spawns: [[-120, -84], [120, -84], [-90, 92], [150, 84]], center: [-120, 92], near: [0.88, 0.6], brink: 26, chips: ['#e8ecf2', '#a8b0bc', '#6c7482'], plain: ['#2a2e38', '#8a92a0', '#f0c83c'],
+    spawns: [[-120, -84], [120, -84], [-90, 92], [150, 84], [-270, -100], [270, -100], [-250, 96], [270, 96]], center: [-120, 92], near: [0.88, 0.6], brink: 26, chips: ['#e8ecf2', '#a8b0bc', '#6c7482'], plain: ['#2a2e38', '#8a92a0', '#f0c83c'],
     look: { edge: 0.75, top: [0.72, 0.75, 0.82], side: [0.5, 0.53, 0.62], deep: [0.02, 0.03, 0.06], depth: 210, sky: [0.03, 0.04, 0.08], haze: [0.03, 0.04, 0.08], far: [330, 760, 1, 0.3], sun: [0.1, 0.4, 0.9], sunlight: [0.1, 0.1, 0.12] },
     lights: [lit(-220, -70), lit(0, -80), lit(220, -70), lit(-120, 92), lit(130, 92), { x: 6, y: -118, z: 60, r: 80, color: '#58d8ff', k: 0.8, seed: 2, still: true }], air: { kind: 'glint', colors: ['#c8d4e4', '#8fa0b8'] },
     begin() { car.x = 99999; car.hw = 0; return { wait: 9, t: -1, dir: 1, bombs: [] }; },

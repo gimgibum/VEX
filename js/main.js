@@ -27,14 +27,14 @@ const Game = {
     this.intro = training ? 1 : 0; this.end = null; this.ready(World.player);
     if (training) toast('훈련장입니다. ' + (document.body.classList.contains('touch') ? '대련 버튼으로' : Keys.show('spar') + ' 키로') + ' 대련 상대를 부를 수 있습니다');
   },
-  // 한 명씩 차례로 내려선다
-  arrive() { for (const h of World.heroes) { h.to('drop'); h.st = -0.35 - h.slot * 0.18; FX.after(0.35 + h.slot * 0.18, () => { FX.play('drop', h.x, h.y + 1); FX.light(h.x, h.y, 160, SLOTS[h.slot], 0.5, 0.5); }); } },
+  // 한 명씩 차례로 내려선다. 궁극기는 조금 지나야 쓸 수 있다
+  arrive() { for (const h of World.heroes) { h.cd.ult = RULES.lock; h.to('drop'); h.st = -0.35 - h.slot * 0.18; FX.after(0.35 + h.slot * 0.18, () => { FX.play('drop', h.x, h.y + 1); FX.light(h.x, h.y, 160, SLOTS[h.slot], 0.5, 0.5); }); } },
   // 내 캐릭터 p 로 싸움 화면을 연다
   ready(p) {
     Sound.quiet = false; this.cx = this.cy = this.cz = undefined; this.spot = { x: p.x, y: p.y }; this.watch = null;
     prepare(World.heroes); Hud.init(p.kit); this.go('play'); Cutin.ready(p.kit); if (!World.training) toast(Arena.map.name);
   },
-  across: ([a, ...rest]) => [...rest].sort((p, q) => Math.hypot(q[0] - a[0], q[1] - a[1]) - Math.hypot(p[0] - a[0], p[1] - a[1]))[0], // 둘이 싸울 때는 가장 먼 자리에서 마주 본다
+  across: ([a, ...rest]) => rest.slice(0, 3).sort((p, q) => Math.hypot(q[0] - a[0], q[1] - a[1]) - Math.hypot(p[0] - a[0], p[1] - a[1]))[0], // 둘이 싸울 때는 가장 먼 자리에서 마주 본다
   // 카메라가 따라가는 캐릭터. 온라인에서 탈락하면 남은 사람을 지켜본다
   get seen() { const p = World.player; if (!World.online || p.state !== 'out') return p; if (!this.watch || this.watch.state === 'out') this.follow(1); return this.watch || p; },
   follow(n) { const l = World.heroes.filter((h) => h.state !== 'out'); this.watch = l[(l.indexOf(this.watch) + n + l.length) % l.length] || null; },

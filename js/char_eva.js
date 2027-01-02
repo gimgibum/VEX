@@ -118,7 +118,7 @@ function shackle(p, f) {
   bind(f, ABYSS.hold + 0.1, true); Sound.vine(); FX.light(f.x, f.y, 110, '#a274ff', 0.3, 0.5);
   lay(p, { x: f.x, y: f.y, r: 1, follow: f, life: ABYSS.hold, every: 0.45, wait: 0.45, each: () => f.state === 'bound',
     tick: () => { const n = p.sting(f, 0.5, '#a274ff'); if (!p.dead) p.heal(n); FX.sparks(f.x, f.y, 26, { x: 0, y: 1 }, 5, EVA_COLORS, 0.5); },
-    end: () => { Sound.crackle(); Sound.slam(); strike(p, { only: [f], mult: 2.8, kb: 0, stop: 0.07, shake: 5, big: true, gain: 0 }); FX.play('eva_boom', f.x, f.y, { up: 20, dur: 0.45 }); FX.debris(f.x, f.y, ['#c9c0ec', '#8d7fc4', '#57498a', '#a274ff'], 14); f.loose(); } });
+    end: () => { Sound.crackle(); Sound.slam(); strike(p, { only: [f], mult: 3.2, kb: 0, stop: 0.07, shake: 5, big: true, gain: 0 }); FX.play('eva_boom', f.x, f.y, { up: 20, dur: 0.45 }); FX.debris(f.x, f.y, ['#c9c0ec', '#8d7fc4', '#57498a', '#a274ff'], 14); f.loose(); } });
 }
 /* 팽이: 사슬에 감긴 상대가 풀려나며 제자리에서 돌고, 바라보던 쪽으로 미끄러진다. 부딪힌 상대는 날아가고, 힘이 다하면 비틀거리다 쓰러진다 */
 const TOP = { wrap: 0.17, spin: 0.95, again: 0.8, whips: 2, speed: 215 }; // 감겨 있는 시간, 도는 시간, 다시 치면 적어도 더 도는 시간, 다시 칠 수 있는 횟수, 미끄러지는 속력
@@ -148,7 +148,7 @@ function spinTop(p, f) {
     }
   }, () => { // 쓰러진다
     q.over = true; if (q.pool) q.pool.dur = q.pool.t + 0.12; if (p.more?.act === 'whipTop') p.more = null;
-    strike(p, { only: [f], dir: q.v, mult: 0.9, kb: 100, launch: 110, stop: 0.1, shake: 6, big: true, gain: 0 });
+    strike(p, { only: [f], dir: q.v, mult: 1.3, kb: 170, launch: 125, stop: 0.1, shake: 6, big: true, gain: 0 });
     FX.play('eva_boom', f.x, f.y, { up: 6, dur: 0.5 }); FX.play('eva_daze', 0, 1, { follow: f, up: -24, loop: true, dur: 1.5, fade: 0.1 }); Sound.slam();
   });
   if (!ok) return false;
@@ -192,30 +192,30 @@ castKit({
     ult: '바닥에서 사슬이 번져 솟아 넓은 둘레의 상대를 모두 2.8초 동안 묶습니다. 묶인 상대는 움직이지 못하고 체력을 빼앗기지만, 맞아도 밀려나지는 않습니다.',
   },
   hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다
-    attack: ['7.2 → 7.5 → 11 → 15', '공중 11', '사슬 끝으로 맞히면 ×1.6 안팎'],
-    skill1: ['23', '감을 때 5', '도는 동안 3 × 3', '쓰러질 때 9', '다시 칠 때마다 +6', '부딪힌 상대 10'],
+    attack: ['8.2 → 8.5 → 13 → 17.5', '공중 11', '사슬 끝으로 맞히면 ×1.6 안팎'],
+    skill1: ['27', '감을 때 5', '도는 동안 3 × 3', '쓰러질 때 13', '다시 칠 때마다 +6', '부딪힌 상대 10'],
     skill2: ['38', '걸 때 6', '빨아들이기 4 × 8', '체력 32 회복'],
-    skill3: ['21', '내려찍기 21'],
-    ult: ['68', '솟을 때 10', '조이기 5 × 6', '끝날 때 28', '체력 30 회복'],
+    skill3: ['24', '내려찍기 24'],
+    ult: ['72', '솟을 때 10', '조이기 5 × 6', '끝날 때 32', '체력 30 회복'],
   },
-  skills: { skill1: { mp: 25, cd: 8 }, skill2: { mp: 30, cd: 11 }, skill3: { mp: 20, cd: 7 }, ult: { mp: 50, cd: 17 } },
+  skills: { skill1: { mp: 25, cd: 7 }, skill2: { mp: 30, cd: 10 }, skill3: { mp: 20, cd: 6 }, ult: { mp: 50, cd: 17 } },
   reach: { attack: { x0: 0, x1: 104, w: 16 }, skill1: { x0: 0, x1: 128, w: 16 }, skill2: { r: 120 }, skill3: { at: 150, r: 48 }, ult: { r: 168 } },
   range: 84,
   ai: [['ult', 0, 140, 0.25, 0.6], ['skill1', 0, 118, 0.14, 0.45, 18], ['skill2', 0, 110, 0.1, 0.5], ['skill3', 120, 185, 0.06, 0.5, 30], ['attack', 30, 100, 0.25, 0.48, 18]],
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill1', 'skill2'], demo: { ult: ['ult', 'atk4'] },
   onHit(f, spec, p, tip) { if (tip) { FX.text('TIP', f.x, f.y, 78, '#dcc8ff'); FX.play('eva_boom', f.x, f.y, { up: 20 + Math.max(0, f.z), dur: 0.4 }); } },
   actions: {
-    atk1: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('basic', 0.05, 0.42, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: 1 })], [0.15, (p) => p.hitFront({ mult: 0.72, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
-    atk2: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('skill1', 0.05, 0.42, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: -1 })], [0.15, (p) => p.hitFront({ mult: 0.75, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
+    atk1: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('basic', 0.05, 0.42, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: 1 })], [0.15, (p) => p.hitFront({ mult: 0.82, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
+    atk2: { dur: 0.44, chain: 0.27, free: 0.34, ...beat('skill1', 0.05, 0.42, 'throw', { cut: [3, 3, 4, 5, 6, 7] }), cues: [[0.03, (p) => p.push(90)], [0.04, (p) => lash(p, p.look, 100, { bow: -1 })], [0.15, (p) => p.hitFront({ mult: 0.85, x0: -6, x1: 104, w: 15, kb: 60, far: [66, 1.7] })]] },
     // 사슬을 한 바퀴 돌려 둘레를 쓸어 낸다
     atk3: {
       dur: 0.62, chain: 0.42, free: 0.5, ...beat('skill1', 0.16, 0.62, 'spin', { turns: 1, cut: [2, 2, 3, 5, 6, 7] }),
       cues: [[0.06, (p) => {
         Sound.whip(); const v0 = { ...p.look }, dur = 0.34, N = 20, shape = (t) => { const k = t / dur, pts = [], L = 94 * Math.sin(Math.min(1, k * 1.5) * 1.57) * (k > 0.8 ? 1 - (k - 0.8) * 3 : 1), h = Arena.floor(p.x, p.y) + p.z + 30; for (let i = 0; i <= N; i++) { const s = i / N, v = tilted(v0, -170 + 400 * easeOut(k) - s * 75), from = Math.min(L, 36 + 20 * Math.max(0, -Cam.toView(v).y) * (1 - s)), d = from + s * (L - from); pts.push(Cam.raw(p.x + v.x * d, p.y + v.y * d, h)); } return pts.map((c) => [c.x, c.y]); };
         for (const front of [true, false]) FX.brush(front ? 'over' : 'under', dur, (g, t) => { const pts = shape(t), [x, y] = pts[0], c = Cam.project(p.x, p.y, p.z + 30), arc = []; if (y >= c.y !== front) return; for (let i = 0; i <= 9; i++) { const q = t - (9 - i) * 0.011; if (q > 0.01) { const e = shape(q)[N]; arc.push([e[0], e[1], 1 + i * 0.34]); } } if (arc.length > 1) { dotPath(g, arc, '#8a58f6', 1); dotPath(g, arc.map(([a, b, r]) => [a, b, r * 0.5]), '#ffffff'); } drawGate(g, x, y, pts[3][0] - x, pts[3][1] - y, Math.min(1, t / 0.05 + 0.3, (dur - t) / 0.06), t); drawChain(g, pts, { tip: true }); }); // 균열도 몸 둘레를 함께 돈다
-      }], [0.18, (p) => strike(p, { r: 84, mult: 1.1, kb: 110, stop: 0.06, shake: 3 })]],
+      }], [0.18, (p) => strike(p, { r: 84, mult: 1.3, kb: 110, stop: 0.06, shake: 3 })]],
     },
-    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.17, 0.78, 'heavy', { cut: [2, 3, 5, 5, 6, 7] }), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, size: 1.3 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.5, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
+    atk4: { dur: 0.78, chain: 0.6, free: 0.62, ...beat('skill1', 0.17, 0.78, 'heavy', { cut: [2, 3, 5, 5, 6, 7] }), cues: [[0.12, (p) => p.push(130)], [0.14, (p) => { lash(p, p.look, 126, { bow: 1.5, sweep: 80, dur: 0.42, size: 1.3 }); }], [0.3, (p) => { const at = p.ahead(118); FX.play('eva_boom', at.x, at.y, { layer: layerAt(p.look) }); FX.light(at.x, at.y, 170, '#a274ff', 0.3, 0.5); Sound.slam(); p.hitFront({ mult: 1.75, x0: -6, x1: 130, w: 19, kb: 180, launch: 130, far: [88, 1.6], stop: 0.11, shake: 6, big: true, gain: 6 }); }]] },
     airAtk: { dur: 0.46, chain: 0.46, free: 0.46, ...beat('basic', 0.05, 0.44, 'throw', { cut: [2, 2, 3, 5, 6, 7] }), cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); }], [0.04, (p) => lash(p, p.look, 94)], [0.15, (p) => strike(p, { x0: -10, x1: 98, w: 17, mult: 1.1, kb: 100, launch: 60, far: [62, 1.5], stop: 0.06, shake: 3 })]] },
     dodge: SLIP,
 
@@ -258,7 +258,7 @@ castKit({
         FX.after(0.08, () => FX.play('eva_void', hook.x, hook.y, { z: 104, up: -36, dur: 0.5, fade: 0.1 }));
       }], [0.14, (p) => { Sound.jump(); FX.dust(p.x, p.y, 3); }], [0.61, (p) => {
         p.z = 0; p.swing = null; if (Arena.edge(p.x, p.y) < -3) return; Sound.slam(); p.jolt(6); FX.play('eva_boom', p.x, p.y, { layer: 'under' }); FX.ring(p.x, p.y, 62, '#a274ff'); FX.light(p.x, p.y, 190, '#a274ff', 0.35, 0.5); FX.debris(p.x, p.y, ['#9c8fa3', '#61566d'], 10);
-        strike(p, { r: 50, mult: 2.1, kb: 245, launch: 135, stop: 0.1, shake: 6, big: true, gain: 0 });
+        strike(p, { r: 50, mult: 2.4, kb: 245, launch: 135, stop: 0.1, shake: 6, big: true, gain: 0 });
       }]],
     },
 

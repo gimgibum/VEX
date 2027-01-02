@@ -13,7 +13,7 @@ MAPS.push((() => {
   const burst = (b) => { Arena.blast(b.x, b.y, b.r); FX.ring(b.x, b.y, b.r * 1.25, '#ff5a24', { dur: 0.4, w: 7, core: '#fff0a8' }); FX.light(b.x, b.y, 190, '#ff7a30', 0.5, 0.9); FX.debris(b.x, b.y, [...FIRE, '#3a3038'], 30); FX.shake = Math.max(FX.shake, 4); Sound.slam(); };
   return {
     id: 'lava', name: '화산', about: '바닥에 용암 구멍이 뚫려 있습니다. 가끔 불덩이가 떨어지니, 바닥에 붉은 원이 보이면 피하세요.',
-    floors: [{ pts: rock, skirt: SEA, taper: 0.97 }], holes, blocks: columns, spawns: [[-60, 70], [60, -70], [150, 20], [-170, -10]], center: [0, 6], brink: 42, chips: ['#5a4c54', '#3a3038', '#ff7a30'], plain: ['#8f2a18', '#4a3f48', '#ff7a30'],
+    floors: [{ pts: rock, skirt: SEA, taper: 0.97 }], holes, blocks: columns, spawns: [[-60, 70], [60, -70], [150, 20], [-170, -10], [-84, -138], [72, 146], [40, 36], [-36, -32]], center: [0, 6], brink: 42, chips: ['#5a4c54', '#3a3038', '#ff7a30'], plain: ['#8f2a18', '#4a3f48', '#ff7a30'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, FIRE, 50); FX.light(o.x, o.y, 170, '#ff7a30', 0.6, 0.8); Sound.hiss(500, 3000, 0.34, 0.9, 0.7); } },
     look: { edge: 0.8, top: [0.8, 0.72, 0.78], side: [0.5, 0.36, 0.4], deep: [0.7, 0.16, 0.06], depth: 90, ember: [0.9, 0.3, 0.1], sky: [0.2, 0.05, 0.08], haze: [0.3, 0.07, 0.07], far: [460, 1300, 0.94, 0.4], sun: [0.3, 0.3, 0.9], sunlight: [0.12, 0.08, 0.08], ramp: ['#8f1d18', '#cf3a1a', '#f27a28', '#ffd67a'], flow: [5, 3, -4, 2] },
     lights: [...holes.map((h, i) => ({ ...h, z: 8, r: 130, color: '#ff6a24', k: 1.15, seed: i })), ...[0.3, 1.5, 2.6, 3.9, 5.2].map((a) => ({ x: Math.cos(a) * 232, y: Math.sin(a) * 200, z: 0, r: 150, color: '#ff5a1e', k: 0.9, seed: a }))],

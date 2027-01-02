@@ -16,7 +16,7 @@ MAPS.push((() => {
     id: 'ship', name: '해적선', about: '큰 파도가 오면 갑판이 기울어 모두 낮은 쪽으로 미끄러집니다. 난간이 끊긴 곳을 조심하세요. 선장실 안으로 들어갈 수 있습니다.',
     floors: [{ pts: hull, skirt: SEA, taper: 0.84 }], rooms: [{ x0: X0 - 3, y0: -Y - 3, x1: X1 + 3, y1: Y + 3, cut: 13, top: H + 3 }],
     blocks: [...rails, ...shell.map((b) => ({ ...b, h: H, hc: 260, wall: true, room: 0 })), ...masts, ...crates, ...barrels, ...guns, chest, table],
-    spawns: [[-90, 30], [110, -20], [-20, -50], [60, 34]], center: [30, 46], near: [0.9, 0.6], brink: 34, chips: ['#a9744a', '#7a4f31', '#4d3020'], plain: ['#3a2a30', '#8a5f40', '#e8c060'],
+    spawns: [[-90, 30], [110, -20], [-20, -50], [60, 34], [-226, 16], [240, 0], [-156, -40], [172, 44]], center: [30, 46], near: [0.9, 0.6], brink: 34, chips: ['#a9744a', '#7a4f31', '#4d3020'], plain: ['#3a2a30', '#8a5f40', '#e8c060'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, ['#e8f6ff', '#8fd0e8', '#3f86a8'], 46); Sound.hiss(300, 2200, 0.4, 0.7, 0.6); Sound.splat(); } },
     look: { edge: 0.8, top: [0.58, 0.62, 0.84], side: [0.36, 0.38, 0.58], deep: [0.05, 0.13, 0.24], depth: 190, sky: [0.07, 0.11, 0.25], haze: [0.1, 0.18, 0.34], far: [380, 1250, 1, 0.5], sun: [0.35, -0.3, 0.88], sunlight: [0.2, 0.24, 0.34], ramp: ['#10304e', '#184568', '#2a6a8c', '#9fd8e8'], flow: [-46, 3, -28, -4] },
     lights: lamps.map(([x, y, z], i) => ({ x, y, z, r: i === 5 ? 120 : 148, color: '#ffb45a', k: 1, seed: i })), air: { kind: 'glint', colors: ['#bfe8ff', '#ffd890'] },

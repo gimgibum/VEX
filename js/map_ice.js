@@ -8,7 +8,7 @@ MAPS.push((() => {
   const floes = Array.from({ length: 30 }, (_, i) => { const a = hash(i, 1) * TAU, r = 300 + hash(i, 2) * 520, q = 12 + hash(i, 3) * 52; return { x: Math.cos(a) * r, y: Math.sin(a) * r, q, n: 6 + (i % 3) }; });
   return {
     id: 'ice', name: '빙하', about: '바닥이 미끄러워 멈추고 돌아서는 데 시간이 걸립니다. 양쪽 얼음 단 위로 뛰어오를 수 있습니다.', slip: 0.72,
-    floors: [{ pts: sheet, skirt: SEA, taper: 0.95 }], blocks: steps, spawns: [[-70, 40], [80, 30], [10, -100], [20, 110]], brink: 62, chips: ['#e6f5ff', '#9cc8f0', '#5d9bd8'], plain: ['#5d9bd8', '#cfe8fb', '#3f6fae'],
+    floors: [{ pts: sheet, skirt: SEA, taper: 0.95 }], blocks: steps, spawns: [[-70, 40], [80, 30], [10, -100], [20, 110], [-116, -76], [118, -82], [176, 20], [-152, 12]], brink: 62, chips: ['#e6f5ff', '#9cc8f0', '#5d9bd8'], plain: ['#5d9bd8', '#cfe8fb', '#3f6fae'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, ['#e6f5ff', '#7fb4e8', '#2c57a8', '#ffffff'], 46); Sound.splat(); Sound.hiss(400, 2200, 0.3, 0.5, 0.7); } },
     look: { edge: 0.22, top: [0.86, 0.9, 0.98], side: [0.7, 0.8, 0.96], deep: [0.07, 0.22, 0.5], depth: 420, sky: [0.16, 0.3, 0.72], haze: [0.16, 0.3, 0.72], far: [520, 1700, 0.95, 0], sun: [0.4, 0.5, 0.77], sunlight: [0.2, 0.2, 0.2], ramp: ['#0b1d52', '#10296c', '#1a3c8c', '#4f82cc'], flow: [4, 2, -3, 3] },
     air: { kind: 'snow', colors: ['#ffffff', '#d6ecff'] },

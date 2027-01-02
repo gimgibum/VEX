@@ -146,3 +146,33 @@ const FX = {
     }
   },
 };
+
+/* 세모들을 게임의 도트 크기로 그린다. 앞뒤 가림도 점마다 따진다. 큰 돌과 꽃잎 파도가 쓴다
+   tris: [꼭짓점 a, b, c, 그대로 넘길 값] 목록, 꼭짓점은 { x, y 화면, d 가까움, z 높이, u, v 무늬 자리, k 더 넘길 값 }. z 가 0 보다 낮은 곳은 그리지 않는다
+   shade(u, v, 값, x, y, k): 그 점의 색(0xAABBGGRR). 0 이면 비운다. ink: 테두리 색 */
+const paintMesh = (() => {
+  let size = 0, color, edge, near, canvas, pen;
+  return (g, tris, shade, ink) => {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const t of tris) for (let i = 0; i < 3; i++) { const c = t[i]; x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); }
+    if (!tris.length) return; x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const W = Math.ceil(x1) + 3 - x0, H = Math.ceil(y1) + 3 - y0; if (W > 720 || H > 720) return;
+    if (W * H > size) { size = Math.max(W * H, 384 * 288); color = new Uint32Array(size); edge = new Uint32Array(size); near = new Float32Array(size); } color.fill(0, 0, W * H); near.fill(1e9, 0, W * H);
+    for (const [a, b, c, data] of tris) {
+      const area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if (Math.abs(area) < 0.01) continue;
+      const Y0 = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y) - y0 - 0.51)), Y1 = Math.min(H - 1, Math.floor(Math.max(a.y, b.y, c.y) - y0 - 0.49)), ak = a.k || 0, bk = (b.k || 0) - ak, ck = (c.k || 0) - ak;
+      const di = (c.y - a.y) / area, dj = -(b.y - a.y) / area, zi = b.z - a.z, zj = c.z - a.z, ei = b.d - a.d, ej = c.d - a.d, ui = b.u - a.u, uj = c.u - a.u, vi = b.v - a.v, vj = c.v - a.v;
+      for (let y = Y0; y <= Y1; y++) { // 줄마다 세모 안에 드는 구간만 지나간다
+        const py = y + y0 + 0.5, i0 = ((x0 + 0.5 - a.x) * (c.y - a.y) - (py - a.y) * (c.x - a.x)) / area, j0 = ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (x0 + 0.5 - a.x)) / area; let X0 = 0, X1 = W - 1;
+        for (const [f, d] of [[i0, di], [j0, dj], [1 - i0 - j0, -di - dj]]) { if (d > 1e-9) X0 = Math.max(X0, Math.ceil((-0.001 - f) / d)); else if (d < -1e-9) X1 = Math.min(X1, Math.floor((-0.001 - f) / d)); else if (f < -0.001) X1 = -1; }
+        for (let x = X0, i = i0 + di * X0, j = j0 + dj * X0, k = y * W + X0; x <= X1; x++, k++, i += di, j += dj) {
+          if (a.z + zi * i + zj * j < 0) continue; const d = a.d + ei * i + ej * j; if (d >= near[k]) continue;
+          const q = shade(Math.floor(a.u + ui * i + uj * j), Math.floor(a.v + vi * i + vj * j), data, x + x0, y + y0, ak + bk * i + ck * j); if (q) { near[k] = d; color[k] = q; }
+        }
+      }
+    }
+    if (!canvas || canvas.width < W || canvas.height < H) [canvas, pen] = makeCanvas(Math.max(W, canvas?.width || 384), Math.max(H, canvas?.height || 288));
+    if (ink) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; edge[k] = color[k] || ((x && color[k - 1]) || (x < W - 1 && color[k + 1]) || (y && color[k - W]) || (y < H - 1 && color[k + W]) ? ink : 0); } }
+    const img = new ImageData(new Uint8ClampedArray((ink ? edge : color).buffer, 0, W * H * 4), W, H);
+    pen.putImageData(img, 0, 0); g.drawImage(canvas, 0, 0, W, H, x0, y0, W, H);
+  };
+})();
+const abgr = (h) => { const v = parseInt(h.slice(1), 16); return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; };

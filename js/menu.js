@@ -40,7 +40,7 @@ function options(label, list, value, set, off = false) {
   });
   box.className = 'opt'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', label); name.textContent = label; box.append(name, ...all); return box;
 }
-const LIVES = [[1, '1개'], [3, '3개'], [5, '5개']];
+const LIVES = [[1, '1개'], [3, '3개'], [5, '5개']], BOTS = [1, 2, 3, 5, 7];
 
 const Menu = {
   STORE: 'noir.match', match: { bots: 3, level: 'normal', lives: 3 }, // 봇전의 조건. 이 브라우저에 저장한다
@@ -69,9 +69,9 @@ const Menu = {
     this.load(); this.choose(this.pick, true);
   },
   load() {
-    try { const s = JSON.parse(localStorage.getItem(this.STORE)) || {}, { match } = this; if ([1, 2, 3].includes(s.bots)) match.bots = s.bots; if (Object.hasOwn(LEVELS, s.level)) match.level = s.level; if (LIVES.some(([n]) => n === s.lives)) match.lives = s.lives; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
+    try { const s = JSON.parse(localStorage.getItem(this.STORE)) || {}, { match } = this; if (BOTS.includes(s.bots)) match.bots = s.bots; if (Object.hasOwn(LEVELS, s.level)) match.level = s.level; if (LIVES.some(([n]) => n === s.lives)) match.lives = s.lives; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
     const set = (k) => (v) => { this.match[k] = v; try { localStorage.setItem(this.STORE, JSON.stringify(this.match)); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } };
-    document.getElementById('match').replaceChildren(options('봇', [1, 2, 3].map((n) => [n, n + '명']), this.match.bots, set('bots')), options('난이도', Object.entries(LEVELS).map(([k, l]) => [k, l.name]), this.match.level, set('level')), options('목숨', LIVES, this.match.lives, set('lives')));
+    document.getElementById('match').replaceChildren(options('봇', BOTS.map((n) => [n, n + '명']), this.match.bots, set('bots')), options('난이도', Object.entries(LEVELS).map(([k, l]) => [k, l.name]), this.match.level, set('level')), options('목숨', LIVES, this.match.lives, set('lives')));
   },
   // 시작 화면에서 고른 쪽으로 간다. 얼굴을 눌러 머물게 한 캐릭터가 있으면 그 캐릭터부터 보여 준다
   begin(way) { Sound.unlock(); Sound.just(); this.take(); this.enter(way); },

@@ -41,11 +41,11 @@ const merge = (a, b) => { const c = b.slice(); c[4] |= a[4]; if (a[4] & 4 && !(b
 const calm = (b) => { const c = b.slice(); c[4] = 0; return c; }; // 누르고 있는 것만 남긴다
 
 const Online = {
-  match: null, f: 0, over: false, sums: new Map(), base: null,
+  match: null, f: 0, over: false, sums: new Map(), base: null, held: [], // held: 자리마다 지금 누르고 있는 것
 
   // match: { n 몇 번째 판, seed, map, level, lives, seats: [{ slot, id 사람이면 그 이름표 없으면 봇, name, char }] }. me: 내 이름표
   begin(match, me) {
-    const map = MAPS.find((m) => m.id === match.map); FX.clear(); World.clear(); if (map !== Arena.map) Arena.load(map); Object.assign(this, { match, f: 0, over: false }); this.sums.clear();
+    const map = MAPS.find((m) => m.id === match.map); FX.clear(); World.clear(); if (map !== Arena.map) Arena.load(map); Object.assign(this, { match, f: 0, over: false, held: SLOTS.map(() => IDLE) }); this.sums.clear();
     Object.assign(World, { online: true, training: false, time: 0, combo: 0, comboDmg: 0, best: 0, total: 0, level: LEVELS[match.level], lives: match.lives, player: null }); World.log.length = 0;
     Game.mode = 'play'; Game.intro = 0; Game.end = null; Cam.yaw = Cam.yawTo = 0; Cam.refresh(); Dice.seed(match.seed);
     this.luck(() => {
@@ -58,18 +58,22 @@ const Online = {
   },
   luck(fn) { Dice.on = true; try { return fn(); } finally { Dice.on = false; } }, // 이 안의 무작위는 모두에게 같다
 
-  // 한 순간. b: 묶음이 든 바이트, at: 시작하는 자리. 첫 바이트는 [사람이 조종하는 자리 네 비트 | 다시 맞추기 << 4]. 읽은 길이를 돌려준다
-  size: (head) => 1 + BYTES * [1, 2, 4, 8].filter((v) => head & v).length,
+  // 한 순간. b: 묶음이 든 바이트, at: 시작하는 자리. 앞의 세 바이트는 [사람이 조종하는 자리들, 그 가운데 입력이 달라진 자리들, 다시 맞추면 1]이고, 달라진 자리의 입력만 이어서 담는다(여덟이 싸워도 오가는 양이 적다). 읽은 길이를 돌려준다
+  size(b, at) { let n = 0; for (let v = b[at + 1]; v; v >>= 1) n += v & 1; return 3 + BYTES * n; },
+  bundle(who) { // who: [자리, 입력] 목록(자리 차례대로)
+    const fresh = who.filter(([slot, q]) => q.some((v, i) => v !== this.held[slot][i])), b = new Uint8Array(3 + fresh.length * BYTES); for (const [slot] of who) b[0] |= 1 << slot; fresh.forEach(([slot, q], i) => { b[1] |= 1 << slot; b.set(q, 3 + i * BYTES); }); return b;
+  },
   step(b, at, snap) {
-    const head = b[at]; let k = at + 1;
+    const head = b[at], fresh = b[at + 1]; let k = at + 3; for (let s = 0; s < 8; s++) if (fresh & (1 << s)) { this.held[s] = b.slice(k, k + BYTES); k += BYTES; }
     this.luck(() => {
-      World.time += STEP; if (head & 16) this.mend(snap);
-      for (const h of World.heroes) { const on = head & (1 << h.slot); if (on) { if (h.human) h.ctl.put(b, k); k += BYTES; } else if (h.human) { h.ctl = new Bot(); h.human = false; h.left = true; if (!h.mine) toast(`${h.who} 님이 나가서 봇이 이어받습니다`); } }
+      World.time += STEP; if (b[at + 2] & 1) this.mend(snap);
+      for (const h of World.heroes) { const on = head & (1 << h.slot); if (on) { if (h.human) h.ctl.put(this.held[h.slot], 0); } else if (h.human) { h.ctl = new Bot(); h.human = false; h.left = true; if (!h.mine) toast(`${h.who} 님이 나가서 봇이 이어받습니다`); } }
       if (!this.over) {
         Game.intro = Math.min(1, Game.intro + STEP / 1.9); FX.shake = Math.max(0, FX.shake - STEP * 22);
         World.update(STEP); FX.update(STEP); if (Game.end && (Game.end.t -= STEP) <= 0) this.over = true;
       }
     });
+    this.held = this.held.map((q) => (q[4] ? calm(q) : q)); // 새로 누른 것은 그 순간에만 남는다
     this.f++; if (this.f % 60 === 0) { this.sums.set(this.f, this.sum()); this.sums.delete(this.f - 1800); }
     return k - at;
   },
@@ -149,9 +153,8 @@ class Lead {
     for (const g of this.guests.values()) if (performance.now() - g.link.heard > 8000 || Online.f - g.ack > 3600) { this.drop(g.id); g.link.tell({ t: 'dropped', n: this.match.n }); }
     if (++this.t % 60 === 0) { const l = [...this.guests.values()]; this.wait = l.length ? clamp(Math.round(l.reduce((s, g) => s + g.rtt, 0) / l.length / 2 / (STEP * 1000)) + 1, 1, 5) : 0; } // 방장의 입력도 손님들만큼 늦춘다
     this.own.push(Sampler.take()); let mine = this.own.length > this.wait ? this.own.shift() : calm(this.last); if (this.own.length > this.wait) mine = merge(mine, this.own.shift()); this.last = mine;
-    const who = [[this.slot, mine], ...[...this.guests.values()].map((g) => [g.slot, this.turn(g)])].sort((a, b) => a[0] - b[0]), b = new Uint8Array(1 + who.length * BYTES); let snap = null;
-    who.forEach(([slot, q], i) => { b[0] |= 1 << slot; b.set(q, 1 + i * BYTES); });
-    if (this.fix && Online.f - this.fixed > 180) { b[0] |= 16; snap = Online.photo(); this.fix = false; this.fixed = Online.f; for (const g of this.guests.values()) g.link.tell({ t: 'snap', n: this.match.n, f: Online.f, s: snap }); snap = JSON.parse(JSON.stringify(snap)); }
+    const who = [[this.slot, mine], ...[...this.guests.values()].map((g) => [g.slot, this.turn(g)])].sort((a, b) => a[0] - b[0]), b = Online.bundle(who); let snap = null;
+    if (this.fix && Online.f - this.fixed > 180) { b[2] = 1; snap = Online.photo(); this.fix = false; this.fixed = Online.f; for (const g of this.guests.values()) g.link.tell({ t: 'snap', n: this.match.n, f: Online.f, s: snap }); snap = JSON.parse(JSON.stringify(snap)); }
     this.log.push(b); this.send(Online.f + 1); Online.step(b, 0, snap);
   }
   send(to = Online.f) {
@@ -170,7 +173,7 @@ class Follow {
   snap(m) { this.snaps.set(m.f, m.s); }
   receive(buf) {
     const v = new DataView(buf); if (buf.byteLength < 16 || v.getUint8(0) !== 2 || v.getUint8(1) !== (this.match.n & 255)) return; const from = v.getUint32(2), count = v.getUint8(6), took = v.getUint32(7), b = new Uint8Array(buf); let at = 16;
-    for (let i = 0; i < count && at < b.length; i++) { const len = Online.size(b[at]); if (from + i >= this.have) this.got.set(from + i, b.subarray(at, at + len)); at += len; } while (this.got.has(this.have)) this.have++;
+    for (let i = 0; i < count && at < b.length; i++) { const len = Online.size(b, at); if (at + len > b.length) break; if (from + i >= this.have) this.got.set(from + i, b.subarray(at, at + len)); at += len; } while (this.got.has(this.have)) this.have++;
     while (this.sent.length && this.sent[0][0] < took) this.sent.shift(); const trip = (now16() - v.getUint16(11) - v.getUint8(13)) & 0xffff; if (v.getUint8(13) < 255 && trip < 2000) this.rtt += (trip - this.rtt) * 0.05;
   }
   tick() {
@@ -178,7 +181,7 @@ class Follow {
     if (this.have) { this.sent.push([this.seq++, Sampler.take()]); if (this.sent.length > 240) this.sent.shift(); } this.send();
     // 모아 둔 묶음이 늘 남아돌면 조금 빨리 돌려 늦음을 줄이고, 모자라면 한 번 쉬면서 저절로 여유가 생긴다
     let n = 1; const lead = this.have - Online.f; if (lead > 12) n = Math.min(10, 1 + (lead >> 2)); else if (this.extra > 0) { this.extra--; n = 2; }
-    for (; n > 0 && Online.f < this.have && !Online.over; n--) { const b = this.got.get(Online.f); let s = null; if (b[0] & 16) { s = this.snaps.get(Online.f); if (!s) break; this.snaps.delete(Online.f); } this.got.delete(Online.f); Online.step(b, 0, s); this.stall = -1; if (Online.f % 60 === 0) this.link.tell({ t: 'sum', n: this.match.n, f: Online.f, h: Online.sums.get(Online.f) }); }
+    for (; n > 0 && Online.f < this.have && !Online.over; n--) { const b = this.got.get(Online.f); let s = null; if (b[2] & 1) { s = this.snaps.get(Online.f); if (!s) break; this.snaps.delete(Online.f); } this.got.delete(Online.f); Online.step(b, 0, s); this.stall = -1; if (Online.f % 60 === 0) this.link.tell({ t: 'sum', n: this.match.n, f: Online.f, h: Online.sums.get(Online.f) }); }
     this.stall++; this.low = Math.min(this.low, this.have - Online.f); if (++this.n >= 45) { this.extra = Math.max(0, this.low - 1); this.low = 99; this.n = 0; }
   }
   send() {

@@ -28,7 +28,7 @@ castKit({
     skill3: ['12 ~ 41', '기본 5', '칼금 하나마다 +7.2 (다섯 개까지)'],
     ult: ['72 ~ 97', '한 번 베기 72', '칼금 하나마다 +5'],
   },
-  skills: { skill1: { mp: 15, cd: 5 }, skill2: { mp: 25, cd: 6 }, skill3: { mp: 20, cd: 7 }, ult: { mp: 60, cd: 20 } },
+  skills: { skill1: { mp: 15, cd: 4.5 }, skill2: { mp: 25, cd: 6 }, skill3: { mp: 15, cd: 6 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 72, w: 20 }, skill2: { at: 112, r: 46 }, ult: { x0: 0, x1: 300, w: 16 } },
   ai: [['skill3', 0, 400, 0.5, 0.15], ['ult', 30, 200, 0.06, 0.5, 16], ['skill2', 70, 150, 0.08, 0.45, 30], ['attack', 0, 64, 1, 0.48]],
   when: { skill3: () => World.heroes.some((f) => gashed(f) >= 3), skill1: 'guard' }, // guard: 공격이 들어올 때 쓴다

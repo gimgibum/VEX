@@ -11,7 +11,7 @@ MAPS.push((() => {
   const lit = (x, y, color, r, k, z) => ({ x, y, z, r, color, k, seed: x + y });
   return {
     id: 'clock', name: '시계탑', about: '시곗바늘이 돌며 사람을 쳐 냅니다. 점프하면 넘을 수 있습니다. 양옆의 톱니바퀴에 올라타면 함께 돌아갑니다.',
-    floors: [{ pts: rim(R), skirt: -60 }, ...gears.map((g) => ({ pts: ringOf(28, g.r + 3).map(([x, y]) => [x + g.x, y + g.y]), skirt: -22 }))], blocks: [hub, ...posts, ...books], spawns: [[-70, 100], [70, -100], [150, 10], [-150, -10]], center: [-96, 30], near: [0.9, 0.7], brink: 38, chips: ['#f8ecd0', '#c8a868', '#8a6a3c'], plain: ['#141a3c', '#e8dcc0', '#f4c452'],
+    floors: [{ pts: rim(R), skirt: -60 }, ...gears.map((g) => ({ pts: ringOf(28, g.r + 3).map(([x, y]) => [x + g.x, y + g.y]), skirt: -22 }))], blocks: [hub, ...posts, ...books], spawns: [[-70, 100], [70, -100], [150, 10], [-150, -10], [-72, -132], [72, 132], [-280, 12], [280, -12]], center: [-96, 30], near: [0.9, 0.7], brink: 38, chips: ['#f8ecd0', '#c8a868', '#8a6a3c'], plain: ['#141a3c', '#e8dcc0', '#f4c452'],
     look: { edge: 0.8, top: [0.6, 0.58, 0.78], side: [0.42, 0.38, 0.6], deep: [0.06, 0.08, 0.24], depth: 3000, sky: [0.06, 0.08, 0.24], haze: [0.12, 0.13, 0.34], far: [500, 1400, 0.85, 0.7], sun: [0.4, -0.3, 0.86], sunlight: [0.26, 0.26, 0.36] },
     lights: [...posts.map((p) => lit(p.x, p.y, '#ffc060', 150, 1, 66)), ...gears.map((g) => lit(g.x, g.y, '#ffb050', 130, 0.7, 40)), lit(0, 0, '#ffe0a0', 130, 0.5, 40)], air: { kind: 'glint', colors: ['#ffe8b0', '#a8b8ff'] },
     begin: () => ({ bombs: [{ x: 0, y: 0, hop: (o) => touch(o, World.time + 0.1) !== null || touch(o, World.time + 0.2) !== null }], tick: 1 }),

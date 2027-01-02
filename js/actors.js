@@ -12,8 +12,8 @@ const dirOf = (v) => DIRS[(Math.round((Math.atan2(v.y, v.x) / TAU) * 8) + 8) % 8
 const eight = (v) => { const d = dirOf(World.online ? v : Cam.toView(v)); return World.online ? { x: d.x, y: d.y } : Cam.toWorld(d.x, d.y); };
 const spun = (v, n) => { const c = Math.cos(n * TAU / 8), s = Math.sin(n * TAU / 8); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }; // v 에서 45도씩 n번 돈 방향
 
-const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, dodge: 1.5, breath: 0.5 }; // dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
-const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d']; // 자리마다 다른 색. 0번이 플레이어
+const RULES = { hp: 200, mp: 100, lives: 3, atk: 10, crit: 0.12, dodge: 1.5, breath: 0.5, lock: 10 }; // lock: 판이 시작하고 궁극기를 쓸 수 있을 때까지의 시간(초), dodge: 회피를 다시 쓸 때까지의 시간(초), breath: 평타 네 번을 다 친 뒤 다시 칠 수 있을 때까지의 시간
+const SLOTS = ['#e6e8ff', '#ff6a5c', '#5cb8ff', '#ffc94d', '#86e06a', '#c792ff', '#ff94d2', '#4fe0cf']; // 자리마다 다른 색. 0번이 플레이어
 const SKILL_KEYS = ['skill1', 'skill2', 'skill3', 'ult']; // 스킬 3은 없는 캐릭터도 있다
 
 const World = {
@@ -314,6 +314,7 @@ class Hero extends Actor {
     const ice = this.state === 'frozen'; if (ice) this.melt(true);
     this.hp = Math.max(0, this.hp - dmg); this.white = 0.07; this.bar = 3; this.by = from; this.byT = 5;
     if (this.state === 'bound' && this.hp > 0) { this.juggle++; this.ache(spec, from); return true; } // 묶여 있으면 맞아도 밀려나지 않는다
+    if (this.act?.hard && this.hp > 0 && !spec.launch && !spec.big && !(spec.kb < 0)) { this.ache(spec, from); return true; } // hard: 이 기술을 쓰는 동안에는 가벼운 공격에 움찔하지 않는다
     this.stopAct(); this.tell = this.grip = null; this.step = 0; this.air = false;
     if (spec.gain === undefined || spec.gain) this.juggle++;
     const k = ice && !(spec.kb < 0) ? Math.max(200, (spec.kb || 0) * 1.4) : spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';

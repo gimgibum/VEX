@@ -8,7 +8,7 @@ function drain(p, f, n) {
   const x = f.x, y = f.y; for (let i = 0; i < n; i++) { const life = fuzz(0.22, 0.4), a = { x: x + fuzz(-7, 7), y: y + fuzz(-5, 5), z: f.z + fuzz(18, 40) }; FX.parts.push({ ...a, vx: (p.x - a.x) / life, vy: (p.y - a.y) / life, vz: (p.z + 30 - a.z) / life + 80, g: 160 / life, life, t: 0, color: some(GORE), size: some([2, 2, 3]) }); }
 }
 /* 세 가닥 발톱 자국. 몸에서 r 만큼 떨어진 앞을 비스듬히 가로지른다. side 는 휘두르는 쪽, up 은 높이, tilt 는 처음과 끝의 높이 차이 */
-function rake(p, side, { r = 40, from = -62, to = 58, up = 27, tilt = 13, dur = 0.26, size = 1, gap = 10, n = 3, v = p.look, at = p } = {}) {
+function rake(p, side, { r = 37, from = -62, to = 58, up = 23, tilt = 11, dur = 0.26, size = 1, gap = 10, n = 3, v = p.look, at = p } = {}) {
   const u = { ...v };
   FX.brush(layerAt(u), dur, (g, t, k) => {
     const q = Math.min(1, t / 0.07), out = Math.max(0, (k - 0.25) / 0.75) ** 1.3;
@@ -36,7 +36,7 @@ function pounce(p) {
   const at = { ...p.ahead(10), z: 0 }, near = World.targets.filter((f) => f !== p && f.exposed && f.z < 40 && groundDist(f, at) < POUNCE.grab + f.r && Arena.sees(p, f)).sort((a, b) => groundDist(a, at) - groundDist(b, at)), f = near[0]; // 내려선 발밑에서 가장 가까운 상대
   Sound.slam(); FX.dust(p.x, p.y, 4); p.jolt(5); FX.ring(p.x, p.y, 44, '#b4bdec', { dur: 0.26, w: 5 }); rake(p, 1, { up: 18 }); rake(p, -1, { up: 18, r: 44 });
   const look = { ...p.look }, held = f && f.hold(p, POUNCE.hold, (o) => { o.x = lerp(o.x, p.x + look.x * 17, 0.35); o.y = lerp(o.y, p.y + look.y * 17, 0.35); o.z = Math.max(0, o.z * 0.6); o.show?.('down'); }, (o) => { // 다 물고 나면 걷어찬다
-    Sound.slam(); Sound.swing(2); rake(p, 1, { size: 1.5, r: 36, dur: 0.32 }); strike(p, { only: [o], dir: look, mult: 1.3, kb: 300, launch: 150, leech: 0.4, big: true, stop: 0.1, shake: 6, gain: 0 });
+    Sound.slam(); Sound.swing(2); rake(p, 1, { size: 1.5, r: 36, dur: 0.32 }); strike(p, { only: [o], dir: look, mult: 1.3, kb: 300, launch: 150, leech: 0.45, big: true, stop: 0.1, shake: 6, gain: 0 });
   });
   strike(p, { at, r: POUNCE.grab, skip: held ? [f] : [], mult: 1.1, kb: 190, launch: 100, leech: 0.3, stop: 0.06, shake: 4, gain: 0 });
   if (!held) return; Arena.keepIn(p, 6); p.prey = f; p.start('maul');
@@ -59,9 +59,9 @@ function lunge(p, q, i) {
 }
 const SCAR_TIME = 1.7;
 castKit({
-  id: 'fang', name: 'Fang', job: '늑대 인간 · 발톱', about: '평타를 맞힐 때마다 준 피해의 40%만큼 체력을 되찾고, 체력이 35% 아래면 그 1.5배를 되찾습니다. 대신 피해는 다른 캐릭터의 80%입니다.',
-  power: 0.8, r: 11, tall: 58, // power: 모든 피해의 배수
-  edge: '#8a92cc', ghost: '#8a92cc', glow: '#c8d0ff', sparks: FANG_COLORS, cadence: [3.5, 6.2], paces: 4, cheer: ['skill3', 4], face: ['idle20', 4, 45],
+  id: 'fang', name: 'Fang', job: '늑대 인간 · 발톱', about: '평타를 맞힐 때마다 준 피해의 45%만큼 체력을 되찾고, 체력이 35% 아래면 그 1.5배를 되찾습니다. 대신 피해는 다른 캐릭터의 90%입니다.',
+  power: 0.9, tall: 52, // power: 모든 피해의 배수
+  edge: '#8a92cc', ghost: '#8a92cc', glow: '#c8d0ff', sparks: FANG_COLORS, cadence: [3.5, 6.2], paces: 4, cheer: ['skill3', 4], face: ['idle20', 3, 37],
   onHit(f, spec, p, tip, dmg) { if (!spec.leech || p.dead) return; const k = spec.leech * (p.hp < p.max * LEECH.low ? LEECH.more : 1) * (p.hunt > World.time ? LEECH.hunt : 1); p.heal(Math.max(1, dmg * k)); drain(p, f, spec.soft ? 3 : 5); },
   // 맞은 자리: 나란한 발톱 자국 세 줄
   hitFx(f, x, y, up, v, big, spec) { const q = Cam.toView(v), a = (q.x < 0 ? -1 : 1) * fuzz(0.5, 0.95), len = big ? 50 : 32; for (const i of [-1, 0, 1]) { const o = Cam.toWorld(i * 6, 0); FX.cut(x + o.x, y + o.y, up - i * 6 * Math.sign(a), a, len * (i ? 0.8 : 1), { w: big ? 3 : 2, dur: big ? 0.28 : 0.2, bow: 3, wait: (i + 1) * 0.015, colors: ['#8f1228', '#fff4ee'] }); } if (!spec.soft) FX.play('fang_hit', x, y, { up: up - 18, dir: q.x < 0 ? -1 : 1 }); FX.sparks(x, y, up, v, big ? 12 : 5, GORE, 0.8); },
@@ -74,12 +74,12 @@ castKit({
     skill3: '울부짖어 둘레의 상대를 밀어내고 2.2초 동안 느리게 합니다. 그 뒤 6초 동안 Fang은 더 빨라지고, 체력을 1.6배로 빼앗습니다.',
     ult: '월식이 뜨면 별 모양으로 날뛰며 둘레를 할퀴고, 달에서 떨어져 내려찍어 모두 날립니다. 날뛰는 동안 이동 키로 자리를 옮길 수 있고, 준 피해의 35%를 회복합니다.',
   },
-  hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다 (0.8배까지 셈한 값)
-    attack: ['7 → 7 → 9.5 → 13.5', '공중 9.5', '준 피해의 40% 회복'],
-    skill1: ['20', '첫째 바람 9', '둘째 바람 11', '체력 6 회복'],
-    skill2: ['28.5', '물어뜯기 6 × 3', '걷어차기 10.5', '체력 22 회복', '물지 못하면 9'],
-    skill3: ['5', '6초 동안 피흡 ×1.6'],
-    ult: ['53 안팎', '할퀴기 4.4 × 7', '내려찍기 22.5', '체력 18 안팎 회복'],
+  hits: { // 설명 아래에 적는 피해량. 첫째는 모두 맞았을 때의 합, 나머지는 나뉘어 들어가는 몫. 공격 수치를 바꾸면 함께 고친다 (0.9배까지 셈한 값)
+    attack: ['8 → 8 → 10.5 → 15.5', '공중 10.5', '준 피해의 45% 회복'],
+    skill1: ['22', '첫째 바람 10', '둘째 바람 12', '체력 7 회복'],
+    skill2: ['33', '물어뜯기 7 × 3', '걷어차기 12', '체력 26 회복', '물지 못하면 10'],
+    skill3: ['5.5', '6초 동안 피흡 ×1.6'],
+    ult: ['60 안팎', '할퀴기 5 × 7', '내려찍기 25', '체력 21 안팎 회복'],
   },
   skills: { skill1: { mp: 18, cd: 5 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 30, cd: 14 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 60, w: 28 }, skill1: { x0: 0, x1: 190, w: 24 }, skill2: { at: 150, r: 46 }, skill3: { r: 108 }, ult: { r: RAMPAGE.r } },
@@ -88,15 +88,15 @@ castKit({
   gap: { skill2: 150 },
   actions: {
     // 오른 발톱, 왼 발톱, 길게 긋기, 뛰어들며 양손
-    atk1: { dur: 0.36, chain: 0.2, free: 0.28, ...beat('basic', 0.09, 0.36, 'slash', { cut: [2, 3, 4, 4, 5, 7] }), cues: [[0.03, (p) => { p.push(190); Sound.swing(2); }], [0.07, (p) => rake(p, 1)], [0.09, (p) => p.hitFront({ mult: 0.88, x0: -10, x1: 58, w: 28, kb: 46, leech: 0.4 })]] },
-    atk2: { dur: 0.36, chain: 0.2, free: 0.28, ...beat('skill1', 0.09, 0.36, 'slash', { cut: [1, 1, 2, 2, 3, 3] }), cues: [[0.03, (p) => { p.push(190); Sound.swing(3); }], [0.07, (p) => rake(p, -1)], [0.09, (p) => p.hitFront({ mult: 0.88, x0: -10, x1: 58, w: 28, kb: 46, leech: 0.4 })]] },
-    atk3: { dur: 0.44, chain: 0.27, free: 0.35, ...beat('skill1', 0.12, 0.44, 'rise', { cut: [4, 4, 5, 5, 6, 7] }), cues: [[0.04, (p) => { p.push(230); Sound.swing(2); }], [0.1, (p) => rake(p, 1, { r: 44, from: -80, to: 74, tilt: -18, size: 1.15, dur: 0.3 })], [0.12, (p) => p.hitFront({ mult: 1.18, x0: -10, x1: 64, w: 32, kb: 70, leech: 0.4, stop: 0.07, shake: 3 })]] },
+    atk1: { dur: 0.36, chain: 0.2, free: 0.28, ...beat('basic', 0.09, 0.36, 'slash', { cut: [2, 3, 4, 4, 5, 7] }), cues: [[0.03, (p) => { p.push(190); Sound.swing(2); }], [0.07, (p) => rake(p, 1)], [0.09, (p) => p.hitFront({ mult: 0.88, x0: -10, x1: 58, w: 28, kb: 46, leech: 0.45 })]] },
+    atk2: { dur: 0.36, chain: 0.2, free: 0.28, ...beat('skill1', 0.09, 0.36, 'slash', { cut: [1, 1, 2, 2, 3, 3] }), cues: [[0.03, (p) => { p.push(190); Sound.swing(3); }], [0.07, (p) => rake(p, -1)], [0.09, (p) => p.hitFront({ mult: 0.88, x0: -10, x1: 58, w: 28, kb: 46, leech: 0.45 })]] },
+    atk3: { dur: 0.44, chain: 0.27, free: 0.35, ...beat('skill1', 0.12, 0.44, 'rise', { cut: [4, 4, 5, 5, 6, 7] }), cues: [[0.04, (p) => { p.push(230); Sound.swing(2); }], [0.1, (p) => rake(p, 1, { r: 44, from: -80, to: 74, tilt: -18, size: 1.15, dur: 0.3 })], [0.12, (p) => p.hitFront({ mult: 1.18, x0: -10, x1: 64, w: 32, kb: 70, leech: 0.45, stop: 0.07, shake: 3 })]] },
     atk4: {
       dur: 0.68, chain: 0.5, free: 0.54, seq: [[0, 0.1, 'skill2', 1, 1], [0.1, 0.2, 'skill2', 2, 2], [0.2, 0.34, 'skill2', 3, 3], [0.34, 0.46, 'skill2', 5, 5], [0.46, 0.68, 'skill2', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -4, 4, 0, -3], [0.16, 2, 0, 14, 3], [0.22, 9, 0, 8, 8], [0.36, 5, 5, 0, 5], [0.68, 0, 0, 0, 0]],
-      cues: [[0.08, (p) => { p.push(330); Sound.swing(1); Sound.growl(); }], [0.19, (p) => { rake(p, 1, { r: 42, size: 1.3, dur: 0.32 }); rake(p, -1, { r: 42, size: 1.3, dur: 0.32 }); }], [0.21, (p) => p.hitFront({ mult: 1.7, x0: -12, x1: 66, w: 34, kb: 195, launch: 130, leech: 0.4, stop: 0.11, shake: 5, big: true, gain: 6 })]],
+      cues: [[0.08, (p) => { p.push(330); Sound.swing(1); Sound.growl(); }], [0.19, (p) => { rake(p, 1, { r: 42, size: 1.3, dur: 0.32 }); rake(p, -1, { r: 42, size: 1.3, dur: 0.32 }); }], [0.21, (p) => p.hitFront({ mult: 1.7, x0: -12, x1: 66, w: 34, kb: 195, launch: 130, leech: 0.45, stop: 0.11, shake: 5, big: true, gain: 6 })]],
     },
     // 공중에서 비스듬히 내리꽂는다
-    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, seq: [[0, 0.1, 'ult', 4, 4], [0.1, 0.46, 'ult', 5, 5]], sway: [[0, 0, 0, 0, 0], [0.08, -5, 0, 3, -3], [0.14, 8, 2, 0, 6], [0.46, 4, 1, 0, 3]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 110); Sound.swing(2); }], [0.1, (p) => { p.push(240); p.vz = Math.min(p.vz, -90); rake(p, 1, { up: 22, size: 1.2 }); p.hitFront({ mult: 1.18, x0: -12, x1: 62, w: 32, kb: 130, launch: 80, leech: 0.4, stop: 0.06, shake: 3 }); }]] },
+    airAtk: { dur: 0.46, chain: 0.46, free: 0.46, seq: [[0, 0.1, 'ult', 4, 4], [0.1, 0.46, 'ult', 5, 5]], sway: [[0, 0, 0, 0, 0], [0.08, -5, 0, 3, -3], [0.14, 8, 2, 0, 6], [0.46, 4, 1, 0, 3]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 110); Sound.swing(2); }], [0.1, (p) => { p.push(240); p.vz = Math.min(p.vz, -90); rake(p, 1, { up: 22, size: 1.2 }); p.hitFront({ mult: 1.18, x0: -12, x1: 62, w: 32, kb: 130, launch: 80, leech: 0.45, stop: 0.06, shake: 3 }); }]] },
     dodge: RUSH,
 
     skill1: {

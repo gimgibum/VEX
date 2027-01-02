@@ -11,7 +11,7 @@ MAPS.push((() => {
     floors: [{ pts: rim, skirt: -460, taper: 0.86 }],
     blocks: posts.map((p) => ({ ...p, ghost: 1, pieces: [[[13, 0], [13, 5], [13, p.h - 1], [13, p.h + 4]].flatMap(([r, z]) => ringOf(8, r, 0.5).map(([x, y]) => [p.x + x, p.y + y, z]))] })),
     flames: posts.map((p, i) => ({ x: p.x, y: p.y, z: p.h + 5, seed: i * 0.37 })),
-    spawns: [[-92, 46], [92, -46], [70, 78], [-70, -78]],
+    spawns: [[-92, 46], [92, -46], [70, 78], [-70, -78], [-32, 156], [36, -156], [-164, -24], [150, 14]],
     look: { top: [0.5, 0.47, 0.62], side: [0.27, 0.25, 0.4], deep: [0.052, 0.03, 0.085], ember: [0.85, 0.24, 0.16] },
     lights: posts.map((p, i) => ({ x: p.x, y: p.y, z: p.h + 26, r: 250, color: '#ff9a4a', k: 0.95, seed: i * 1.7 })),
 

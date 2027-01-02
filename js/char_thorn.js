@@ -60,7 +60,7 @@ castKit({
     skill3: ['35 ~ 55', '떨어질 때 하나 10', '한꺼번에 터질 때 25', '독 0.6초마다 2'],
     ult: ['79', '솟을 때 10', '안에서 4 × 6', '마지막 45', '울타리에 닿으면 5'],
   },
-  skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 30, cd: 11 }, ult: { mp: 60, cd: 20 } },
+  skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 30, cd: 12 }, ult: { mp: 60, cd: 20 } },
   reach: { attack: { x0: 0, x1: 66, w: 32 }, skill1: { r: 84 }, skill2: { x0: 0, x1: 180, w: 26 }, skill3: { at: 86, r: 124 }, ult: { r: 116 } },
   ai: [['ult', 0, 90, 0.2, 0.55], ['skill1', 0, 78, 0.5, 0.4], ['skill3', 20, 170, 0.07, 0.45, 70], ['skill2', 60, 170, 0.07, 0.5, 24], ['attack', 0, 60, 1, 0.48]],
   when: { skill1: (h, T) => T.venom > 1 },

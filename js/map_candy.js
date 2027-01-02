@@ -10,7 +10,7 @@ MAPS.push((() => {
   const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), CHOCO = ['#d8a878', '#8e5638', '#5c2e1c'];
   return {
     id: 'candy', name: '과자 나라', about: '둥근 젤리에 부딪히면 튕겨 나갑니다. 분홍 발판을 밟으면 높이 튀어 오릅니다. 섬 밖은 초콜릿 바다입니다.',
-    floors: [{ pts: cake, skirt: SEA, taper: 0.97 }, ...macs.map((b) => ({ pts: rim(b), skirt: -34 })), ...wafers.map((b) => ({ pts: rectOf(b), skirt: -12 }))], blocks: [...jelly, ...bars, ...canes, ...pops], pads, spawns: [[-110, 14], [110, -14], [20, 50], [-20, -60]], center: [-60, 30], near: [0.9, 0.7], brink: 40, chips: ['#ffe0ee', '#ffb0d0', '#c8865a'], plain: ['#6a3824', '#ffc8dc', '#e8b060'],
+    floors: [{ pts: cake, skirt: SEA, taper: 0.97 }, ...macs.map((b) => ({ pts: rim(b), skirt: -34 })), ...wafers.map((b) => ({ pts: rectOf(b), skirt: -12 }))], blocks: [...jelly, ...bars, ...canes, ...pops], pads, spawns: [[-110, 14], [110, -14], [20, 50], [-20, -60], [-300, 30], [300, -30], [-150, -80], [112, 96]], center: [-60, 30], near: [0.9, 0.7], brink: 40, chips: ['#ffe0ee', '#ffb0d0', '#c8865a'], plain: ['#6a3824', '#ffc8dc', '#e8b060'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, CHOCO, 48); Sound.splat(); Sound.hiss(400, 1800, 0.3, 0.5, 0.7); } },
     look: { edge: 0.5, top: [0.84, 0.78, 0.86], side: [0.84, 0.74, 0.84], deep: [0.5, 0.26, 0.2], depth: 260, sky: [0.66, 0.84, 1], haze: [1, 0.84, 0.88], far: [420, 1350, 1, 0.1], sun: [-0.45, 0.4, 0.8], sunlight: [0.3, 0.26, 0.2], ramp: ['#5e301e', '#74402a', '#8a5236', '#e0b48a'], flow: [5, 2, -4, 3] },
     lights: pads.map((p, i) => ({ x: p.x, y: p.y, z: 16, r: 84, color: '#ff8ad0', k: 0.5, seed: i, still: true })), air: { kind: 'glint', colors: ['#ffffff', '#fff0a0', '#ffc0da'] },

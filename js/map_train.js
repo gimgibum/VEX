@@ -11,7 +11,7 @@ MAPS.push((() => {
     floors: [...cars.map((c) => ({ pts: rectOf(car(c)), skirt: -16, mid: [car(c).x, 0] })), ...links.map((b) => ({ pts: rectOf(b), skirt: -12, mid: [b.x, 0] }))],
     rooms: [{ x0: -70, y0: -39, x1: 70, y1: 39, cut: 13, top: H + 3 }],
     blocks: [...shell.map((b) => ({ ...b, h: H, hc: 260, wall: true, room: 0 })), ...crates, cargo, ...drums, { x: 440, y: 0, hw: 96, hd: 60, h: 78, hc: 300, wall: true, mask: false }],
-    spawns: [[-210, 22], [214, -14], [-30, 54], [30, -54]], center: [-230, 16], near: [0.94, 0.55], brink: 24, chips: ['#c98447', '#8f5730', '#5f3a22'], plain: ['#3a3644', '#8a6a50', '#c0562f'],
+    spawns: [[-210, 22], [214, -14], [-30, 54], [30, -54], [290, 24], [-290, 8], [-62, -12], [62, 12]], center: [-230, 16], near: [0.94, 0.55], brink: 24, chips: ['#c98447', '#8f5730', '#5f3a22'], plain: ['#3a3644', '#8a6a50', '#c0562f'],
     sea: { z: LOW + 2, hit(o) { Arena.splash(o.x, o.y, LOW, ['#f0c28a', '#c98a52', '#94603a'], 20); for (let i = 0; i < 34; i++) FX.parts.push({ x: o.x + rand(-8, 8), y: o.y + rand(-8, 8), z: LOW + rand(2, 24), vx: -rand(260, 560), vy: rand(-50, 50), vz: rand(10, 150), g: 380, life: rand(0.4, 0.9), t: 0, color: pick(['#f0c28a', '#c98a52', '#94603a']), size: pick([1, 2, 3]), deep: true }); Sound.slam(); } },
     look: { edge: 0.45, top: [0.84, 0.72, 0.72], side: [0.58, 0.44, 0.5], deep: [0.5, 0.26, 0.26], depth: 420, sky: [0.98, 0.62, 0.42], haze: [0.96, 0.58, 0.42], far: [520, 1500, 1, 0], sun: [-0.6, 0.5, 0.62], sunlight: [0.42, 0.28, 0.14] },
     lights: [{ x: 0, y: 0, z: 50, r: 120, color: '#ffd9a0', k: 0.5, seed: 1, still: true }],

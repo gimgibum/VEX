@@ -3,6 +3,7 @@
 // 여덟 방향이 모두 따로 그려져 있어 그대로 쓰고, 여기서는 게임에 맞게 손질만 한다:
 //   - 동작마다 조금씩 다른 밝기를 서 있는 그림에 맞춘다
 //   - 뛸 때 몸이 앞뒤로 튀지 않게 윗몸을 기준으로 자리를 맞춘다
+//   - 다른 캐릭터들과 키가 비슷하도록 줄인다(SIZE)
 //   - 걷는 그림은 한쪽 발만 딛고 있어서, 몸은 그대로 두고 그 그림의 발을 떼어 양발이 번갈아 딛게 다시 짠다
 import path from 'node:path';
 import { readPNG } from './png.mjs';
@@ -92,6 +93,19 @@ const BODY = {
   },
 };
 
+const SIZE = { FANG: 0.82, GRANITE: 0.74 }, HEART = 30; // 받은 그림에 견준 크기, 도는 그림의 중심(받은 그림에서 발밑부터의 높이)
+// 발밑을 붙박고 k 배로 줄인다. 섞어서 흐리게 하지 않고, 그 자리를 가장 넓게 덮은 비슷한 색들 가운데 하나를 고른다
+function shrink(px, k) {
+  const out = new Uint32Array(C * C);
+  for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {
+    const x0 = (x - AX) / k + AX, x1 = x0 + 1 / k, y0 = (y - AY) / k + AY, y1 = y0 + 1 / k, l = []; let on = 0; if (x0 < 0 || y0 < 0 || x1 > C || y1 > C) continue;
+    for (let Y = Math.floor(y0); Y < y1; Y++) for (let X = Math.floor(x0); X < x1; X++) { const v = px[Y * C + X], a = (Math.min(x1, X + 1) - Math.max(x0, X)) * (Math.min(y1, Y + 1) - Math.max(y0, Y)); if (v && a > 0) { on += a; l.push([v, a, rgb(v)]); } }
+    if (on < 0.5 / (k * k)) continue; let best = -1;
+    for (const [v, , p] of l) { const near = l.reduce((s, [, a, q]) => s + a * Math.max(0, 1 - Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 60), 0); if (near > best) { best = near; out[y * C + x] = v; } }
+  }
+  return out;
+}
+
 const meta = {};
 for (const NAME of ['FANG', 'GRANITE']) {
   const id = NAME.toLowerCase(), index = {}, put = (key, f) => (index[key] ||= []).push(f), kit = BODY[NAME], sheet = (act) => readPNG(path.join(src, NAME, 'atlases', `${act}_8directions.png`)), cells = {};
@@ -112,9 +126,9 @@ for (const NAME of ['FANG', 'GRANITE']) {
     l.forEach((f, k) => { moves[d]['walk' + k] = moved(f, dx, 0); });
   }
   for (const d in FLIP) for (let k = 0; k < 8; k++) moves[d]['walk' + k] = mirror(moves[FLIP[d]]['walk' + k]);
-  const few = reduce(moves.flatMap((m) => Object.values(m)), 60), still = {}; for (const m of moves) for (const k in m) m[k] = few(m[k]);
+  const few = reduce(moves.flatMap((m) => Object.values(m)), 60), still = {}; for (const m of moves) for (const k in m) m[k] = few(shrink(m[k], SIZE[NAME]));
   for (const act of ['idle', 'walk', 'run', 'jump', 'dash', 'basic', 'skill1', 'skill2', 'skill3', 'ult']) for (let d = 0; d < 8; d++) for (let k = 0; k < (USE[act] || ALL).length; k++) { const f = trim(moves[d][act + k], C, C, AX, AY); if (act === 'idle' && !k) still[d] = f; put(act, f); }
-  for (const [d, way] of [[0, -1], [4, 1]]) for (let k = 0; k < 12; k++) { const f = still[d], r = turned(f, way * k * 30, f.ax, f.ay - 30); put('rot', trim(r.px, r.R * 2, r.R * 2, r.R, r.R + 31)); } // 도는 그림
+  for (const [d, way] of [[0, -1], [4, 1]]) for (let k = 0; k < 12; k++) { const f = still[d], up = Math.round(HEART * SIZE[NAME]), r = turned(f, way * k * 30, f.ax, f.ay - up); put('rot', trim(r.px, r.R * 2, r.R * 2, r.R, r.R + up + 1)); } // 도는 그림
   for (const k of [3, 15]) { const f = index.rot[k]; put('down', { ...f, ay: f.h - 3 }); } // 누운 그림
   meta[id] = pack(id, index);
 }

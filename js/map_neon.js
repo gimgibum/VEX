@@ -13,7 +13,7 @@ MAPS.push((() => {
   return {
     id: 'neon', name: '네온 옥상', about: '빛나는 발판을 밟으면 높이 튀어 오릅니다. 난간이 끊긴 곳으로 떨어지니 조심하세요.',
     floors: [{ pts: deck, skirt: -520 }], blocks: [...vents.map((b) => ({ ...b, top: true })), ...rails.map(([x, y, hw, turn]) => ({ x, y, hw, hd: 2.5, turn, h: 19, mask: false }))], pads,
-    spawns: [[-70, 20], [70, -20], [0, -110], [0, 112]], chips: [CYAN, PINK, '#8b84a0'], plain: ['#241a3c', '#5f5876', '#ff3ce0'],
+    spawns: [[-70, 20], [70, -20], [0, -110], [0, 112], [-176, -110], [176, 110], [-190, 92], [190, -92]], chips: [CYAN, PINK, '#8b84a0'], plain: ['#241a3c', '#5f5876', '#ff3ce0'],
     look: { edge: 0.7, top: [0.6, 0.54, 0.74], side: [0.4, 0.33, 0.56], deep: [0.13, 0.03, 0.24], depth: 560, sky: [0.3, 0.06, 0.38], haze: [0.3, 0.06, 0.38], far: [420, 1300, 0.9, 0.3], sun: [-0.4, 0.5, 0.77], sunlight: [0.1, 0.08, 0.16] },
     lights: [lit(-210, 0, CYAN), lit(210, 0, PINK), lit(0, -160, PINK, 170), lit(-120, 168, CYAN, 140), lit(0, 172, PINK, 150), lit(120, 168, CYAN, 140), lit(pads[0].x, pads[0].y, CYAN, 90, 1), lit(pads[1].x, pads[1].y, PINK, 90, 1)],
     air: { kind: 'glint', colors: [PINK, CYAN] },

@@ -23,7 +23,7 @@ MAPS.push((() => {
     floors: [{ pts: yard, skirt: GROUND }], center: [0, 76], near: [0.62, 0.72], brink: 46,
     rooms: [{ x0: -X, y0: Y0, x1: X, y1: FRONT, cut: CUT, top: TOP + 8 }],
     blocks: [{ ...span(-X, X, Y0, FRONT), h: IN, top: true, slab: true, mask: false }, ...walls.map(([b]) => ({ ...b, z0: 0, h: TOP, hc: 240, wall: true, room: 0 })), ...sills.map((b) => ({ ...b, h: IN + 12, top: true, room: 0 })), ...stairs, ...desks, ...benches, ...fences],
-    spawns: [[-120, 60], [120, 60], [0, 158], [20, -78]], chips: ['#d9d2c0', '#a9a294', '#7f7a72'], plain: ['#8f8a82', '#b5b3ac', '#2f8a58'],
+    spawns: [[-120, 60], [120, 60], [0, 158], [20, -78], [-190, -30], [190, -30], [-190, 160], [190, 160]], chips: ['#d9d2c0', '#a9a294', '#7f7a72'], plain: ['#8f8a82', '#b5b3ac', '#2f8a58'],
     sea: { z: GROUND + 4, hit(o) { Arena.splash(o.x, o.y, GROUND, ['#d8c9a4', '#b09c74', '#8f7c58'], 40); Sound.slam(); } },
     look: { edge: 0.2, top: [0.86, 0.85, 0.86], side: [0.6, 0.62, 0.7], deep: [0.5, 0.64, 0.82], depth: 720, sky: [0.36, 0.6, 0.94], haze: [0.5, 0.7, 0.95], far: [640, 1900, 1, 0], sun: [-0.45, 0.5, 0.74], sunlight: [0.3, 0.27, 0.2] },
     lights: [[-196, -78], [-20, -78], [180, -78], [-110, -150], [130, -150]].map(([x, y]) => ({ x, y, z: IN + 44, r: 130, color: '#fff0d0', k: 0.34, seed: x, still: true })),

@@ -12,7 +12,7 @@ MAPS.push((() => {
   let heads = [0, 0, 0, 0]; // 프레스 머리가 내려온 정도(0 위, 1 바닥)
   return {
     id: 'plant', name: '제철 공장', about: '컨베이어 벨트가 캐릭터를 쇳물 쪽으로 실어 나릅니다. 벨트에 붉은 네모가 뜨면 프레스가 내려찍으니 비키세요.',
-    floors: [{ pts: deck, skirt: -46 }], blocks: [...posts, ...crates, ...drums], spawns: [[-90, 8], [110, 4], [0, -46], [4, 46]], center: [-90, 4], near: [0.9, 0.6], brink: 32, chips: ['#ffc43c', '#8a8694', '#4a4654'], plain: ['#a83a1c', '#5a5664', '#ffc43c'],
+    floors: [{ pts: deck, skirt: -46 }], blocks: [...posts, ...crates, ...drums], spawns: [[-90, 8], [110, 4], [0, -46], [4, 46], [-240, -104], [-240, 104], [240, -104], [240, 104]], center: [-90, 4], near: [0.9, 0.6], brink: 32, chips: ['#ffc43c', '#8a8694', '#4a4654'], plain: ['#a83a1c', '#5a5664', '#ffc43c'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, HOT, 56); FX.light(o.x, o.y, 180, '#ff8a30', 0.6, 0.9); Sound.hiss(600, 3200, 0.36, 1, 0.7); } },
     look: { edge: 0.8, top: [0.62, 0.58, 0.66], side: [0.5, 0.4, 0.42], deep: [0.55, 0.16, 0.05], depth: 260, ember: [1, 0.42, 0.12], sky: [0.09, 0.06, 0.09], haze: [0.14, 0.07, 0.08], far: [360, 900, 0.95, 0.5], sun: [-0.2, 0.4, 0.9], sunlight: [0.14, 0.13, 0.16], ramp: ['#d8481a', '#f5781e', '#ffb03c', '#fff0a8'], flow: [7, 2, -5, 3] },
     lights: [lit(-230, -60, '#ffd8a0', 170, 0.7), lit(20, -70, '#ffd8a0', 170, 0.7), lit(230, 50, '#ffd8a0', 170, 0.7), lit(-40, 90, '#ffd8a0', 160, 0.6), lit(X + 20, A, '#ff7a24', 140, 1.1, -10), lit(-X - 20, B, '#ff7a24', 140, 1.1, -10), lit(0, -D - 10, '#ff7a24', 150, 0.9, -30), lit(0, D + 10, '#ff7a24', 150, 0.9, -30)], air: { kind: 'ember', colors: ['#ffc43c', '#ff7a24', '#5a4a50'] },

@@ -10,7 +10,7 @@ MAPS.push((() => {
   const lit = (x, y, color, r, k, z = 50) => ({ x, y, z, r, color, k, seed: x - y, still: true });
   return {
     id: 'space', name: '우주 정거장', about: '중력이 약해서 높이 뛰고, 맞으면 멀리 날아갑니다. 가운데 중력 핵이 밝아지면 모두를 구멍 쪽으로 끌어당깁니다.',
-    gravity: 0.5, floors: [{ pts: deck, skirt: -26 }], holes: [hole], blocks: [...boxes, ...dishes], pads, spawns: [[-180, 30], [180, -30], [60, 110], [-60, -110]], center: [-130, 60], near: [0.9, 0.72], brink: 40, chips: ['#eef4ff', '#a8b4cc', '#58e0ff'], plain: ['#0a0c20', '#9aa6c0', '#58e0ff'],
+    gravity: 0.5, floors: [{ pts: deck, skirt: -26 }], holes: [hole], blocks: [...boxes, ...dishes], pads, spawns: [[-180, 30], [180, -30], [60, 110], [-60, -110], [72, -130], [-68, 130], [-176, -88], [176, 88]], center: [-130, 60], near: [0.9, 0.72], brink: 40, chips: ['#eef4ff', '#a8b4cc', '#58e0ff'], plain: ['#0a0c20', '#9aa6c0', '#58e0ff'],
     look: { edge: 0.85, top: [0.66, 0.7, 0.86], side: [0.42, 0.46, 0.66], deep: [0.02, 0.03, 0.1], depth: 6000, sky: [0.012, 0.016, 0.05], haze: [0.012, 0.016, 0.05], far: [2400, 3000, 0.5, 1], sun: [-0.55, -0.35, 0.75], sunlight: [0.34, 0.32, 0.28] },
     lights: [lit(0, 0, CYAN, 190, 1, 6), ...pads.map((p) => lit(p.x, p.y, CYAN, 90, 0.7, 14)), lit(-300, 0, '#ffb45a', 110, 0.8, 30), lit(300, 0, '#ffb45a', 110, 0.8, 30), lit(-186, 96, '#ff5a6a', 90, 0.7, 70), lit(186, -96, '#ff5a6a', 90, 0.7, 70)], air: { kind: 'glint', colors: ['#ffffff', '#8fd8ff'] },
     begin: () => ({ wait: 9, t: -1, puff: 0 }),

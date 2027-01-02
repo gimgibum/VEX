@@ -4,13 +4,14 @@
    주고받는 말(ctl): 손님 hello me loaded sum bye, 방장 room no start snap dropped bye, 둘 다 beat. 싸우는 동안의 입력은 js/lockstep.js 가 fast 로 나른다 */
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 헷갈리는 글자(I, L, O, 0, 1)는 쓰지 않는다
+const SIZES = [2, 4, 6, 8]; // 방의 자리 수
 const FILL = [['none', '없음'], ...Object.entries(LEVELS).map(([k, l]) => [k, l.name])];
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 const Room = {
   NAME: 'noir.name', live: false, host: false, code: '', id: '', signal: null, links: new Map(), early: new Map(), loop: null, acc: 0, beat: 0, count: 0,
-  state: null, // { seats: [null 또는 { id, name, char, ready }], map, level 빈자리를 채울 봇(none 이면 비워 둔다), lives, playing }
+  state: null, // { seats: [null 또는 { id, name, char, ready }] 자리 수만큼, map, level 빈자리를 채울 봇(none 이면 비워 둔다), lives, playing }
   invite: '', name: '', timers: [],
 
   init() {
@@ -41,7 +42,7 @@ const Room = {
 
   create(again) {
     if (!this.able()) return; this.close(); Sound.unlock(); this.code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => LETTERS[b % LETTERS.length]).join(''); this.host = true; this.id = 'host'; this.live = true; this.found = false;
-    this.state = { seats: [{ id: 'host', name: this.name, char: Menu.pick, ready: true }, null, null, null], map: this.last?.map || 'abyss', level: this.last?.level || 'none', lives: this.last?.lives || 3, playing: false };
+    this.state = { seats: Array.from({ length: this.last?.size || 8 }, (_, i) => (i ? null : { id: 'host', name: this.name, char: Menu.pick, ready: true })), map: this.last?.map || 'abyss', level: this.last?.level || 'none', lives: this.last?.lives || 3, playing: false };
     this.signal = new Signal(this.code, 'host', { ready: () => { this.found = true; this.draw(); }, got: (from, b) => this.knock(from, b), taken: () => { if (this.links.size) return; this.create(true); } });
     this.after(12, () => { if (!this.found) { this.lost = true; this.draw(); } }); this.lost = false; this.clock(true); this.show(); if (!again) Sound.just();
   },
@@ -56,7 +57,7 @@ const Room = {
   /* ---- 방장이 하는 일 ---- */
   knock(from, b) { // 손님이 보낸 쪽지
     let link = this.links.get(from); if (link) { link.hear(b); return; } const early = this.early.get(from) || []; if (!b.sdp) { if (this.early.size < 30 && early.length < 40) this.early.set(from, [...early, b]); return; } // offer 보다 먼저 온 candidate
-    if (this.links.size > 12) return; link = new Link(this.signal, from, false, { ctl: (m) => this.hear(from, m), fast: (d) => this.loop?.receive?.(from, d), close: () => this.part(from) }); this.links.set(from, link); link.hear(b).then(() => { for (const c of early) link.hear(c); }); this.early.delete(from);
+    if (this.links.size > 16) return; link = new Link(this.signal, from, false, { ctl: (m) => this.hear(from, m), fast: (d) => this.loop?.receive?.(from, d), close: () => this.part(from) }); this.links.set(from, link); link.hear(b).then(() => { for (const c of early) link.hear(c); }); this.early.delete(from);
     setTimeout(() => { if (!this.seat(from)) link.close(); }, 40000);
   },
   seat(id) { return this.state?.seats.find((s) => s?.id === id); },
@@ -75,7 +76,12 @@ const Room = {
   },
   cast() { for (const [id, l] of this.links) if (this.seat(id)) l.tell({ t: 'room', s: this.state }); this.draw(); },
   shout(m) { for (const l of this.links.values()) l.tell(m); },
-  set(k, v) { if (!this.host || this.state.playing) return; this.state[k] = v; this.last = { map: this.state.map, level: this.state.level, lives: this.state.lives }; this.cast(); },
+  set(k, v) { if (!this.host || this.state.playing) return; this.state[k] = v; this.keep(); this.cast(); },
+  keep() { const { map, level, lives, seats } = this.state; this.last = { map, level, lives, size: seats.length }; }, // 다음에 만드는 방도 같은 조건으로 시작한다
+  resize(n) { // 자리 수를 바꾼다. 줄어드는 쪽에 있던 사람은 빈자리로 옮긴다
+    const { seats, playing } = this.state, people = seats.filter(Boolean).length; if (!this.host || playing) return; if (people > n) { toast(`이미 ${people}명이 있습니다`); this.draw(); return; }
+    const next = Array.from({ length: n }, (_, i) => seats[i] || null); for (const s of seats.slice(n)) if (s) next[next.indexOf(null)] = s; this.state.seats = next; this.keep(); this.cast();
+  },
   why() { // 아직 시작할 수 없는 까닭
     const { seats, level } = this.state, people = seats.filter(Boolean), slow = people.filter((s) => !s.ready).length; if (people.length < 2 && level === 'none') return '한 명 더 들어오면 시작할 수 있습니다. 빈자리를 봇으로 채울 수도 있습니다'; return slow ? `${slow}명이 준비하는 중입니다` : '';
   },
@@ -94,10 +100,10 @@ const Room = {
     else if (m.t === 'snap') this.loop?.snap?.(m); else if (m.t === 'dropped') { if (this.loop && m.n === this.count) { this.loop = null; this.show(); toast('연결이 늦어져 봇이 이어받았습니다'); } } else if (m.t === 'bye') this.leave('방장이 방을 닫았습니다');
   },
   trim(s) { // 받은 방의 상태에서 쓸 것만 옮겨 담는다. 이상하면 null
-    if (!s || !Array.isArray(s.seats) || s.seats.length !== 4) return null; const own = (o, k, or) => (typeof k === 'string' && Object.hasOwn(o, k) ? k : or);
+    if (!s || !Array.isArray(s.seats) || !SIZES.includes(s.seats.length)) return null; const own = (o, k, or) => (typeof k === 'string' && Object.hasOwn(o, k) ? k : or);
     return { seats: s.seats.map((q) => (q && typeof q.id === 'string' ? { id: q.id, name: this.tidy(q.name || '') || '손님', char: own(CHARS, q.char, 'noir'), ready: q.ready === true } : null)), map: MAPS.some((m) => m.id === s.map) ? s.map : 'any', level: own(LEVELS, s.level, 'none'), lives: +s.lives || 3, playing: s.playing === true };
   },
-  sound(m) { return m && Number.isInteger(m.n) && Number.isInteger(m.seed) && MAPS.some((q) => q.id === m.map) && Object.hasOwn(LEVELS, m.level) && m.lives > 0 && Array.isArray(m.seats) && m.seats.length > 1 && m.seats.length < 5 && m.seats.every((s, i) => s && [0, 1, 2, 3].includes(s.slot) && (!i || s.slot > m.seats[i - 1].slot) && typeof s.name === 'string' && typeof s.char === 'string' && Object.hasOwn(CHARS, s.char)) && m.seats.some((s) => s.id === this.id); },
+  sound(m) { return m && Number.isInteger(m.n) && Number.isInteger(m.seed) && MAPS.some((q) => q.id === m.map) && Object.hasOwn(LEVELS, m.level) && m.lives > 0 && Array.isArray(m.seats) && m.seats.length > 1 && m.seats.length <= SLOTS.length && m.seats.every((s, i) => s && Number.isInteger(s.slot) && s.slot >= 0 && s.slot < SLOTS.length && (!i || s.slot > m.seats[i - 1].slot) && typeof s.name === 'string' && typeof s.char === 'string' && Object.hasOwn(CHARS, s.char)) && m.seats.some((s) => s.id === this.id); },
   me(change) { // 내 자리를 바꾼다
     const s = this.seat(this.id); if (!s) return; Object.assign(s, change); if (this.host) this.cast(); else { this.shout({ t: 'me', ...change }); this.draw(); }
   },
@@ -132,10 +138,10 @@ const Room = {
   draw() {
     const { state, host } = this; if (!state || Game.mode !== 'room') return; const mine = this.seat(this.id), many = state.seats.filter(Boolean).length;
     $('room-code').textContent = this.code; $('room-state').textContent = state.playing ? '싸우는 중입니다. 끝나면 함께할 수 있습니다' : host && this.lost && !this.found ? '중개 서버에 닿지 못했습니다. 인터넷 연결을 확인하고 방을 다시 만들어 주세요' : host && !this.found ? '방을 여는 중입니다' : many > 1 ? `${many}명이 모였습니다` : '코드나 링크를 친구에게 보내 주세요';
-    $('seats').replaceChildren(...state.seats.map((s, i) => this.chair(s, i)));
+    $('seats').className = 'of' + state.seats.length; $('seats').replaceChildren(...state.seats.map((s, i) => this.chair(s, i)));
     for (const b of $('room-chars').children) { b.classList.toggle('on', b.dataset.char === mine?.char); b.setAttribute('aria-pressed', b.dataset.char === mine?.char); }
     const map = MAPS.find((m) => m.id === state.map), b = $('room-map'); b.disabled = !host; b.querySelector('b').textContent = map ? map.name : '무작위'; const img = b.querySelector('img'); img.hidden = !map; if (map) img.src = `assets/maps/${map.id}.webp`; b.querySelector('i').hidden = !!map; b.querySelector('small').hidden = !host;
-    $('room-opts').replaceChildren(options('빈자리 봇', FILL, state.level, (v) => this.set('level', v), !host), options('목숨', LIVES, state.lives, (v) => this.set('lives', v), !host));
+    $('room-opts').replaceChildren(options('인원', SIZES.map((n) => [n, n + '명']), state.seats.length, (n) => this.resize(n), !host), options('빈자리 봇', FILL, state.level, (v) => this.set('level', v), !host), options('목숨', LIVES, state.lives, (v) => this.set('lives', v), !host));
     const go = $('room-go'), why = host ? this.why() : ''; go.disabled = state.playing || !!why; go.firstChild.textContent = state.playing ? '싸우는 중' : host ? '시작' : mine?.ready ? '준비 취소' : '준비'; go.classList.toggle('main', host || !mine?.ready); $('room-why').textContent = state.playing ? '' : host ? why : mine?.ready ? '방장이 시작하기를 기다리는 중입니다' : '캐릭터를 고르고 준비를 눌러 주세요';
     clearTimeout(this.wait); const at = map || MAPS[0]; if (at !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'room') { FX.clear(); Arena.load(at); Game.last = performance.now(); } }, 200); // 뒤에 보이는 맵. 미리 만들어 두는 셈이라 시작이 빨라진다
   },

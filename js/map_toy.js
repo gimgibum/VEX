@@ -10,7 +10,7 @@ MAPS.push((() => {
   const A = 205, B = 96, path = (s) => ({ x: Math.cos(s) * A, y: Math.sin(s) * B, turn: Math.atan2(Math.cos(s) * B, -Math.sin(s) * A) });
   return {
     id: 'toy', name: '장난감 책상', about: '태엽 자동차가 책상을 돌며 들이받습니다. 책과 나무 블록 위로 올라가면 피할 수 있습니다. 떨어지면 까마득한 방바닥입니다.',
-    floors: [{ pts: desk, skirt: -20 }], blocks: [...books, step, ...cubes, ...dice, mug, cup, car], spawns: [[-150, 40], [150, -60], [30, -60], [-40, 76]], center: [-110, 60], near: [0.9, 0.6], brink: 32, chips: ['#e8b878', '#c48a50', '#8a5a34'], plain: ['#7a9cc0', '#d8a468', '#e8504c'],
+    floors: [{ pts: desk, skirt: -20 }], blocks: [...books, step, ...cubes, ...dice, mug, cup, car], spawns: [[-150, 40], [150, -60], [30, -60], [-40, 76], [210, 120], [-206, -120], [96, 66], [250, 0]], center: [-110, 60], near: [0.9, 0.6], brink: 32, chips: ['#e8b878', '#c48a50', '#8a5a34'], plain: ['#7a9cc0', '#d8a468', '#e8504c'],
     look: { edge: 0.6, top: [0.74, 0.7, 0.72], side: [0.56, 0.52, 0.58], deep: [0.5, 0.46, 0.52], depth: 900, sky: [0.7, 0.82, 0.94], haze: [0.86, 0.82, 0.8], far: [700, 2000, 0.35, 0.4], sun: [0.45, 0.35, 0.82], sunlight: [0.42, 0.36, 0.24] },
     lights: [{ x: -200, y: -150, z: 130, r: 260, color: '#fff0c0', k: 0.5, seed: 1, still: true }], air: { kind: 'glint', colors: ['#fff8e0', '#ffe8b0'] },
     begin: () => ({ s: 0, v: 0, puff: 0, bombs: [{ x: A, y: 0, r: 34 }] }),

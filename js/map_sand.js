@@ -17,7 +17,7 @@ MAPS.push((() => {
       ...rocks.map(([x, y, r, h]) => ({ x, y, r, h, top: true })),
       ...posts.filter((p) => p[2] > 0).map(([x, y]) => ({ x, y, r: 5, h: 15 })),
     ],
-    spawns: [[-96, -20], [98, 20], [10, -120], [0, 112]], brink: 40, chips: ['#c98f45', '#a8733a', '#8d929f'], plain: ['#a8733a', '#f5cd78', '#8a5a2c'],
+    spawns: [[-96, -20], [98, 20], [10, -120], [0, 112], [140, 80], [104, -104], [-108, 88], [4, -10]], brink: 40, chips: ['#c98f45', '#a8733a', '#8d929f'], plain: ['#a8733a', '#f5cd78', '#8a5a2c'],
     sea: { z: SEA, hit(o) { Arena.splash(o.x, o.y, SEA, ['#e8fffb', '#5fe3e0', '#27c3cc', '#ffffff'], 46); Sound.splat(); Sound.hiss(500, 2600, 0.3, 0.5, 0.7); } },
     look: { edge: 0.22, top: [0.94, 0.9, 0.84], side: [0.56, 0.52, 0.56], deep: [0.03, 0.42, 0.56], sky: [0.5, 0.82, 0.92], haze: [0.5, 0.82, 0.92], far: [520, 1500, 1, 0], sun: [-0.5, 0.45, 0.74], sunlight: [0.3, 0.26, 0.16], ramp: ['#0b86b0', '#129cc0', '#25bccb', '#7beae6'], flow: [7, 3, -6, 4] },
     air: { kind: 'glint', colors: ['#ffffff', '#fff3c8'] },
