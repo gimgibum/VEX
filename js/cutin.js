@@ -142,14 +142,16 @@ const Cutin = {
   beams(t, open, out, m = this.made) {
     const { gl } = this; if (!gl) return; const u = gl.at, L = Math.hypot(1, m.slope), c = (n, v) => gl.uniform3f(u[n], ...rgb(v).map((q) => (q / 255) ** 1.6));
     gl.viewport(0, 0, m.W, m.H); gl.uniform2f(u.size, m.W, m.H); gl.uniform2f(u.mid, m.cx ?? m.W / 2, m.H - m.cy); gl.uniform2f(u.face, m.head.x, m.H - m.head.y); gl.uniform4f(u.view, t + out * 0.12, open, m.half, m.unit); gl.uniform2f(u.dir, 1 / L, m.slope / L); gl.uniform2f(u.back, m.rim ?? (m.wide ? 0 : 1), m.veil ?? (m.wide ? 0 : 1));
-    m.tone.forEach((v, i) => c(['deep', 'tone', 'lite', 'side'][i], v)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    m.tone.forEach((v, i) => c(['deep', 'tone', 'lite', 'side'][i], v));
+    if (m === this.made) { const far = m.half + m.unit * 0.25 + (m.slope * m.W) / 2, low = Math.max(0, Math.floor(m.H - m.cy - far)); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, low, m.W, Math.min(m.H, Math.ceil(m.H - m.cy + far)) - low); } else gl.disable(gl.SCISSOR_TEST); // 컷인은 띠의 둘레만 계산한다. 나머지는 어차피 투명하다
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   },
 
   draw() {
     const q = this.on; if (!q) return; const { g } = View; if (!this.slim) q.blur ||= this.blur(); this.ready(q.kit);
     const t = q.t, out = clamp((t - this.LEN + 0.17) / 0.17, 0, 1), open = easeOut(clamp(t / 0.1, 0, 1)) * (1 - out ** 2);
     if (q.blur) { const k = 1.02 + t * 0.012, { w, h } = View; g.save(); g.globalAlpha = Math.min(1, open); g.imageSmoothingEnabled = true; g.drawImage(q.blur, (w - w * k) / 2, (h - h * k) / 2, w * k, h * k); g.globalAlpha *= 0.3; g.fillStyle = '#0b0812'; g.fillRect(0, 0, w, h); g.restore(); }
-    this.beams(t, open, out); this.paint(q.kit, t, open, out, q.shake);
+    q.full = !!q.blur && open === 1; this.beams(t, open, out); this.paint(q.kit, t, open, out, q.shake);
   },
   // 지금 게임 화면을 흐리게 만든 그림. 작게 줄였다가 차례로 키우면 부드럽게 번진다. 싸움이 멈춰 있으므로 한 번만 만든다
   blur() {

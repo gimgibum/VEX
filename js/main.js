@@ -190,6 +190,7 @@ function drawAir(g, t) {
 function render() {
   const { g, w, h } = View, t = World.time, menu = ['title', 'stage', 'online', 'room'].includes(Game.mode), heroes = menu ? [] : World.heroes;
   g.setTransform(View.scale, 0, 0, View.scale, 0, 0); g.imageSmoothingEnabled = false;
+  if (Cutin.on?.full && Game.mode === 'play') { Cutin.draw(); return; } // 컷인 뒤의 흐린 그림이 화면을 다 덮은 동안에는 가려진 싸움을 그리지 않는다
   g.clearRect(0, 0, w, h);
   Arena.draw(g, t, FX.dark);
 
