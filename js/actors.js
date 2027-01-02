@@ -78,7 +78,7 @@ function strike(p, spec) {
     if (!inside) { if (f.human && f.dodging && dist < (spec.near ?? 120) && along > 0) f.justDodge(p); continue; } // 공격이 나오는 순간 몸을 빼도 완벽 회피다
     const behind = p.kit.backstab && f.kit && !spec.only && !spec.r && f.look.x * v.x + f.look.y * v.y > 0.6; // 등 뒤를 노린 공격은 반드시 치명타
     const tip = spec.far && along > spec.far[0], ice = f.state === 'frozen' ? f.deep : 0; // 얼어 있는 상대를 치면 얼음이 깨지며 더 아프다
-    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.kit.power || 1) * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * (f.plate > World.time ? PLATE.soft : 1) * rand(0.9, 1.1)); // plate: 바위 갑옷을 두르고 있는 동안
+    const crit = behind || rand() < RULES.crit, dmg = Math.round(RULES.atk * (p.kit.power || 1) * (p.human ? 1 : World.level.power) * (spec.mult * (tip ? spec.far[1] : 1) * (crit ? 1.6 : 1) + ice) * (f.plate > World.time ? HEART.soft : 1) * rand(0.9, 1.1)); // plate: 용암 심장이 뛰고 있는 동안
     const push = spec.r && !spec.dir && dist > 1 ? { x: gx / dist, y: gy / dist } : v; // 원은 바깥으로, 상자는 바라보는 쪽으로 밀린다
     if (!f.hurt(dmg, push, spec.pull ? { ...spec, kb: -Math.max(0, along - 34) * 9 } : spec, p)) { if (f.warded === World.time) hits.blocked = true; continue; } // pull: 앞까지 끌어온다
     hits.push(f); p.kit.onHit?.(f, spec, p, tip, dmg);
@@ -139,7 +139,7 @@ class Hero extends Actor {
   constructor(kit, slot, ctl, spawn) {
     super(spawn[0], spawn[1]);
     Object.assign(this, { kit, slot, ctl, human: !!ctl.person, hp: kit.hp || RULES.hp, mp: 60, lives: kit.lives || World.lives, r: kit.r || 10, kos: 0, place: 0, tone: slot ? SLOTS[slot] : 'base', lag: 1 });
-    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, ward: null, warded: -9, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
+    Object.assign(this, { state: 'free', st: 0, stun: 0, act: null, name: '', t: 0, cue: 0, step: 0, stepT: 0, stride: 0, dodgeCd: 0, tired: 0, safe: 0, ghostT: 0, soak: 0, perch: kit.perch ? kit.perch(World.lives) : 0, turn: 1, from: { x: this.x, y: this.y }, air: false, airUsed: false, cd: { skill1: 0, skill2: 0, skill3: 0, ult: 0 }, chill: 0, venom: 0, venomT: 0, venomBy: null, drag: 0, mute: 0, slick: 0, thaw: 0, deep: 0, tags: {}, more: null, ward: null, warded: -9, grip: null, bend: null, tell: null, juggle: 0, by: null, byT: 0, landed: -9, bar: 0, pose: '' });
     this.base = Arena.floor(this.x, this.y); this.turnTo(this.hub());
     this.show('idle', 0); kit.born?.(this);
   }
@@ -312,13 +312,14 @@ class Hero extends Actor {
     if (from && this.act?.parry && this.t > this.act.parry[0] && this.t < this.act.parry[1] && from !== this) { this.act.parried(this, from); return false; } // 받아치기
     if (this.shielded(from, spec)) return false;
     const ice = this.state === 'frozen'; if (ice) this.melt(true);
+    const stout = this.plate > World.time; if (stout) this.soak += Math.min(this.hp, dmg); // 용암 심장: 잃은 체력을 세어 둔다
     this.hp = Math.max(0, this.hp - dmg); this.white = 0.07; this.bar = 3; this.by = from; this.byT = 5;
     if (this.state === 'bound' && this.hp > 0) { this.juggle++; this.ache(spec, from); return true; } // 묶여 있으면 맞아도 밀려나지 않는다
-    if (this.act?.hard && this.hp > 0 && !spec.launch && !spec.big && !(spec.kb < 0)) { this.ache(spec, from); return true; } // hard: 이 기술을 쓰는 동안에는 가벼운 공격에 움찔하지 않는다
+    if ((stout || this.act?.hard) && this.hp > 0 && !spec.launch && !spec.big && !(spec.kb < 0)) { this.ache(spec, from); return true; } // hard: 이 기술을 쓰는 동안에는 가벼운 공격에 움찔하지 않는다
     this.stopAct(); this.tell = this.grip = null; this.step = 0; this.air = false;
     if (spec.gain === undefined || spec.gain) this.juggle++;
     const k = ice && !(spec.kb < 0) ? Math.max(200, (spec.kb || 0) * 1.4) : spec.kb || 60, launched = spec.launch || ice || this.hp <= 0 || this.juggle >= 7 || this.z > 0 || this.state === 'tumble';
-    const heft = this.kit.heft || 1, lift = (1 + heft) / 2; this.vx = v.x * k * heft; this.vy = v.y * k * heft; // heft: 무거운 캐릭터는 덜 밀리고 덜 뜬다
+    const heft = (this.kit.heft || 1) * (stout ? 0.35 : 1), lift = (1 + heft) / 2; this.vx = v.x * k * heft; this.vy = v.y * k * heft; // heft: 무거운 캐릭터는 덜 밀리고 덜 뜬다
     if (k > 0) this.turnTo({ x: -v.x, y: -v.y }); // 때린 쪽을 보며 뒤로 밀린다
     if (launched) { this.vz = Math.max((spec.launch || 0) * lift, this.hp <= 0 ? 170 : 90 * lift); if (this.hp <= 0) { this.vx *= 1.3; this.vy *= 1.3; } this.to('tumble'); }
     else { this.stun = spec.stun ?? (spec.big ? 0.5 : 0.32); this.to('hurt'); }
@@ -408,12 +409,13 @@ class Hero extends Actor {
     this.stopAct(); this.tell = null; this.air = false; this.to('fall'); this.vz = Math.min(this.vz, -30); this.z += this.base || 0; this.base = 0;
     const k = Math.min(1, 170 / (Math.hypot(this.vx, this.vy) || 1)); this.vx *= k; this.vy *= k;
     Arena.keepOut(this, 9);
-    FX.text('RING OUT', this.x, this.y, 30, this.slot ? SLOTS[this.slot] : COLOR.ember, 2, 1.2);
+    if (!this.perch) FX.text('RING OUT', this.x, this.y, 30, this.slot ? SLOTS[this.slot] : COLOR.ember, 2, 1.2);
     Sound.near = this.mine ? 1 : 0.7; Sound.fall();
   }
   in_fall(dt) {
     this.vz -= 620 * Arena.pull * dt; this.z += this.vz * dt; this.x += this.vx * dt; this.y += this.vy * dt; this.vx *= Math.exp(-1.5 * dt); this.vy *= Math.exp(-1.5 * dt);
     Arena.keepOut(this, 9); this.show('flail', this.st);
+    if (this.perch > 0 && this.z < -70) { this.perch--; this.kit.climb(this); return; } // 떨어지다가 되돌아온다
     const sea = Arena.map.sea; if (sea && this.z < sea.z) { sea.hit(this); this.lose(); } else if (this.z < -520) this.lose();
   }
 
@@ -442,8 +444,10 @@ class Hero extends Actor {
   draw(g) {
     if (this.state === 'gone' || this.state === 'out' || (this.state === 'drop' && this.st < 0.25)) return;
     if (this.state === 'free' && this.safe > 0 && !this.act && !(this.calm > World.time) && ((World.time * 24) | 0) & 1) return;
+    if (this.act?.hide?.(this)) return; // hide: 땅속에 들어가 있는 동안
     const p = Cam.project(this.x, this.y, this.z), blink = this.tell && ((this.tell.t * 16) | 0) & 1;
     drawFrame(g, this.kit, this.white > 0 ? 'flash' : blink ? '#ff2a48' : this.tone, this.pose, p.x, p.y, this.dir * this.turn, { bend: this.bend, roll: this.act?.tumble?.(this) || 0, alpha: this.z < -260 ? clamp(1 - (-this.z - 260) / 240, 0, 1) : 1 });
+    this.kit.veil?.(g, this, p); // veil: 몸 위에 덧그리는 것
     if (this.state === 'frozen') iceBlock(g, this, p);
   }
 }

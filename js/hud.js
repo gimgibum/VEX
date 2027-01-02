@@ -26,6 +26,7 @@ const Hud = {
   // 남은 목숨
   pips(g, x, y, h, color) {
     const n = h.lives; for (let i = 0; i < (h.kit.lives || World.lives); i++) for (let j = 0; j < 5; j++) { g.fillStyle = COLOR.ink; g.fillRect(x + i * 8 + 3 - j, y + j, 6, 1); if (j && j < 4) { g.fillStyle = i < n ? color : '#2b2733'; g.fillRect(x + i * 8 + 4 - j, y + j, 4, 1); } }
+    for (let i = 0; i < h.perch; i++) for (let j = 0; j < 4; j++) { const q = x + ((h.kit.lives || World.lives) + i) * 8 + 2; g.fillStyle = COLOR.ink; g.fillRect(q - j, y + j, 2 + j * 2, 2); g.fillStyle = '#9a98a6'; if (j) g.fillRect(q - j + 1, y + j, j * 2, 1); } // 떨어져도 되돌아올 수 있는 횟수
   },
 
   // 기술 칸: 컴퓨터에서는 왼쪽 아래에 세로로, 터치 기기에서는 버튼 위에 같은 그림을 쓴다. 캐릭터를 고를 때마다 다시 채운다.
