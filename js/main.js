@@ -8,7 +8,7 @@ const Game = {
     this.mode = mode;
     for (const m of ['title', 'select', 'stage', 'online', 'room', 'play', 'result']) document.body.classList.toggle(m, m === mode);
     document.body.classList.toggle('training', World.training);
-    Input.buffer.clear(); Cutin.stop(); Title.stop();
+    Input.buffer.clear(); Cutin.stop(); Title.stop(); Music.scene(mode);
   },
   // 시작 화면
   title() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; if (Arena.map !== Title.maps[0]) Arena.load(Title.maps[0]); this.go('title'); Title.again(); },
@@ -107,7 +107,7 @@ function update(dt) {
   if (World.stop > 0) { World.stop -= dt; return; }
   World.update(dt);
   FX.update(dt);
-  if (play && Game.end && (Game.end.t -= dt) <= 0) { const { win, place } = Game.end; Menu.result(win, place, World.player.kos); if (win) Sound.win(); else Sound.lose(); Game.go('result'); }
+  if (play && Game.end && (Game.end.t -= dt) <= 0) { const { win, place } = Game.end; Menu.result(win, place, World.player.kos); Music.finish(win); Game.go('result'); }
 }
 
 function camera(dt) {

@@ -118,7 +118,7 @@ const Room = {
     if (this.loop === loop && loop.done) this.loop = null;
   },
   finish() {
-    const p = World.player, win = p.place === 1; Menu.result(win, p.place, p.kos, Online.ranks()); Online.rest(); if (win) Sound.win(); else Sound.lose(); Game.go('result');
+    const p = World.player, win = p.place === 1; Menu.result(win, p.place, p.kos, Online.ranks()); Online.rest(); Music.finish(win); Game.go('result');
     if (this.host) { this.state.playing = false; for (const s of this.state.seats) if (s && s.id !== 'host') s.ready = false; this.cast(); }
   },
   // 화면이 가려져 있어도 싸움이 이어지도록 일꾼이 시간을 알려 준다
