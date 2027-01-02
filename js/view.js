@@ -48,6 +48,23 @@ class Mesh {
 }
 const ringOf = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n) * TAU, q = typeof r === 'function' ? r(a, i) : r; return [Math.cos(a) * q, Math.sin(a) * q]; });
 
+/* 화질. 화면이 자꾸 밀리면 3D 맵을 작게 그려 늘이고, 바닥 이펙트와 벽에 가린 캐릭터를 덧그리는 판도 작게 쓴다. 캐릭터와 글자는 그대로다. 싸움의 계산과는 상관이 없다
+   size 맵을 몇 배 해상도로 그릴지, pad 덧그리는 판을 몇 분의 일로 줄일지(도트가 어긋나지 않게 화면 배율을 나누어 떨어뜨리는 수만 쓴다) */
+const Quality = {
+  LEVELS: [{ size: 1, pad: 2 }, { size: 0.75, pad: 2 }, { size: 0.55, pad: 3 }, { size: 0.4, pad: 6 }], MODES: { auto: '자동', high: '높음', mid: '보통', low: '낮음' }, mode: 'auto', level: 0, at: 0, n: 0, sum: 0, slow: 0, bad: 0, first: 0, rises: 0, off: false,
+  get now() { return this.LEVELS[this.level]; },
+  get pad() { const s = View.scale; let d = Math.min(s, this.now.pad); while (s % d) d--; return s / d; }, // 덧그리는 판에서 게임 도트 하나의 크기
+  set(mode) { this.mode = Object.hasOwn(this.MODES, mode) ? mode : 'auto'; this.off = false; this.rises = 0; this.go({ auto: 0, high: 0, mid: 1, low: 3 }[this.mode]); },
+  go(level) { this.bad = this.n = this.sum = this.slow = 0; if (level === this.level) return; this.level = level; if (GL.gl && View.w) GL.fit(); },
+  // 한 장마다 얼마나 걸렸는지 본다. 3초 동안 다섯 장에 한 장 넘게 밀리면 한 단계 낮추고, 끝까지 낮춰도 그대로면 그리기 탓이 아니므로 되돌린다
+  watch(now) {
+    const dt = now - this.at; this.at = now; if (this.mode !== 'auto' || this.off || Game.mode !== 'play' || Game.intro < 1 || Cutin.on || Settings.open || dt <= 0 || dt > 250) return;
+    this.n++; this.sum += dt; if (dt > 21) this.slow++; if (this.sum < 1500) return; const each = this.sum / this.n, late = this.slow / this.n > 0.2; this.n = this.sum = this.slow = 0; if (!late) { this.bad = 0; return; }
+    if (++this.bad < 2) return; if (!this.level) this.first = each; if (this.level < this.LEVELS.length - 1) this.go(this.level + 1); else if (each > this.first * 0.9) { this.off = true; this.go(0); } else this.bad = 0;
+  },
+  again() { if (this.mode === 'auto' && this.level && !this.bad && this.rises < 2) { this.rises++; this.go(this.level - 1); } }, // 새 판이 시작될 때 한 단계 올려 본다. 두 번까지만 한다
+};
+
 const GL = {
   gl: null, canvas: null, batches: [], MAX: 20,
 
@@ -151,8 +168,9 @@ const GL = {
 
   free(scene) { const { gl } = this; for (const t of new Set(scene.map((b) => b.tex?.t))) gl.deleteTexture(t); for (const b of scene) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.buf); } },
 
+  fit() { this.resize(View.canvas.width, View.canvas.height); },
   resize(w, h) {
-    const k = Math.min(1, 1200 / h); // 아주 큰 화면에서는 조금 작게 그려 늘인다
+    const k = Math.min(1, 1200 / h) * Quality.now.size; // 아주 큰 화면에서는 조금 작게 그려 늘인다
     this.canvas.width = Math.round(w * k); this.canvas.height = Math.round(h * k);
   },
 

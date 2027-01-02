@@ -15,6 +15,15 @@ const shuffled = (list) => list.map((v) => [roll(), v]).sort((a, b) => a[0] - b[
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
 const groundDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// 흐른 시간을 싸움의 순간(STEP)으로 나눈다. 화면이 1초에 60번쯤 바뀌면 한 장에 꼭 한 순간씩 주고, 쌓인 차이가 한 순간을 넘을 때만 고친다.
+// 시간이 쌓일 때마다 그냥 나누면 0번과 2번이 번갈아 나올 때가 있어, 느리지 않은데도 뚝뚝 끊겨 보인다
+class Pace {
+  constructor() { this.left = 0; }
+  take(dt) {
+    const q = dt / STEP, near = Math.round(q); this.left += q; const n = near && Math.abs(q - near) < 0.18 && Math.abs(this.left - near) < 1 ? near : Math.max(0, Math.round(this.left)); this.left -= n; return n;
+  }
+}
+
 const COLOR = {
   ink: '#0b0812', white: '#ffffff', moon: '#e6e8ff', silver: '#aeb2dc', slate: '#6a65a0', dusk: '#40366a',
   crimson: '#dc2a50', wine: '#7a1636', blood: '#3d0c20', ember: '#ff8c7a', violet: '#8b78e8', gold: '#e8c878',

@@ -109,6 +109,6 @@ class Link {
     } catch (err) { console.warn('연결 쪽지:', err.message); }
   }
   tell(m) { if (this.ctl.readyState === 'open') this.ctl.send(JSON.stringify(m)); }
-  push(buf) { if (this.fast.readyState === 'open' && this.fast.bufferedAmount < 60000) this.fast.send(buf); }
+  push(buf) { if (this.fast.readyState !== 'open' || this.fast.bufferedAmount > 1500) return false; this.fast.send(buf); return true; } // 앞서 보낸 것이 아직 나가지 못했으면 이번에는 거른다. 쌓아 두면 모두 그만큼 늦게 닿는다
   close() { if (this.closed) return; this.closed = true; this.signal.forget(this.to); setTimeout(() => this.pc.close(), 200); this.on.close?.(this.open); } // 마지막 말이 나갈 틈을 준다
 }

@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 const Room = {
-  NAME: 'noir.name', live: false, host: false, code: '', id: '', signal: null, links: new Map(), early: new Map(), loop: null, acc: 0, beat: 0, count: 0,
+  NAME: 'noir.name', live: false, host: false, code: '', id: '', signal: null, links: new Map(), early: new Map(), loop: null, pace: new Pace(), at: 0, beat: 0, count: 0,
   state: null, // { seats: [null 또는 { id, name, char, ready }] 자리 수만큼, map, level 빈자리를 채울 봇(none 이면 비워 둔다), lives, playing }
   invite: '', name: '', timers: [],
 
@@ -90,14 +90,14 @@ const Room = {
     if (!this.host || this.state.playing || this.why()) return; const { state } = this, map = MAPS.find((m) => m.id === state.map) || MAPS[Math.floor(Math.random() * MAPS.length)], free = shuffled(Object.keys(CHARS).filter((c) => !state.seats.some((s) => s?.char === c)));
     const seats = state.seats.map((s, i) => (s ? { slot: i, id: s.id, name: s.name, char: s.char } : state.level === 'none' ? null : { slot: i, id: null, name: '봇 ' + i, char: free.pop() || 'noir' })).filter(Boolean);
     const match = { n: ++this.count, seed: (Math.random() * 2 ** 31) | 0, map: map.id, level: state.level === 'none' ? 'normal' : state.level, lives: state.lives, seats }; state.playing = true; this.cast(); this.shout({ t: 'start', match });
-    this.fight(match, () => { this.loop = new Lead(match, 'host', [...this.links].filter(([id]) => seats.some((s) => s.id === id))); for (const id of this.soon || []) this.loop.ready(id); });
+    this.fight(match, () => { this.loop = new Lead(match, 'host', [...this.links].filter(([id]) => seats.some((s) => s.id === id))); for (const id of this.soon || []) this.loop.ready(id); this.settle((l) => { l.here = true; }); });
   },
 
   /* ---- 손님이 하는 일 ---- */
   heed(m) { // 방장이 한 말
     if (m.t === 'room') { const s = this.trim(m.s), first = !this.state; if (!s) return; this.state = s; if (first) { this.quit(); if (location.hash.slice(1) !== this.code) history.replaceState(null, '', '#' + this.code); Sound.just(); this.show(); } else this.draw(); }
     else if (m.t === 'no') { const why = { version: '방장과 게임 버전이 다릅니다. 둘 다 새로 고친 뒤 다시 들어오세요', full: '방이 가득 찼습니다', out: '방장이 내보냈습니다' }[m.why] || '들어갈 수 없는 방입니다'; this.leave(why); }
-    else if (m.t === 'start' && this.sound(m.match)) { this.count = m.match.n; this.fight(m.match, () => { this.loop = new Follow(m.match, this.id, this.links.get('host')); this.shout({ t: 'loaded', n: m.match.n }); }); }
+    else if (m.t === 'start' && this.sound(m.match)) { this.count = m.match.n; this.fight(m.match, () => { this.loop = new Follow(m.match, this.id, this.links.get('host')); this.settle(() => this.shout({ t: 'loaded', n: m.match.n })); }); }
     else if (m.t === 'snap') this.loop?.snap?.(m); else if (m.t === 'dropped') { if (this.loop && m.n === this.count) { this.loop = null; this.show(); toast('연결이 늦어져 봇이 이어받았습니다'); } } else if (m.t === 'bye') this.leave('방장이 방을 닫았습니다');
   },
   trim(s) { // 받은 방의 상태에서 쓸 것만 옮겨 담는다. 이상하면 null
@@ -113,25 +113,27 @@ const Room = {
 
   /* ---- 한 판 ---- */
   fight(match, then) { // 맵을 만드는 동안 화면이 멈추므로 먼저 알린다
-    this.loop = null; this.soon = []; this.ended = false; this.acc = 0; document.body.classList.add('loading'); Cutin.stop();
-    this.after(0.06, () => { document.body.classList.remove('loading'); if (!this.live) return; Sound.just(); Online.begin(match, this.id); then(); Game.last = performance.now(); });
+    this.loop = null; this.soon = []; this.ended = false; document.body.classList.add('loading'); Cutin.stop();
+    this.after(0.06, () => { document.body.classList.remove('loading'); if (!this.live) return; Sound.just(); Online.begin(match, this.id); then(); Game.last = this.at = performance.now(); this.pace = new Pace(); });
   },
+  // 맵과 캐릭터를 처음 그리는 동안에는 화면이 잠깐 멈춘다. 몇 장 그려 본 뒤에 준비됐다고 해야 시작하자마자 밀리지 않는다
+  settle(fn) { const { loop } = this; let n = 0, done = false; const go = () => { if (done || this.loop !== loop) return; done = true; fn(loop); }, look = () => { if (++n > 5) go(); else requestAnimationFrame(look); }; look(); this.after(1.6, go); },
   // 매 순간: 살아 있다고 알리고, 싸움을 진행한다
-  pump(dt) {
-    if (!this.live) return; const now = performance.now();
+  pump() {
+    if (!this.live) return; const now = performance.now(), dt = clamp((now - this.at) / 1000, 0, 0.5); this.at = now;
     if (now - this.beat > 2000) { this.beat = now; this.shout({ t: 'beat' }); for (const l of [...this.links.values()]) if (l.open && now - l.heard > 12000) l.close(); }
-    const { loop } = this; if (!loop) return; this.acc = Math.min(this.acc + dt, 0.5);
-    while (this.acc >= STEP && this.loop === loop) { this.acc -= STEP; loop.tick(); if (Online.over && !this.ended) { this.ended = true; this.finish(); } }
+    const { loop } = this; if (!loop) return;
+    for (let n = this.pace.take(dt); n > 0 && this.loop === loop; n--) { loop.tick(); if (Online.over && !this.ended) { this.ended = true; this.finish(); } }
     if (this.loop === loop && loop.done) this.loop = null;
   },
   finish() {
     const p = World.player, win = p.place === 1; Menu.result(win, p.place, p.kos, Online.ranks()); Online.rest(); Music.finish(win); Game.go('result');
     if (this.host) { this.state.playing = false; for (const s of this.state.seats) if (s && s.id !== 'host') s.ready = false; this.cast(); }
   },
-  // 화면이 가려져 있어도 싸움이 이어지도록 일꾼이 시간을 알려 준다
+  // 화면이 가려져 있어도 싸움이 이어지도록 일꾼이 시간을 알려 준다. 방장의 화면이 느릴 때도 나누어 주는 일은 제때 해서, 손님들까지 함께 끊기지 않게 한다
   clock(on) {
     this.worker?.terminate(); this.worker = null; if (!on) return;
-    try { this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); this.worker.onmessage = () => { if (document.hidden) advance(performance.now()); }; } catch { /* 가려지면 멈추지만 보이는 동안에는 할 수 있다 */ }
+    try { this.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 8)'], { type: 'text/javascript' }))); this.worker.onmessage = () => { const now = performance.now(), late = now - this.at; if (document.hidden) { if (late > 14) advance(now); } else if (late > 22 && this.loop instanceof Lead) this.pump(); }; } catch { /* 가려지면 멈추지만 보이는 동안에는 할 수 있다 */ }
   },
 
   /* ---- 방 화면 ---- */

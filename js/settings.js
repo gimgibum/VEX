@@ -10,13 +10,14 @@ const Settings = {
     try { s = JSON.parse(localStorage.getItem(this.STORE)) || {}; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
     const vol = (v, d) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
     Sound.setVolume({ master: vol(s.master, Sound.DEFAULT.master), music: vol(s.music, Sound.DEFAULT.music), sfx: vol(s.sfx, Sound.DEFAULT.sfx), muted: s.muted === true });
+    Quality.set(s.quality);
     const keys = s.keys || {};
     if (!keys.run && keys.dodge === 'ShiftLeft') delete keys.dodge; // 회피가 Shift 였을 때 저장된 설정
     Keys.restore(keys);
   },
   save() {
     const { master, music, sfx, muted } = Sound;
-    try { localStorage.setItem(this.STORE, JSON.stringify({ master, music, sfx, muted, keys: Object.fromEntries(Keys.bound) })); } catch { /* 저장하지 못해도 이번 판에는 적용된다 */ }
+    try { localStorage.setItem(this.STORE, JSON.stringify({ master, music, sfx, muted, quality: Quality.mode, keys: Object.fromEntries(Keys.bound) })); } catch { /* 저장하지 못해도 이번 판에는 적용된다 */ }
   },
 
   get open() { return this.box.open; },
@@ -58,6 +59,7 @@ const Settings = {
       document.getElementById('out-' + k).textContent = v;
     }
     document.getElementById('muted').checked = Sound.muted;
+    for (const b of this.box.querySelectorAll('[data-quality]')) b.setAttribute('aria-pressed', b.dataset.quality === Quality.mode);
     for (const b of this.box.querySelectorAll('[data-key]')) {
       const on = b.dataset.key === this.waiting;
       b.textContent = on ? '키를 누르세요' : Keys.show(b.dataset.key);
@@ -90,10 +92,11 @@ const Settings = {
       el.addEventListener('change', () => { Sound.unlock(); if (k !== 'music') Sound.hit(false); this.save(); }); // 바꾼 크기를 바로 들려준다. 음악은 이미 나오고 있다
     }
     document.getElementById('muted').addEventListener('change', (e) => { Sound.setVolume({ muted: e.target.checked }); this.save(); });
+    document.getElementById('quality').append(...Object.entries(Quality.MODES).map(([mode, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.quality = mode; b.textContent = name; b.addEventListener('click', () => { Quality.set(mode); this.save(); this.refresh(); }); return b; }));
     document.getElementById('defaults').addEventListener('click', () => {
       this.waiting = null;
-      Sound.setVolume({ ...Sound.DEFAULT, muted: false }); Keys.restore({});
-      this.save(); this.refresh(); this.say('소리와 키를 기본값으로 되돌렸습니다');
+      Sound.setVolume({ ...Sound.DEFAULT, muted: false }); Quality.set('auto'); Keys.restore({});
+      this.save(); this.refresh(); this.say('소리와 화질과 키를 기본값으로 되돌렸습니다');
     });
     document.getElementById('resume').addEventListener('click', () => this.hide());
     document.getElementById('leave').addEventListener('click', () => { this.hide(); if (Room.live) Room.leave(); else if (['select', 'online'].includes(Game.mode)) Game.title(); else Game.select(); });

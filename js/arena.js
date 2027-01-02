@@ -210,9 +210,9 @@ const Arena = {
   },
   // 바닥에만 보이는 그림. 한 점마다 바닥 모양으로 오려 가며 그리면 몹시 느려서, 따로 그려 두고 바닥 밖을 한 번에 지운 다음 옮긴다
   onFloor(g, draw) {
-    const { width, height } = g.canvas; if (this.deck?.[0].width !== width || this.deck[0].height !== height) this.deck = makeCanvas(width, height); const [c, k] = this.deck;
-    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, width, height); k.setTransform(View.scale, 0, 0, View.scale, 0, 0); k.imageSmoothingEnabled = false; k.save(); draw(k); k.restore();
-    k.globalAlpha = 1; k.globalCompositeOperation = 'destination-in'; k.fillStyle = '#000'; this.traceFloor(k); k.fill(); k.globalCompositeOperation = 'source-over'; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
+    const s = Quality.pad, width = Math.ceil(View.w * s), height = Math.ceil(View.h * s); if (this.deck?.[0].width !== width || this.deck[0].height !== height) this.deck = makeCanvas(width, height); const [c, k] = this.deck;
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, width, height); k.setTransform(s, 0, 0, s, 0, 0); k.imageSmoothingEnabled = false; k.save(); draw(k); k.restore();
+    k.globalAlpha = 1; k.globalCompositeOperation = 'destination-in'; k.fillStyle = '#000'; this.traceFloor(k); k.fill(); k.globalCompositeOperation = 'source-over'; g.save(); g.setTransform(View.scale / s, 0, 0, View.scale / s, 0, 0); g.drawImage(c, 0, 0); g.restore();
   },
 
   // (x, y) 에 선 것을 앞에서 가리는 모양들. [지우는 정도, 화면의 볼록한 둘레] 목록
@@ -251,12 +251,12 @@ const Arena = {
   // 가려지는 부분을 지우고 그린다. draw(g) 는 g 에 그리는 함수, at 은 화면 자리, size 는 그림이 차지하는 너비와 높이
   masked(g, at, shapes, draw, [w, h] = [300, 260]) {
     if (!shapes.length) { draw(g); return; }
-    const s = View.scale, W = Math.ceil(w * s), H = Math.ceil(h * s), ox = Math.round((at.x - w / 2) * s), oy = Math.round((at.y - h * 0.76) * s);
+    const s = Quality.pad, W = Math.ceil(w * s), H = Math.ceil(h * s), ox = Math.round((at.x - w / 2) * s), oy = Math.round((at.y - h * 0.76) * s);
     if (!this.pad || this.pad[0].width < W || this.pad[0].height < H) this.pad = makeCanvas(W, H);
     const [c, k] = this.pad; k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-over'; k.globalAlpha = 1; k.imageSmoothingEnabled = false; k.clearRect(0, 0, W, H); k.setTransform(s, 0, 0, s, -ox, -oy);
     k.save(); draw(k); k.restore(); k.globalCompositeOperation = 'destination-out'; k.fillStyle = '#000';
     for (const v of new Set(shapes.map((q) => q[0]))) { k.globalAlpha = v; k.beginPath(); for (const [u, pts] of shapes) if (u === v) { const l = loopOf(pts); l.forEach(([x, y], i) => (i ? k.lineTo(x, y) : k.moveTo(x, y))); k.closePath(); } k.fill(); }
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, W, H, ox, oy, W, H); g.restore();
+    g.save(); g.setTransform(View.scale / s, 0, 0, View.scale / s, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, W, H, ox, oy, W, H); g.restore();
   },
 };
 function hull(pts) {

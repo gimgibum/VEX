@@ -2,7 +2,7 @@
 // 화면 크기, 게임 흐름, 그리기 순서
 
 const Game = {
-  mode: 'title', intro: 1, acc: 0, last: 0, later: 0, endT: 0, end: null, spot: { x: 0, y: 0 },
+  mode: 'title', intro: 1, pace: new Pace(), last: 0, later: 0, endT: 0, end: null, spot: { x: 0, y: 0 },
 
   go(mode) {
     this.mode = mode;
@@ -32,7 +32,7 @@ const Game = {
   // 내 캐릭터 p 로 싸움 화면을 연다
   ready(p) {
     Sound.quiet = false; this.cx = this.cy = this.cz = undefined; this.spot = { x: p.x, y: p.y }; this.watch = null;
-    prepare(World.heroes); Hud.init(p.kit); this.go('play'); Cutin.ready(p.kit); if (!World.training) toast(Arena.map.name);
+    prepare(World.heroes); Quality.again(); Hud.init(p.kit); this.go('play'); Cutin.ready(p.kit); if (!World.training) toast(Arena.map.name);
   },
   across: ([a, ...rest]) => rest.slice(0, 3).sort((p, q) => Math.hypot(q[0] - a[0], q[1] - a[1]) - Math.hypot(p[0] - a[0], p[1] - a[1]))[0], // 둘이 싸울 때는 가장 먼 자리에서 마주 본다
   // 카메라가 따라가는 캐릭터. 온라인에서 탈락하면 남은 사람을 지켜본다
@@ -241,14 +241,14 @@ function render() {
 
 // 흐른 시간만큼 싸움을 진행한다. 온라인 대전은 설정 창을 열어도 멈추지 않는다
 function advance(now) {
-  const real = Math.max(0, (now - Game.last) / 1000 || 0), dt = Math.min(0.1, real); Game.last = now; Room.pump(Math.min(0.5, real));
+  const real = Math.max(0, (now - Game.last) / 1000 || 0), dt = Math.min(0.1, real); Game.last = now; Room.pump();
   if (World.online) { Input.clock += dt; hotkeys(); if (Cutin.on) Cutin.update(dt); return dt; }
-  Game.acc = Settings.open ? 0 : Game.acc + dt;
-  while (Game.acc >= STEP) { Game.acc -= STEP; update(STEP); }
-  return Settings.open ? 0 : dt;
+  if (Settings.open) return 0;
+  for (let n = Game.pace.take(dt); n > 0; n--) update(STEP);
+  return dt;
 }
 function frame(now) {
-  const dt = advance(now); if (dt || !Settings.open) camera(dt);
+  Quality.watch(now); const dt = advance(now); if (dt || !Settings.open) camera(dt);
   render(); if (Game.mode === 'title') Title.draw(dt);
   requestAnimationFrame(frame);
 }

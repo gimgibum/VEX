@@ -358,3 +358,5 @@ body:not(.training) [data-act="spar"] { visibility: hidden; }
 .foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 10px 0 16px; background: #100c15; }
 .foot button { min-height: 44px; }
 #settings button.main { background: #dc2a50; border-color: #ff8c7a; }
+#settings [aria-pressed='true'] { background: #43142a; border-color: #e6e8ff; border-bottom-color: #dc2a50; font-weight: 700; }
+#quality { margin: 6px 0 4px 4px; }
