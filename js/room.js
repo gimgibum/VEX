@@ -82,6 +82,7 @@ const Room = {
     const { seats, playing } = this.state, people = seats.filter(Boolean).length; if (!this.host || playing) return; if (people > n) { toast(`이미 ${people}명이 있습니다`); this.draw(); return; }
     const next = Array.from({ length: n }, (_, i) => seats[i] || null); for (const s of seats.slice(n)) if (s) next[next.indexOf(null)] = s; this.state.seats = next; this.keep(); this.cast();
   },
+  get heads() { const { seats, level } = this.state; return level === 'none' ? seats.filter(Boolean).length : seats.length; }, // 지금 시작하면 몇 명이 싸우는지
   why() { // 아직 시작할 수 없는 까닭
     const { seats, level } = this.state, people = seats.filter(Boolean), slow = people.filter((s) => !s.ready).length; if (people.length < 2 && level === 'none') return '한 명 더 들어오면 시작할 수 있습니다. 빈자리를 봇으로 채울 수도 있습니다'; return slow ? `${slow}명이 준비하는 중입니다` : '';
   },
@@ -143,7 +144,7 @@ const Room = {
     const map = MAPS.find((m) => m.id === state.map), b = $('room-map'); b.disabled = !host; b.querySelector('b').textContent = map ? map.name : '무작위'; const img = b.querySelector('img'); img.hidden = !map; if (map) img.src = `assets/maps/${map.id}.webp`; b.querySelector('i').hidden = !!map; b.querySelector('small').hidden = !host;
     $('room-opts').replaceChildren(options('인원', SIZES.map((n) => [n, n + '명']), state.seats.length, (n) => this.resize(n), !host), options('빈자리 봇', FILL, state.level, (v) => this.set('level', v), !host), options('목숨', LIVES, state.lives, (v) => this.set('lives', v), !host));
     const go = $('room-go'), why = host ? this.why() : ''; go.disabled = state.playing || !!why; go.firstChild.textContent = state.playing ? '싸우는 중' : host ? '시작' : mine?.ready ? '준비 취소' : '준비'; go.classList.toggle('main', host || !mine?.ready); $('room-why').textContent = state.playing ? '' : host ? why : mine?.ready ? '방장이 시작하기를 기다리는 중입니다' : '캐릭터를 고르고 준비를 눌러 주세요';
-    clearTimeout(this.wait); const at = map || MAPS[0]; if (at !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'room') { FX.clear(); Arena.load(at); Game.last = performance.now(); } }, 200); // 뒤에 보이는 맵. 미리 만들어 두는 셈이라 시작이 빨라진다
+    clearTimeout(this.wait); const at = mapFor(map || MAPS[0], this.heads); if (at !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'room') { FX.clear(); Arena.load(at); Game.last = performance.now(); } }, 200); // 뒤에 보이는 맵. 미리 만들어 두는 셈이라 시작이 빨라진다
   },
   chair(s, i) {
     const { state, host } = this, bot = !s && state.level !== 'none', box = el('div', 'seat' + (s ? '' : ' empty') + (s?.id === this.id ? ' mine' : '') + (s?.ready ? ' ready' : '')); box.style.setProperty('--c', SLOTS[i]);

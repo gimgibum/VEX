@@ -28,14 +28,14 @@ const Cam = {
 
 /* 삼각형을 재질별로 모은다. 꼭짓점 하나: 자리 3, 법선 3, 무늬 자리 2, 색 3, 스스로 빛나는 정도 1 */
 class Mesh {
-  constructor() { this.parts = {}; }
+  constructor() { this.parts = {}; this.warp = null; } // warp: 꼭짓점을 옮겨 놓는 함수(map_base.js 의 grow)
   list(tex) { return (this.parts[tex] ||= []); }
   // 네 꼭짓점은 왼쪽 아래부터 돌아가며. uv: [u0, v0, u1, v1] (도트 단위)
   quad(tex, a, b, c, d, n, uv, tint = [1, 1, 1], glow = 0, tint2 = tint) {
-    const l = this.list(tex), [u0, v0, u1, v1] = uv, V = (p, u, v, t) => l.push(...p, ...n, u, v, ...t, glow);
+    if (this.warp) [a, b, c, d] = [a, b, c, d].map(this.warp); const l = this.list(tex), [u0, v0, u1, v1] = uv, V = (p, u, v, t) => l.push(...p, ...n, u, v, ...t, glow);
     V(a, u0, v0, tint); V(b, u1, v0, tint); V(c, u1, v1, tint2); V(a, u0, v0, tint); V(c, u1, v1, tint2); V(d, u0, v1, tint2);
   }
-  tri(tex, a, b, c, n, uvs, tint = [1, 1, 1], glow = 0) { const l = this.list(tex); [a, b, c].forEach((p, i) => l.push(...p, ...n, ...uvs[i], ...tint, glow)); }
+  tri(tex, a, b, c, n, uvs, tint = [1, 1, 1], glow = 0) { const l = this.list(tex); (this.warp ? [a, b, c].map(this.warp) : [a, b, c]).forEach((p, i) => l.push(...p, ...n, ...uvs[i], ...tint, glow)); }
   // 둘레를 따라 선 기둥 모양의 벽. rim0, rim1: 아래와 위의 둘레 [x, y] 목록
   wall(tex, rim0, rim1, z0, z1, { v = z1 - z0, tint, tint2, glow = 0, inward = false, uscale = 1 } = {}) {
     let u = 0;
@@ -58,20 +58,20 @@ const GL = {
     const VS = `#version 300 es
       precision highp float;
       layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in vec3 c; layout(location=4) in float g;
-      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide; uniform vec3 move, spin;
+      uniform vec3 eye; uniform vec4 rot; uniform vec4 lens; uniform vec2 size; uniform vec2 slide; uniform vec3 move, spin; uniform float span;
       out vec3 P; out vec3 N; out vec2 T; out vec3 C; out float G;
       void main() {
         P = p; N = n; T = t + slide; C = c; G = g;
         if (spin.z != 0.) { mat2 m = mat2(cos(spin.z), sin(spin.z), -sin(spin.z), cos(spin.z)); P.xy = m * (P.xy - spin.xy) + spin.xy; N.xy = m * N.xy; } P += move;
         vec3 r = P - eye; float x = r.x * rot.x + r.y * rot.y, k = r.y * rot.x - r.x * rot.y, d = lens.x - k * rot.z - r.z * rot.w, F = lens.x * lens.y;
-        float u = r.z * rot.z - k * rot.w;
-        gl_Position = vec4(x * F * 2. / size.x, (u * F - x * F * lens.w - lens.z * d) * 2. / size.y, (d * 3100. - 2. * 3000. * 100.) / 2900., d);
+        float u = r.z * rot.z - k * rot.w, Z = 3000. * max(span, 1.);
+        gl_Position = vec4(x * F * 2. / size.x, (u * F - x * F * lens.w - lens.z * d) * 2. / size.y, (d * (Z + 100.) - 2. * Z * 100.) / (Z - 100.), d);
       }`;
     const FS = `#version 300 es
       precision highp float;
       in vec3 P; in vec3 N; in vec2 T; in vec3 C; in float G;
       uniform sampler2D img; uniform vec2 dim; uniform vec4 lp[${this.MAX}]; uniform vec3 lc[${this.MAX}]; uniform int ln; uniform int kind;
-      uniform vec2 toward; uniform vec3 topAmb, sideAmb, deep, ember, sunDir, sunCol, haze, ramp[4]; uniform vec4 far, room, flow; uniform float dark, time, depth, veil, cut;
+      uniform vec2 toward; uniform vec3 topAmb, sideAmb, deep, ember, sunDir, sunCol, haze, ramp[4]; uniform vec4 far, room, flow; uniform float dark, time, depth, veil, cut, span;
       out vec4 o;
       // 도트 무늬를 크게 봐도 또렷하고, 비스듬히 봐도 지글거리지 않게 읽는다
       vec4 read(vec2 t) {
@@ -82,7 +82,7 @@ const GL = {
       void main() {
         if (kind == 2) { // 안개: 두 겹의 얼룩이 서로 다르게 흐른다
           float a = texture(img, (T + vec2(time * 5., time * 2.)) / dim).r, b = texture(img, (T * 1.7 - vec2(time * 7., -time * 3.)) / dim).r;
-          float m = smoothstep(.35, .95, a * .6 + b * .6) * G * smoothstep(345., 285., length(P.xy)); o = vec4(mix(C, vec3(.03, .015, .06), dark * .6), m); return;
+          float m = smoothstep(.35, .95, a * .6 + b * .6) * G * smoothstep(345., 285., length(P.xy) / span); o = vec4(mix(C, vec3(.03, .015, .06), dark * .6), m); return;
         }
         if (kind == 5) { // 물, 용암, 구름: 두 겹의 물결이 엇갈려 흐르고, 네 단계의 색으로 나뉜다
           vec2 q = floor(T); float a = texture(img, (q + time * flow.xy) / dim).r, b = texture(img, (vec2(q.x * 1.13 + q.y * .31, q.y * 1.29 - q.x * .17) + time * flow.zw) / dim).r, m = a * .55 + b * .55 + (bayer(ivec2(q)) - .5) * .05;
@@ -97,7 +97,7 @@ const GL = {
         }
         if (kind == 3 && veil > bayer(ivec2(gl_FragCoord.xy) / 2) && P.z > cut) { vec2 q = P.xy - toward * 16.; if (q.x > room.x && q.x < room.z && q.y > room.y && q.y < room.w) discard; } // 방 앞쪽의 벽은 낮춘다
         if (kind == 4 && veil > bayer(ivec2(gl_FragCoord.xy) / 2)) discard; // 지붕
-        if (kind == 1 && dot(P.xy, toward) > 70. + 110. * bayer(ivec2(floor(T)))) discard; // 카메라 쪽 관중석은 걷어 내고 안을 보여 준다
+        if (kind == 1 && dot(P.xy, toward) > (70. + 110. * bayer(ivec2(floor(T)))) * span) discard; // 카메라 쪽 관중석은 걷어 내고 안을 보여 준다
         vec4 t = read(T);
         if (t.a < .5) discard;
         vec3 q = floor(P) + .5, n = normalize(N); // 빛도 도트 단위로 계산한다
@@ -145,9 +145,11 @@ const GL = {
       const vao = gl.createVertexArray(), buf = gl.createBuffer(), [base, part] = name.split('#'), [kind, room] = [map.kinds?.[base] || 0].flat();
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
       [3, 3, 2, 3, 1].reduce((at, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, at); return at + n * 4; }, 0);
-      return { name, tex: tex[map.alias?.[base] || base], vao, n: data.length / 12, kind, room, slide: map.slide?.[base], move: map.move?.[base], spin: map.spin?.[base], part: +part };
+      return { name, tex: tex[map.alias?.[base] || base], vao, buf, n: data.length / 12, kind, room, slide: map.slide?.[base], move: map.move?.[base], spin: map.spin?.[base], part: +part };
     }).sort((a, b) => (a.kind === 2) - (b.kind === 2));
   },
+
+  free(scene) { const { gl } = this; for (const t of new Set(scene.map((b) => b.tex?.t))) gl.deleteTexture(t); for (const b of scene) { gl.deleteVertexArray(b.vao); gl.deleteBuffer(b.buf); } },
 
   resize(w, h) {
     const k = Math.min(1, 1200 / h); // 아주 큰 화면에서는 조금 작게 그려 늘인다
@@ -160,7 +162,7 @@ const GL = {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...sky.map((v) => v * (1 - dark * 0.5)), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(u.eye, Cam.x, Cam.y, Cam.z); gl.uniform4f(u.rot, Cam.cy, Cam.sy, Cam.cp, Cam.sp); gl.uniform4f(u.lens, Cam.dist, Cam.zoom, Cam.lift, Cam.roll); gl.uniform2f(u.size, View.w, View.h);
-    gl.uniform2f(u.toward, -Cam.sy, Cam.cy); gl.uniform1f(u.time, time); gl.uniform1f(u.dark, dark); gl.uniform1f(u.depth, look.depth || 330);
+    gl.uniform2f(u.toward, -Cam.sy, Cam.cy); gl.uniform1f(u.time, time); gl.uniform1f(u.dark, dark); gl.uniform1f(u.depth, look.depth || 330); gl.uniform1f(u.span, look.span || 1);
     gl.uniform3fv(u.topAmb, look.top); gl.uniform3fv(u.sideAmb, look.side); gl.uniform3fv(u.deep, look.deep); gl.uniform3fv(u.ember, look.ember || [0, 0, 0]);
     gl.uniform3fv(u.haze, haze); gl.uniform4fv(u.far, far); gl.uniform3fv(u.sunDir, look.sun || [0, 0, 1]); gl.uniform3fv(u.sunCol, look.sunlight || [0, 0, 0]);
     gl.uniform3fv(u['ramp[0]'], (look.ramp || ['#000000', '#000000', '#000000', '#000000']).flatMap((c) => rgb(c).map((v) => v / 255))); gl.uniform4fv(u.flow, look.flow || [5, 2, -4, 3]);

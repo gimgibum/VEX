@@ -1,29 +1,29 @@
 'use strict';
 // 나락 투기장: 관중석으로 둘러싸인, 낭떠러지 위의 둥근 바닥
 
-MAPS.push((() => {
-  const N = 72, near = (a, b, w) => { const d = Math.abs(((a - b + 540) % 360) - 180); return d < w ? 1 - d / w : 0; };
+MAPS.push(sized((K, at) => {
+  const N = Math.round(72 * K), near = (a, b, w) => { const d = Math.abs(((a - b + 540) % 360) - 180); return d < w ? 1 - d / w : 0; };
   // 둥근 바닥의 세 곳이 무너져 내려 안쪽으로 파여 있다
-  const rim = ringOf(N, (a, i) => { const g = (a / TAU) * 360; return 214 - 46 * near(g, 22, 15) ** 0.6 - 36 * near(g, 168, 12) ** 0.6 - 40 * near(g, 262, 13) ** 0.6 - ((near(g, 22, 20) || near(g, 168, 17) || near(g, 262, 18)) ? hash(i, 3) * 9 : hash(i, 7) * 1.5); });
-  const posts = [45, 135, 225, 315].map((g) => { const a = (g / 360) * TAU; return { x: Math.cos(a) * 178, y: Math.sin(a) * 178, r: 11, h: 34 }; });
+  const rim = ringOf(N, (a, i) => { const g = (a / TAU) * 360; return K * (214 - 46 * near(g, 22, 15) ** 0.6 - 36 * near(g, 168, 12) ** 0.6 - 40 * near(g, 262, 13) ** 0.6 - ((near(g, 22, 20) || near(g, 168, 17) || near(g, 262, 18)) ? hash(i, 3) * 9 : hash(i, 7) * 1.5)); });
+  const posts = [45, 135, 225, 315].map((g) => { const a = (g / 360) * TAU; return { x: Math.cos(a) * 178 * K, y: Math.sin(a) * 178 * K, r: 11, h: 34 }; }), S = 2 * Math.round(256 * K), R0 = 214 * K + 131; // S 바닥 무늬의 크기, R0 관중석이 시작하는 반지름
   return {
     id: 'abyss', name: '나락 투기장', about: '관중이 지켜보는 둥근 바닥. 장애물이 적어 실력으로 겨루기 좋습니다.', open: true,
     floors: [{ pts: rim, skirt: -460, taper: 0.86 }],
     blocks: posts.map((p) => ({ ...p, ghost: 1, pieces: [[[13, 0], [13, 5], [13, p.h - 1], [13, p.h + 4]].flatMap(([r, z]) => ringOf(8, r, 0.5).map(([x, y]) => [p.x + x, p.y + y, z]))] })),
     flames: posts.map((p, i) => ({ x: p.x, y: p.y, z: p.h + 5, seed: i * 0.37 })),
-    spawns: [[-92, 46], [92, -46], [70, 78], [-70, -78], [-32, 156], [36, -156], [-164, -24], [150, 14]],
-    look: { top: [0.5, 0.47, 0.62], side: [0.27, 0.25, 0.4], deep: [0.052, 0.03, 0.085], ember: [0.85, 0.24, 0.16] },
+    spawns: at([[-92, 46], [92, -46], [70, 78], [-70, -78], [-32, 156], [36, -156], [-164, -24], [150, 14]]),
+    look: { span: R0 / 345, top: [0.5, 0.47, 0.62], side: [0.27, 0.25, 0.4], deep: [0.052, 0.03, 0.085], ember: [0.85, 0.24, 0.16] },
     lights: posts.map((p, i) => ({ x: p.x, y: p.y, z: p.h + 26, r: 250, color: '#ff9a4a', k: 0.95, seed: i * 1.7 })),
 
     textures() {
       // 바닥: 겹겹의 둥근 돌판, 가운데에는 X 문장
-      const S = 512, cracks = new Map();
-      for (let n = 0; n < 26; n++) { // 금: 가장자리에서 안쪽으로 구불구불 뻗는다
-        let a = hash(n, 1) * TAU, r = n < 16 ? 205 : 60 + hash(n, 9) * 120, x = Math.cos(a) * r, y = Math.sin(a) * r, t = a + Math.PI + (hash(n, 2) - 0.5);
+      const cracks = new Map(), many = Math.round(26 * K * K);
+      for (let n = 0; n < many; n++) { // 금: 가장자리에서 안쪽으로 구불구불 뻗는다
+        let a = hash(n, 1) * TAU, r = n < many * 0.6 ? 205 * K : 60 + hash(n, 9) * 120 * K, x = Math.cos(a) * r, y = Math.sin(a) * r, t = a + Math.PI + (hash(n, 2) - 0.5);
         for (let k = 0, len = 18 + hash(n, 4) * 46; k < len; k++) { cracks.set(Math.round(x) + ',' + Math.round(y), 1); if (k < len * 0.4) cracks.set(Math.round(x + 1) + ',' + Math.round(y), 1); t += (hash(n, k, 5) - 0.5) * 1.1; x += Math.cos(t); y += Math.sin(t); }
       }
       const P = { a: '#8b8296', b: '#7c7389', c: '#978ea1', line: '#3d354a', lit: '#aba2b4', shade: '#665d74', crack: '#332c40', gold: '#c79a5a', gold2: '#8a6437', red: '#a82a46', red2: '#7c1e36', core: '#4c4259', rim: '#b9b0c2' };
-      const rings = [[58, 1], [64, 0], [104, 16, 0], [146, 24, 0.5], [190, 32, 0], [240, 40, 0.5]]; // [바깥 반지름, 나눈 수, 어긋남]
+      const rings = [[58, 1], [64, 0], [104, 16, 0], [146, 24, 0.5], [190, 32, 0], [240, 40, 0.5], [292, 48, 0], [345, 56, 0.5]]; // [바깥 반지름, 나눈 수, 어긋남]
       const floor = bake(S, S, (px, py) => {
         const x = px - S / 2 + 0.5, y = py - S / 2 + 0.5, r = Math.hypot(x, y), a = Math.atan2(y, x), e = starDist(rim, x, y);
         if (e < -3) return P.shade;
@@ -87,7 +87,7 @@ MAPS.push((() => {
     },
 
     build(m) {
-      const up = UP, C = 256;
+      const up = UP, C = S / 2;
       for (let i = 0; i < N; i++) { const a = rim[i], b = rim[(i + 1) % N]; m.tri('floor', [0, 0, 0], [...a, 0], [...b, 0], up, [[C, C], [a[0] + C, a[1] + C], [b[0] + C, b[1] + C]]); }
       // 바닥판의 옆면과 그 아래로 끝없이 내려가는 바위기둥
       const inset = (k, j) => rim.map(([x, y], i) => { const q = k - hash(i, j) * 0.05; return [x * q, y * q]; }), r1 = inset(0.97, 1), r2 = inset(0.9, 2), r3 = inset(0.84, 3);
@@ -98,24 +98,24 @@ MAPS.push((() => {
         m.wall('brick', at(13), at(13), 0, 5); cap(13, 5); m.wall('brick', at(9.5), at(9), 5, p.h - 5); m.wall('brick', at(9), at(13), p.h - 5, p.h); m.wall('slab', at(13), at(13), p.h, p.h + 4, { tint: [0.45, 0.38, 0.42] }); cap(12.9, p.h + 3.5, [1.5, 0.7, 0.35]);
       }
       // 낭떠러지를 둘러싼 관중석: 안쪽 벽, 계단식 자리와 관중, 아치 벽, 횃불과 깃발
-      const K = 60, R0 = 345, tiers = 4, warm = [1.25, 1.02, 0.9];
-      const ring = (r) => ringOf(K, r, 0.5);
+      const Q = Math.round(60 * K), tiers = 4, warm = [1.25, 1.02, 0.9];
+      const ring = (r) => ringOf(Q, r, 0.5);
       m.wall('rock2', ring(R0), ring(R0), -460, -34, { inward: true, v: 426 }); m.wall('brick2', ring(R0), ring(R0), -34, -6, { inward: true });
       for (let k = 0; k < tiers; k++) {
         const r = R0 + k * 27, z = -6 + k * 17, a = ring(r), b = ring(r + 27), tint = [0.8 + k * 0.12, 0.76 + k * 0.1, 0.8 + k * 0.08];
-        a.forEach((p, i) => { const q = a[(i + 1) % K], s = b[(i + 1) % K], t = b[i]; m.quad('seat', [...p, z], [...q, z], [...s, z], [...t, z], up, [0, 27, 32, 0], tint); });
+        a.forEach((p, i) => { const q = a[(i + 1) % Q], s = b[(i + 1) % Q], t = b[i]; m.quad('seat', [...p, z], [...q, z], [...s, z], [...t, z], up, [0, 27, 32, 0], tint); });
         m.wall('seat', b, b, z, z + 17, { inward: true, tint });
         m.wall('crowd', ring(r + 15), ring(r + 15), z, z + 32, { inward: true, v: 32, tint: [1, 0.94, 0.96], glow: 0.5 });
       }
       const Rb = R0 + tiers * 27, zb = -6 + tiers * 17;
-      m.wall('arch', ring(Rb), ring(Rb), zb, zb + 96, { inward: true, v: 96, tint: warm, uscale: 64 / Math.round((TAU * Rb) / K) * 1.0 });
-      for (let i = 0; i < K; i++) {
-        const a = ((i + 0.5) / K) * TAU, c = Math.cos(a), s = Math.sin(a), face = (w, r, z0, z1, tex, uv, glow) => { const x = c * r, y = s * r; m.quad(tex, [x + s * w, y - c * w, z0], [x - s * w, y + c * w, z0], [x - s * w, y + c * w, z1], [x + s * w, y - c * w, z1], [-c, -s, 0], uv, [1, 1, 1], glow); };
+      m.wall('arch', ring(Rb), ring(Rb), zb, zb + 96, { inward: true, v: 96, tint: warm, uscale: 64 / Math.round((TAU * Rb) / Q) * 1.0 });
+      for (let i = 0; i < Q; i++) {
+        const a = ((i + 0.5) / Q) * TAU, c = Math.cos(a), s = Math.sin(a), face = (w, r, z0, z1, tex, uv, glow) => { const x = c * r, y = s * r; m.quad(tex, [x + s * w, y - c * w, z0], [x - s * w, y + c * w, z0], [x - s * w, y + c * w, z1], [x + s * w, y - c * w, z1], [-c, -s, 0], uv, [1, 1, 1], glow); };
         if (i % 5 === 2) face(16, Rb - 2, zb + 8, zb + 88, 'banner', [0, 80, 32, 0], 0.25); else if (i % 5 === 0) face(7, Rb - 4, zb + 56, zb + 76, 'torch', [0, 16, 8, 0], 1);
       }
       // 기둥과 관중석을 잇는 쇠사슬
       posts.forEach((p) => {
-        const a = Math.atan2(p.y, p.x), c = Math.cos(a), s = Math.sin(a), n = 14, from = 200, to = R0 + 2, at = (i) => { const t = i / n, r = lerp(from, to, t); return [c * r, s * r, lerp(-8, -14, t) - Math.sin(t * Math.PI) * 22]; };
+        const a = Math.atan2(p.y, p.x), c = Math.cos(a), s = Math.sin(a), n = 14, from = 200 * K, to = R0 + 2, at = (i) => { const t = i / n, r = lerp(from, to, t); return [c * r, s * r, lerp(-8, -14, t) - Math.sin(t * Math.PI) * 22]; };
         for (let i = 0; i < n; i++) {
           const q = at(i), w = at(i + 1), l = Math.hypot(w[0] - q[0], w[1] - q[1], w[2] - q[2]), u = i * 11;
           m.quad('chain', [q[0], q[1], q[2] - 4], [w[0], w[1], w[2] - 4], [w[0], w[1], w[2] + 4], [q[0], q[1], q[2] + 4], up, [u, 8, u + l, 0]);
@@ -123,11 +123,11 @@ MAPS.push((() => {
         }
       });
       // 안개 세 겹. 깊을수록 붉다
-      [[-330, [0.72, 0.2, 0.13], 0.95], [-215, [0.4, 0.12, 0.26], 0.6], [-115, [0.27, 0.2, 0.42], 0.36]].forEach(([z, tint, k]) => { const R = 345; m.quad('mist', [-R, -R, z], [R, -R, z], [R, R, z], [-R, R, z], up, [-R, -R, R, R], tint, k); });
+      [[-330, [0.72, 0.2, 0.13], 0.95], [-215, [0.4, 0.12, 0.26], 0.6], [-115, [0.27, 0.2, 0.42], 0.36]].forEach(([z, tint, k]) => { const R = R0; m.quad('mist', [-R, -R, z], [R, -R, z], [R, R, z], [-R, R, z], up, [-R, -R, R, R], tint, k); });
     },
     // 같은 무늬를 쓰지만 카메라 쪽을 걷어 내야 하는 것은 이름을 따로 둔다
     alias: { rock2: 'rock', brick2: 'brick', slab: 'seat' },
     kinds: { rock2: 1, brick2: 1, seat: 1, crowd: 1, arch: 1, banner: 1, torch: 1, mist: 2 },
     slide: { crowd: (t) => [0, (t * 2.6) % 2 < 1 ? 0 : 32], torch: (t) => [(t * 7) % 2 < 1 ? 0 : 8, 0] },
   };
-})());
+}));

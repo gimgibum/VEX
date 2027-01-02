@@ -15,7 +15,7 @@ const Game = {
   select() { FX.clear(); World.clear(); World.player = null; World.training = false; this.end = null; if (Arena.map !== MAPS[0]) Arena.load(MAPS[0]); this.mx = this.my = undefined; Cam.yaw = 0.5; Cam.refresh(); this.go('select'); Menu.stage(); }, // 캐릭터 시범은 늘 첫 맵에서 보여 준다
 
   start(training) {
-    const map = Menu.field(), { match } = Menu, kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
+    const { match } = Menu, map = mapFor(Menu.field(), training ? 1 : match.bots + 1), kits = Object.values(CHARS), mine = CHARS[Menu.pick], rest = shuffled(kits.filter((k) => k !== mine)); // 봇의 캐릭터는 판마다 섞는다
     Sound.unlock(); Sound.just(); FX.clear(); if (map !== Arena.map) Arena.load(map);
     World.clear(); Object.assign(World, { training, level: LEVELS[training ? 'normal' : match.level], lives: training ? RULES.lives : match.lives, combo: 0, comboDmg: 0, best: 0, total: 0 }); World.log.length = 0;
     Cam.yaw = Cam.yawTo = 0; Cam.refresh();
@@ -114,7 +114,7 @@ function camera(dt) {
   Cam.roll = 0;
   if (['title', 'stage', 'online', 'room'].includes(Game.mode)) { // 맵을 천천히 돌며 비춘다
     const pick = Game.mode !== 'title', side = pick && View.w > View.h * 1.5 && innerHeight < 560, yaw = World.time * 0.07 + 0.3, off = side ? 0.3 : !pick && View.w > View.h ? 0.16 : 0, x = Math.cos(yaw) * View.w * off, y = Math.sin(yaw) * View.w * off; // 메뉴나 캐릭터가 없는 쪽에 맵이 오게 한다
-    Object.assign(Cam, { yaw, pitch: pick ? 0.55 : 0.5, zoom: Math.max(pick ? 0.6 : 0.74, Math.min(1, View.w / 900)) * (pick ? 0.92 : 1), x, y, z: 36, lift: View.h * (!pick ? 0.06 : side ? 0 : View.h > View.w ? -0.2 : -0.19) });
+    Object.assign(Cam, { yaw, pitch: pick ? 0.55 : 0.5, zoom: (Math.max(pick ? 0.6 : 0.74, Math.min(1, View.w / 900)) * (pick ? 0.92 : 1)) / (Arena.map.size || 1), x, y, z: 36, lift: View.h * (!pick ? 0.06 : side ? 0 : View.h > View.w ? -0.2 : -0.19) });
     Cam.refresh(); return;
   }
   if (Game.mode === 'select') { // 시범을 보이는 캐릭터를 메뉴에 가리지 않는 자리에 비춘다
@@ -171,9 +171,9 @@ function drawTags(g, f) {
 // 떠다니는 것. 맵의 air 가 고른다: ember 아래에서 올라오는 불티(적지 않으면 이것), snow 내리는 눈, wind 옆으로 날리는 먼지, glint 천천히 떠다니는 빛
 const motes = Array.from({ length: 64 }, () => { const a = rand(TAU), r = rand(60, 340); return { x: Math.cos(a) * r, y: Math.sin(a) * r, h: rand(440), v: rand(14, 40), s: rand(TAU), hot: rand() < 0.6 }; });
 function drawAir(g, t) {
-  const { kind = 'ember', colors = ['#ff9a4a', '#dc2a50', '#6a4468'] } = Arena.map.air || {}, wrap = (v, n) => ((v % n) + n) % n, mx = Cam.x, my = Cam.y;
+  const { kind = 'ember', colors = ['#ff9a4a', '#dc2a50', '#6a4468'] } = Arena.map.air || {}, wrap = (v, n) => ((v % n) + n) % n, mx = Cam.x, my = Cam.y, wide = Arena.map.size || 1;
   for (const m of motes) {
-    let x = m.x, y = m.y, z;
+    let x = m.x * wide, y = m.y * wide, z;
     if (kind === 'ember') {
       z = ((m.h + t * m.v) % 440) - 260; x += Math.sin(t * 0.6 + m.s) * 14; y += Math.cos(t * 0.5 + m.s) * 14;
       if ((z < 0 && (Arena.edge(x, y) > -6 || Cam.toView({ x, y }).y < 0)) || Math.sin(t * 3 + m.s) < -0.5) continue;

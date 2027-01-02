@@ -70,7 +70,7 @@ const Menu = {
   },
   load() {
     try { const s = JSON.parse(localStorage.getItem(this.STORE)) || {}, { match } = this; if (BOTS.includes(s.bots)) match.bots = s.bots; if (Object.hasOwn(LEVELS, s.level)) match.level = s.level; if (LIVES.some(([n]) => n === s.lives)) match.lives = s.lives; } catch { /* 저장소를 쓸 수 없으면 기본값으로 시작한다 */ }
-    const set = (k) => (v) => { this.match[k] = v; try { localStorage.setItem(this.STORE, JSON.stringify(this.match)); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } };
+    const set = (k) => (v) => { this.match[k] = v; try { localStorage.setItem(this.STORE, JSON.stringify(this.match)); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } if (k === 'bots' && Game.mode === 'stage') this.chart(this.map, true); };
     document.getElementById('match').replaceChildren(options('봇', BOTS.map((n) => [n, n + '명']), this.match.bots, set('bots')), options('난이도', Object.entries(LEVELS).map(([k, l]) => [k, l.name]), this.match.level, set('level')), options('목숨', LIVES, this.match.lives, set('lives')));
   },
   // 시작 화면에서 고른 쪽으로 간다. 얼굴을 눌러 머물게 한 캐릭터가 있으면 그 캐릭터부터 보여 준다
@@ -121,11 +121,12 @@ const Menu = {
   chart(id, quiet) {
     if (!quiet && id !== this.map) Sound.swing(1); this.map = id; const m = MAPS.find((q) => q.id === id), put = (at, text) => { document.getElementById(at).textContent = text; };
     for (const k in this.tiles) { this.tiles[k].classList.toggle('on', k === id); this.tiles[k].setAttribute('aria-pressed', k === id); }
-    put('map-name', m ? m.name : '무작위'); put('map-about', m ? m.about : '여덟 맵 가운데 하나가 시작할 때마다 새로 정해집니다.'.replace('여덟', ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][MAPS.length] || MAPS.length + '개'));
-    clearTimeout(this.wait); if (m && m !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'stage' && this.map === id) { FX.clear(); Arena.load(m); } }, quiet ? 0 : 130); // 빠르게 넘기는 동안에는 불러오지 않는다
+    put('map-name', m ? m.name : '무작위'); const big = m && mapFor(m, this.heads); put('map-about', m ? m.about + (big !== m ? ' 여럿이 싸우므로 맵이 넓어집니다.' : '') : '여덟 맵 가운데 하나가 시작할 때마다 새로 정해집니다.'.replace('여덟', ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'][MAPS.length] || MAPS.length + '개'));
+    clearTimeout(this.wait); if (m && big !== Arena.map) this.wait = setTimeout(() => { if (Game.mode === 'stage' && this.map === id) { FX.clear(); Arena.load(big); } }, quiet ? 0 : 130); // 빠르게 넘기는 동안에는 불러오지 않는다
   },
+  get heads() { return this.way === 'bots' ? this.match.bots + 1 : this.way === 'room' ? Room.heads : 1; }, // 몇 명이 싸울지. 많으면 맵이 넓어진다
   // 싸울 맵. 무작위면 지금 맵이 아닌 것으로 고른다
-  field() { clearTimeout(this.wait); return MAPS.find((m) => m.id === this.map) || pick(MAPS.filter((m) => m !== Arena.map)); },
+  field() { clearTimeout(this.wait); return MAPS.find((m) => m.id === this.map) || pick(MAPS.filter((m) => m.id !== Arena.map?.id)); },
 
   key(e) { // 메뉴 화면들의 키
     if (Game.mode === 'online' || Game.mode === 'room') return Room.key(e);

@@ -137,6 +137,16 @@ const Hud = {
       if (f.bar > 0) { const c = f.kit ? SLOTS[f.slot] : null; this.bar(g, x - 17, y, 34, 3, f.hp / f.max, c ? [c, c, c] : [COLOR.white, '#c3c2d4', STEEL], f.kit ? f.lag : 0); }
     }
   },
+  // 넓은 맵: 화면 밖에 있는 상대 쪽을 가리키는 작은 화살표
+  beyond(g, vw, vh) {
+    if (!(Arena.map.size > 1) || World.training) return;
+    for (const f of World.heroes) {
+      if (f === World.player || f.dead || f.state === 'out' || f.state === 'drop' || f.z < -5) continue; const p = Cam.project(f.x, f.y, f.z + 24); if (p.x > 0 && p.x < vw && p.y > 0 && p.y < vh) continue;
+      const dx = p.x - vw / 2, dy = p.y - vh / 2, k = Math.min((vw / 2 - 12) / Math.max(1, Math.abs(dx)), (vh / 2 - 12) / Math.max(1, Math.abs(dy))), a = Math.atan2(dy, dx); let x = vw / 2 + dx * k, y = vh / 2 + dy * k;
+      if (y < this.under + 8 && x > vw - 120) { if (dx * vh > -dy * vw) x = vw - 120; else y = this.under + 8; } if (y < 54 && x < 176) { if (-dx * vh > -dy * vw) y = 54; else x = 176; } // 체력 판과 상대 목록을 비켜 놓는다
+      const tip = (r, q = 0) => [Math.round(x + Math.cos(a + q) * r) + 0.5, Math.round(y + Math.sin(a + q) * r) + 0.5]; for (const [r, c] of [[9, COLOR.ink], [6, SLOTS[f.slot]]]) { g.fillStyle = c; g.beginPath(); g.moveTo(...tip(r)); g.lineTo(...tip(r, 2.35)); g.lineTo(...tip(r * 0.3, Math.PI)); g.lineTo(...tip(r, -2.35)); g.closePath(); g.fill(); }
+    }
+  },
   // 온라인 대전: 기다리는 중이거나 지켜보는 중일 때의 알림
   notice(g, vw, vh) {
     const { loop } = Room, p = World.player, say = (text, y, size = 11) => this.name(g, text, vw / 2, y, COLOR.white, 1, vw - 20, size);
@@ -147,7 +157,7 @@ const Hud = {
     const p = World.player;
     this.overhead(g);
     this.status(g, p);
-    this.foes(g, vw);
+    this.foes(g, vw); this.beyond(g, vw, vh);
     if (World.training) this.record(g, vw);
     this.combo(g, vw, vh);
     this.cooldowns(p); if (World.online) this.notice(g, vw, vh);

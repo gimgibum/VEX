@@ -160,19 +160,19 @@ const Arena = {
   scenes: {}, soon: null,
   // 다음 맵의 무늬를 한 번에 ms 만큼씩 미리 굽는다. 다 되었으면 true
   warm(map, ms) {
-    if (!GL.gl || this.scenes[map.id]) return true;
+    if (!GL.gl || this.scenes[map.key || map.id]) return true;
     if (this.soon?.map !== map) { const jobs = (bake.later = []); try { this.soon = { map, list: map.textures(), jobs }; } finally { bake.later = null; } return false; }
     const { jobs } = this.soon, until = performance.now() + ms; while (jobs.length) { if (!jobs[0](until)) return false; jobs.shift(); } return true;
   },
   load(map) {
-    this.map = map;
+    const key = map.key || map.id; this.map = map;
     for (const f of map.floors) if (!f.box) { f.pts = loopOf(f.pts).map((p) => p.map((v) => Math.round(v * 64) / 64)); const X = f.pts.map((p) => p[0]), Y = f.pts.map((p) => p[1]); f.box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
     for (const b of map.blocks || []) if (!b.box) {
       if (b.turn) { b.c = Math.cos(b.turn); b.s = Math.sin(b.turn); } const q = outline(b), X = q.map((p) => p[0]), Y = q.map((p) => p[1]); b.box = b.r ? [b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r] : [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
       b.pieces ||= [[...outline(b, b.fat || 0).map((p) => [...p, b.z0 || 0]), ...outline(b, b.fat || 0).map((p) => [...p, b.h])]]; // 캐릭터를 가리는 모양
     }
-    if (GL.gl && !this.scenes[map.id]) { const m = new Mesh(), list = this.soon?.map === map ? this.soon.list : map.textures(); if (this.soon?.map === map) { for (const job of this.soon.jobs) job(Infinity); this.soon = null; } map.build(m); this.scenes[map.id] = GL.load(m, list, map); }
-    GL.batches = this.scenes[map.id] || []; this.reset(); this.chart();
+    if (GL.gl && !this.scenes[key]) { const wide = Object.keys(this.scenes).filter((k) => k.includes('@')); if (map.key && wide.length > 2) { GL.free(this.scenes[wide[0]]); delete this.scenes[wide[0]]; } const m = new Mesh(), list = this.soon?.map === map ? this.soon.list : map.textures(); if (this.soon?.map === map) { for (const job of this.soon.jobs) job(Infinity); this.soon = null; } map.build(m); this.scenes[key] = GL.load(m, list, map); } // 넓은 맵은 그래픽 메모리를 많이 써서 셋까지만 남겨 둔다
+    GL.batches = this.scenes[key] || []; this.reset(); this.chart();
   },
   // 부서진 것을 되돌리고 처음 상태로
   reset() { const broken = this.gone.size; this.gone.clear(); this.veils = (this.map.rooms || []).map(() => 0); this.run = this.map.begin?.() || {}; this.refresh(); if (broken) this.chart(); },

@@ -1,16 +1,16 @@
 'use strict';
 // 무너지는 유적: 밀림 위에 뜬 오래된 제단. 밟고 선 돌판이 흔들리면 곧 떨어져 구멍이 되고, 잠시 뒤 다시 올라온다
 
-MAPS.push((() => {
-  const S = 84, COLS = 7, ROWS = 4, X = (S * COLS) / 2, Y = (S * ROWS) / 2, FLOOR = -520, tiles = Array.from({ length: COLS * ROWS }, (_, k) => ({ k, i: k % COLS, j: (k / COLS) | 0, x: ((k % COLS) + 0.5) * S - X, y: (((k / COLS) | 0) + 0.5) * S - Y }));
+MAPS.push(sized((K, at) => {
+  const S = 84, COLS = Math.round(7 * K), ROWS = Math.round(4 * K), X = (S * COLS) / 2, Y = (S * ROWS) / 2, FLOOR = -520, tiles = Array.from({ length: COLS * ROWS }, (_, k) => ({ k, i: k % COLS, j: (k / COLS) | 0, x: ((k % COLS) + 0.5) * S - X, y: (((k / COLS) | 0) + 0.5) * S - Y }));
   const tile = (i, j) => tiles[j * COLS + i], on = (i, j, dx = 0, dy = 0) => ({ x: tile(i, j).x + dx, y: tile(i, j).y + dy });
-  const columns = [[0, 0, -14, -14, 84], [6, 0, 14, -14, 62], [0, 3, -14, 14, 58], [6, 3, 14, 14, 90]].map(([i, j, dx, dy, h]) => ({ ...on(i, j, dx, dy), r: 15, h, ghost: 0.7 })), idols = [[1, 1], [5, 2]].map(([i, j], n) => ({ ...on(i, j), hw: 17, hd: 15, h: 62, n, ghost: 0.75 }));
-  const altar = [{ ...on(3, 1, 0, 42), hw: 40, hd: 30, h: 7, top: true, mask: false }, { ...on(3, 1, 0, 42), hw: 25, hd: 18, h: 22, top: true }], rubble = [[2, 3, 10, 12, 15, 17], [4, 0, -8, -10, 14, 16]].map(([i, j, dx, dy, r, h]) => ({ ...on(i, j, dx, dy), r, h, top: true }));
+  const columns = [[0, 0, -14, -14, 84], [COLS - 1, 0, 14, -14, 62], [0, ROWS - 1, -14, 14, 58], [COLS - 1, ROWS - 1, 14, 14, 90]].map(([i, j, dx, dy, h]) => ({ ...on(i, j, dx, dy), r: 15, h, ghost: 0.7 })), idols = [[1, 1], [COLS - 2, ROWS - 2]].map(([i, j], n) => ({ ...on(i, j), hw: 17, hd: 15, h: 62, n, ghost: 0.75 }));
+  const altar = [{ x: 0, y: 0, hw: 40, hd: 30, h: 7, top: true, mask: false }, { x: 0, y: 0, hw: 25, hd: 18, h: 22, top: true }], rubble = [[2, ROWS - 1, 10, 12, 15, 17], [COLS - 3, 0, -8, -10, 14, 16], ...(K > 1 ? [[2, 1, 12, -6, 16, 18], [COLS - 3, ROWS - 2, -12, 6, 16, 18]] : [])].map(([i, j, dx, dy, r, h]) => ({ ...on(i, j, dx, dy), r, h, top: true }));
   const torches = [[-X + 8, -6], [X - 8, 6], [0, -Y + 8]], fixed = new Set([...columns, ...idols, ...altar, ...rubble, ...torches.map(([x, y]) => ({ x, y, r: 8 }))].flatMap((b) => tiles.filter((t) => Math.abs(b.x - t.x) < S / 2 + (b.hw || b.r) - 2 && Math.abs(b.y - t.y) < S / 2 + (b.hd || b.r) - 2).map((t) => t.k)));
   const SHAKE = 1.5, DOWN = 5.2, BACK = 0.6, offset = (s) => (s === undefined || s < 0 ? [0, 0, 0] : s < SHAKE ? [Math.sin(s * 61) * (0.6 + s), Math.cos(s * 53) * (0.6 + s), -Math.abs(Math.sin(s * 40)) * s * 1.2] : s < SHAKE + 1.3 ? [0, 0, -620 * (s - SHAKE) ** 2 - 2] : s < SHAKE + DOWN ? [0, 0, -1200] : [0, 0, -240 * (1 - clamp((s - SHAKE - DOWN) / BACK, 0, 1)) ** 2]);
   return {
     id: 'ruin', name: '무너지는 유적', about: '돌판이 흔들리면 곧 아래로 떨어져 구멍이 됩니다. 얼른 옆으로 옮기세요. 잠시 뒤 돌판이 다시 올라옵니다.',
-    floors: [{ pts: [[-X, -Y], [X, -Y], [X, Y], [-X, Y]], skirt: -30 }], blocks: [...columns, ...idols, ...altar, ...rubble], spawns: [[-126, 84], [126, -84], [-84, -126], [84, 126], [-240, -52], [240, 52], [-240, 104], [240, -104]], center: [-126, 90], near: [0.9, 0.62], brink: 30, chips: ['#b8ac88', '#7c7458', '#6a9a4a'], plain: ['#1c3a2c', '#a89c78', '#8ac45a'],
+    floors: [{ pts: [[-X, -Y], [X, -Y], [X, Y], [-X, Y]], skirt: -30 }], blocks: [...columns, ...idols, ...altar, ...rubble], spawns: at([[-126, 84], [126, -84], K > 1 ? [-60, -126] : [-84, -126], K > 1 ? [60, 126] : [84, 126], [-240, -52], [240, 52], [-240, 104], [240, -104]]), center: [-126, 90], near: [0.9, 0.62], brink: 30, chips: ['#b8ac88', '#7c7458', '#6a9a4a'], plain: ['#1c3a2c', '#a89c78', '#8ac45a'],
     look: { edge: 0.7, top: [0.62, 0.66, 0.6], side: [0.42, 0.5, 0.48], deep: [0.3, 0.52, 0.46], depth: 620, sky: [0.5, 0.72, 0.66], haze: [0.44, 0.66, 0.58], far: [380, 1150, 0.95, 0.2], sun: [-0.5, 0.35, 0.8], sunlight: [0.52, 0.48, 0.32] },
     lights: [...torches.map(([x, y], i) => ({ x, y, z: 34, r: 130, color: '#ffa040', k: 0.9, seed: i * 7 })), ...idols.map((b, i) => ({ x: b.x, y: b.y + 20, z: 44, r: 90, color: '#5affc0', k: 0.8, seed: i }))], air: { kind: 'glint', colors: ['#d8ffb0', '#fff0a0', '#8adf6a'] }, flames: torches.map(([x, y]) => ({ x, y, z: 26, s: 0.5 })),
     begin: () => ({ bombs: [], gaps: [], tiles: {}, wait: 5 }),
@@ -26,7 +26,7 @@ MAPS.push((() => {
       if (Game.mode !== 'play' || Game.intro < 1 || (run.wait -= dt) > 0) return; run.wait = rand(2.6, 3.8);
       // 누군가의 발밑 하나와 아무 데나 하나. 옆 칸이 이미 꺼져 있으면 사람이 갇히지 않게 거른다
       const open = tiles.filter((t) => !fixed.has(t.k) && !run.tiles[t.k] && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => run.tiles[(t.j + b) * COLS + t.i + a] && t.i + a >= 0 && t.i + a < COLS)), live = World.heroes.filter((h) => !h.dead), who = live.length && pick(live), first = who && open.find((t) => Math.abs(who.x - t.x) < S / 2 && Math.abs(who.y - t.y) < S / 2);
-      const chosen = [first || (open.length && pick(open)), open.length && pick(open)].filter(Boolean).filter((t, i, l) => l.findIndex((u) => Math.abs(u.i - t.i) + Math.abs(u.j - t.j) < 2) === i);
+      const chosen = [first || (open.length && pick(open)), ...Array.from({ length: K > 1 ? 2 : 1 }, () => open.length && pick(open))].filter(Boolean).filter((t, i, l) => l.findIndex((u) => Math.abs(u.i - t.i) + Math.abs(u.j - t.j) < 2) === i);
       for (const t of chosen) { const box = { x: t.x, y: t.y, hw: S / 2 - 1, hd: S / 2 - 1 }; run.tiles[t.k] = { t: 0, bomb: { ...box }, gap: { ...box, hw: S / 2, hd: S / 2 } }; run.bombs.push(run.tiles[t.k].bomb); Sound.near = 0.5; Sound.hiss(160, 420, 0.3, 1.1, 0.7); Sound.near = 1; FX.brush('ground', SHAKE, (g, u) => { g.globalAlpha = 0.16 + (((u * 8) | 0) & 1) * 0.14; g.fillStyle = '#ff5a2a'; g.beginPath(); for (const [x, y] of rectOf({ ...box, hw: 38, hd: 38 })) { const z = Cam.raw(x, y, 0); g.lineTo(z.x, z.y); } g.fill(); g.globalAlpha = 1; }); }
     },
 
@@ -54,11 +54,11 @@ MAPS.push((() => {
       for (const b of rubble) { const q = (k) => ringOf(6, (a, i) => b.r * k * (0.9 + hash(i, b.r, 363) * 0.2)).map(([x, y]) => [x + b.x, y + b.y]); m.wall('stone', q(1.05), q(0.85), 0, b.h); m.face('stone', q(0.85), b.h); }
       for (const [x, y] of torches) { m.prism('stone', { x, y, r: 6 }, 0, 20, { n: 6 }); m.prism('gold', { x, y, r: 7 }, 20, 26, { n: 8, grow: -2, grow1: 2 }); }
       // 밀림 골짜기와 폭포, 큰 나무
-      m.quad('canopy', [-1700, 1700, FLOOR], [1700, 1700, FLOOR], [1700, -1700, FLOOR], [-1700, -1700, FLOOR], UP, [0, 1700, 1700, 0]);
+      m.grow(K, FLOOR, () => { m.quad('canopy', [-1700, 1700, FLOOR], [1700, 1700, FLOOR], [1700, -1700, FLOOR], [-1700, -1700, FLOOR], UP, [0, 1700, 1700, 0]);
       for (const [x, y, w, d, h, n] of [[-560, -520, 260, 150, 560, 1], [60, -680, 320, 150, 640, 2], [640, -480, 240, 170, 520, 3], [-780, 120, 170, 260, 480, 4], [820, 160, 160, 280, 500, 5]]) { const b = (k, s) => rough(ringOf(9, (a, i) => 1 + (hash(i, n, 364) - 0.5) * 0.3).map(([u, v]) => [x + u * w * k, y + v * d * k]), 60, 9, n + s); const A = b(1.1, 0), B = A.map(([u, v]) => [x + (u - x) * 0.86, y + (v - y) * 0.86]); m.wall('cliff', A, B, FLOOR, FLOOR + h); m.face('leaf', B, FLOOR + h); if (n < 4) m.sheet('fall', x + (n - 2) * 20, y + d * 0.99 + 12, 0, 74, FLOOR, FLOOR + h, [0, 0, 74, h], { glow: 0.75, n: [0, 1, 0.2] }); }
-      for (let i = 0; i < 30; i++) { const a = hash(i, 365) * TAU, r = 430 + hash(i, 366) * 560, x = Math.cos(a) * r * 1.15, y = Math.sin(a) * r, h = 180 + hash(i, 367) * 260, q = 50 + hash(i, 368) * 46; m.prism('bark', { x, y, r: 10 }, FLOOR, FLOOR + h, { n: 6, cap: false }); for (const [k, z, g] of [[1, 0, 34], [0.72, 30, 30]]) { const A = ringOf(8, (t, j) => q * k * (0.85 + hash(i, j, 369) * 0.3)).map(([u, v]) => [u + x, v + y]), B = A.map(([u, v]) => [x + (u - x) * 0.55, y + (v - y) * 0.55]); m.wall('leaf', A, B, FLOOR + h + z, FLOOR + h + z + g); m.face('leaf', B, FLOOR + h + z + g, { tint: [1.15, 1.15, 1.1] }); } }
+      for (let i = 0; i < 30; i++) { const a = hash(i, 365) * TAU, r = 430 + hash(i, 366) * 560, x = Math.cos(a) * r * 1.15, y = Math.sin(a) * r, h = 180 + hash(i, 367) * 260, q = 50 + hash(i, 368) * 46; m.prism('bark', { x, y, r: 10 }, FLOOR, FLOOR + h, { n: 6, cap: false }); for (const [k, z, g] of [[1, 0, 34], [0.72, 30, 30]]) { const A = ringOf(8, (t, j) => q * k * (0.85 + hash(i, j, 369) * 0.3)).map(([u, v]) => [u + x, v + y]), B = A.map(([u, v]) => [x + (u - x) * 0.55, y + (v - y) * 0.55]); m.wall('leaf', A, B, FLOOR + h + z, FLOOR + h + z + g); m.face('leaf', B, FLOOR + h + z + g, { tint: [1.15, 1.15, 1.1] }); } } });
     },
     alias: { tile: 'top', tileside: 'side' }, slide: { fall: (t) => [0, -((t * 170) % 64)] },
     move: { tile: (t, k) => offset(Arena.run?.tiles?.[k]?.t), tileside: (t, k) => offset(Arena.run?.tiles?.[k]?.t) },
   };
-})());
+}));

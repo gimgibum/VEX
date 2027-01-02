@@ -17,6 +17,19 @@
 //   look    빛과 안개의 색, lights 늘 켜진 빛, air 떠다니는 것, textures 무늬, build 입체 모양
 
 const MAPS = [];
+
+/* ---------- 넓은 맵 ---------- */
+// 여럿이 싸우면 맵을 넓힌다: 다섯부터 1.25배, 일곱부터 1.5배.
+// 맵 파일은 MAPS.push(sized((K, at) => ({ ... }))) 로 적고, 그 안의 가로세로에는 모두 K 를 곱한다. at 은 [x, y, ...] 목록의 x, y 에 K 를 곱해 준다.
+// 높이와, 상자나 계단 같은 물건의 크기는 넓어져도 그대로다(뛰어오르는 높이와 걸어 오르는 높이가 정해져 있다)
+const roomy = (n) => (n > 6 ? 1.5 : n > 4 ? 1.25 : 1);
+const sized = (make) => Object.assign(make(1, (l) => l), { make, size: 1, wide: {} });
+// map 을 n 명이 싸울 크기로
+function mapFor(map, n) {
+  const K = roomy(n); if (K === 1 || !map.make) return map; if (map.wide[K]) return map.wide[K];
+  const big = map.make(K, (l) => l.map(([x, y, ...rest]) => [x * K, y * K, ...rest])), far = big.look.far || [330, 620, 0.55, 1];
+  return (map.wide[K] = Object.assign(big, { size: K, key: map.id + '@' + K, near: (big.near || [0.6, 0.6]).map((v) => 1 - (1 - v) / K), lights: (big.lights || []).map((l) => ({ ...l, r: l.r * (0.3 + 0.7 * K) })), look: { span: K, ...big.look, far: [far[0] * K, far[1] * K, far[2], far[3]] } }));
+}
 const hash = (i, j, k = 0) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
 // 0~1 의 부드러운 얼룩. per 마다 되풀이된다
 function blot(x, y, size, per, seed = 0) {
@@ -64,6 +77,8 @@ function distMap(loops, x0, y0, w, h, cell = 4) {
 /* ---------- 입체 조각 ---------- */
 const UP = [0, 0, 1];
 Object.assign(Mesh.prototype, {
+  // fn 안에서 쌓는 조각을 (0, 0, z0) 을 가운데로 K 배 키운다. 통째로 멀어지고 커져도 되는 먼 풍경에 쓴다
+  grow(K, z0, fn, up = K) { this.warp = K === 1 ? null : ([x, y, z]) => [x * K, y * K, z0 + (z - z0) * up]; try { fn(); } finally { this.warp = null; } },
   // 평평한 면. 오목한 둘레도 된다. uv(x, y) 로 무늬 자리를 정한다(적지 않으면 바닥 좌표 그대로)
   face(tex, pts, z, { uv = (x, y) => [x, y], tint, glow, n = UP } = {}) {
     const l = loopOf(pts), id = l.map((_, i) => i), at = typeof z === 'function' ? z : () => z;

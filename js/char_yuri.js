@@ -5,6 +5,18 @@ const YURI_COLORS = ['#f0d8ff', '#cb94f4', '#ffffff', '#9455c8'], BLOSSOM = ['#f
 const petals = (p, n) => FX.sparks(p.x, p.y, 30, p.look, n, BLOSSOM, 0.5);
 // 바람에 실려 가는 꽃잎 한 장
 const petal = (x, y, z, v, speed, life) => FX.parts.push({ x, y, z, vx: v.x * speed + rand(-14, 14), vy: v.y * speed + rand(-14, 14), vz: rand(-26, 16), g: 8, life, t: 0, color: pick(BLOSSOM), size: 2, leaf: pick(['small', 'small', 'big', 'pale']) });
+// 부채가 일으킨 바람. 얇은 바람결 세 가닥이 far 까지 퍼져 나가며 꽃잎을 싣고 간다. half: 벌어진 각의 반(크면 한 바퀴)
+function gust(p, far, half, up = 24, n = 5) {
+  const a0 = Math.atan2(p.look.y, p.look.x), o = { x: p.x, y: p.y, z: p.z }, whole = half > 3, turn = fuzz(-0.3, 0.3);
+  FX.brush(whole || Cam.toView(p.look).y >= -0.1 ? 'over' : p, 0.26, (g, t) => {
+    const k = Math.min(1, t / 0.17), dim = 1 - clamp((t - 0.11) / 0.15, 0, 1); g.globalAlpha = 1;
+    for (const [lag, wide, w, color] of [[0, 1, 3.4, '#f0d8ff'], [0.16, 0.82, 2.6, '#cb94f4'], [0.34, 0.6, 2, '#ffffff']]) {
+      const q = clamp(k - lag * 0.5, 0, 1), r = lerp(30, far - lag * 46, easeOut(q)), h = whole ? 1.05 : half * wide, pts = []; if (q <= 0) continue;
+      for (const s0 of whole ? [0, TAU / 3, (TAU * 2) / 3] : [0]) { pts.length = 0; for (let i = 0; i <= 12; i++) { const s = i / 12, a = a0 + turn + s0 + (whole ? t * 7 + lag * 2 : -turn) + lerp(-h, h, s), b = r * (1 - 0.1 * (2 * s - 1) ** 2), c = Cam.project(o.x + Math.cos(a) * b, o.y + Math.sin(a) * b, o.z + up + lag * 14), y = Math.sin(s * Math.PI) * w * dim; pts.push([c.x, c.y, y < 0.6 ? 0 : y]); } dotPath(g, pts, color); }
+    }
+  });
+  for (let i = 0; i < n; i++) { const a = whole ? fuzz(0, TAU) : a0 + fuzz(-half, half), v = { x: Math.cos(a), y: Math.sin(a) }; FX.parts.push({ x: o.x + v.x * 26, y: o.y + v.y * 26, z: o.z + up + fuzz(-10, 12), vx: v.x * (far - 20) * 3.4, vy: v.y * (far - 20) * 3.4, vz: fuzz(-20, 16), g: 8, life: fuzz(0.24, 0.36), t: 0, color: some(BLOSSOM), size: 2, leaf: some(['small', 'small', 'pale']) }); }
+}
 /* 벚꽃 해일. go: 밀려 나가기 시작하는 시각, far: 나아가는 거리, half: 옆으로 반폭, carry: 상대를 싣고 가는 시간 */
 const TIDE = { go: 0.54, speed: 300, far: 470, half: 132, back: 66, carry: 0.46 }, SEA = { n: 128, tile: null }, SHEEN = [-1.1, -0.1, 0.3, 0.9], TIDE_IN = ['#4a1450', '#7d2b78', '#b94a9c', '#e678ba', '#f8a8d4', '#ffd3ea', '#fff3fa'];
 function petalSea() { // 꽃잎이 빼곡한 무늬. 0 은 잎과 잎 사이, 1 은 잎의 가장자리, 2 는 잎, 3 은 빛 받은 잎
@@ -79,25 +91,25 @@ castKit({
     ult: ['87', '휩쓸릴 때 12', '떠밀려 가며 5 × 5', '내던질 때 50'],
   },
   skills: { skill1: { mp: 20, cd: 6 }, skill2: { mp: 25, cd: 8 }, skill3: { mp: 30, cd: 12 }, ult: { mp: 60, cd: 20 } },
-  reach: { attack: { x0: 0, x1: 58, w: 22 }, skill1: { x0: 0, x1: 210, w: 42 }, skill2: { x0: 0, x1: 110, w: 30 }, skill3: { r: 44 }, ult: { x0: -30, x1: 330, w: 125 } },
-  ai: [['ult', 20, 230, 0.12, 0.6, 90], ['skill3', 0, 90, 0.08, 0.5], ['skill2', 30, 120, 0.06, 0.45], ['skill1', 50, 180, 0.05, 0.5, 38], ['attack', 0, 54, 1, 0.44]],
+  reach: { attack: { x0: 0, x1: 82, w: 25 }, skill1: { x0: 0, x1: 210, w: 42 }, skill2: { x0: 0, x1: 110, w: 30 }, skill3: { r: 44 }, ult: { x0: -30, x1: 330, w: 125 } },
+  ai: [['ult', 20, 230, 0.12, 0.6, 90], ['skill3', 0, 90, 0.08, 0.5], ['skill2', 30, 120, 0.06, 0.45], ['skill1', 50, 180, 0.05, 0.5, 38], ['attack', 0, 74, 1, 0.44]],
   show: ['atk1', 'atk2', 'atk3', 'atk4', 'skill2', 'skill3'],
   art() { // 팔랑이며 도는 꽃잎. 여덟 장이 한 바퀴
     const leaf = (r, [edge, mid, lit]) => Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * TAU, c = Math.cos(t), s = Math.sin(t), thin = 0.35 + 0.65 * Math.abs(Math.cos(t * 1.5)), n = r * 2 + 3, o = r + 1; return bake(n, n, (x, y) => { const u = (x - o) * c + (y - o) * s, v = (-(x - o) * s + (y - o) * c) / thin, d = Math.hypot(u * 0.72, v * (1.25 - u / r * 0.35)); return d > r * 0.74 ? null : u > r * 0.55 && Math.abs(v) < 0.8 ? null : d > r * 0.5 ? edge : u < 0 ? lit : mid; }); });
     Art.leaves = { small: leaf(3, ['#e97fc0', '#f7a6d6', '#ffd6ee']), big: leaf(5, ['#c760a4', '#f59ad0', '#ffe3f3']), pale: leaf(4, ['#cb94f4', '#f0d8ff', '#ffffff']) }; petalSea();
   },
   actions: {
-    atk1: { dur: 0.36, chain: 0.19, free: 0.27, steer: [0.02, 0.36, 96], ...beat('basic', 0.08, 0.36), cues: [[0.03, () => Sound.swing(0)], [0.06, (p) => p.fx('yuri_slash', -6)], [0.08, (p) => p.hitFront({ mult: 0.95, x0: -10, x1: 58, w: 21, kb: 55 })]] },
-    atk2: { dur: 0.38, chain: 0.2, free: 0.28, steer: [0.02, 0.38, 96], ...beat('skill1', 0.09, 0.38, 'rise'), cues: [[0.03, () => Sound.swing(1)], [0.06, (p) => p.fx('yuri_slash', -6, { flip: 27 })], [0.09, (p) => p.hitFront({ mult: 1, x0: -10, x1: 58, w: 21, kb: 55 })]] },
+    atk1: { dur: 0.36, chain: 0.19, free: 0.27, steer: [0.02, 0.36, 96], ...beat('basic', 0.08, 0.36), cues: [[0.03, () => Sound.swing(0)], [0.05, (p) => p.fx('yuri_slash', -6)], [0.08, (p) => { gust(p, 84, 0.5); p.hitFront({ mult: 0.95, x0: -10, x1: 82, w: 25, kb: 55 }); }]] },
+    atk2: { dur: 0.38, chain: 0.2, free: 0.28, steer: [0.02, 0.38, 96], ...beat('skill1', 0.09, 0.38, 'rise'), cues: [[0.03, () => Sound.swing(1)], [0.06, (p) => p.fx('yuri_slash', -6, { flip: 27 })], [0.09, (p) => { gust(p, 84, 0.5, 30); p.hitFront({ mult: 1, x0: -10, x1: 82, w: 25, kb: 55 }); }]] },
     // 한 바퀴 돌며 둘레를 벤다
-    atk3: { dur: 0.46, chain: 0.3, free: 0.36, steer: [0.02, 0.46, 110], ...beat('skill2', 0.1, 0.46, 'spin', { turns: 1 }), cues: [[0.04, () => Sound.swing(2)], [0.08, (p) => { FX.play('yuri_spin', 0, 3, { follow: p, dir: p.dir, up: 6 }); petals(p, 6); }], [0.1, (p) => strike(p, { r: 56, mult: 1.2, kb: 80, stop: 0.06, shake: 3 })]] },
+    atk3: { dur: 0.46, chain: 0.3, free: 0.36, steer: [0.02, 0.46, 110], ...beat('skill2', 0.1, 0.46, 'spin', { turns: 1 }), cues: [[0.04, () => Sound.swing(2)], [0.08, (p) => { FX.play('yuri_spin', 0, 3, { follow: p, dir: p.dir, up: 6 }); petals(p, 6); }], [0.1, (p) => { gust(p, 74, 4, 20, 9); strike(p, { r: 72, mult: 1.2, kb: 80, stop: 0.06, shake: 3 }); }]] },
     // 부채를 빠르게 놀리다가 크게 부쳐 밀어낸다
     atk4: {
       dur: 0.72, chain: 0.56, free: 0.56, steer: [0.02, 0.36, 90], seq: [[0, 0.1, 'basic', 1, 2], [0.1, 0.34, 'basic', 3, 5], [0.34, 0.52, 'ult', 3, 5], [0.52, 0.72, 'ult', 6, 7]], sway: [[0, 0, 0, 0, 0], [0.08, -4, 2, 0, -2], [0.12, 5, 1, 0, 4], [0.2, 1, 1, 0, 2], [0.27, 5, 2, 0, 5], [0.34, -3, 2, 0, 2], [0.4, 9, 3, 0, 9], [0.54, 7, 3, 0, 8], [0.72, 0, 0, 0, 0]],
-      cues: [[0.06, (p) => { p.fx('yuri_flurry', -4); Sound.swing(3); }], ...[0.1, 0.18, 0.26].map((t, i) => [t, (p) => { Sound.swing(i); p.hitFront({ mult: 0.45, x0: -8, x1: 66, w: 22, kb: 20, soft: true, stop: 0.02, gain: 1 }); }]),
-        [0.4, (p) => { Sound.swing(3); for (let i = 0; i < 22; i++) { const v = tilted(p.look, rand(-22, 22)); petal(p.x, p.y, rand(8, 44), v, rand(120, 330), rand(0.3, 0.6)); } p.hitFront({ mult: 1.5, x0: -10, x1: 78, w: 24, kb: 190, launch: 110, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
+      cues: [[0.06, (p) => { p.fx('yuri_flurry', -4); Sound.swing(3); }], ...[0.1, 0.18, 0.26].map((t, i) => [t, (p) => { Sound.swing(i); gust(p, 86, 0.4, 18 + i * 8, 3); p.hitFront({ mult: 0.45, x0: -8, x1: 84, w: 25, kb: 20, soft: true, stop: 0.02, gain: 1 }); }]),
+        [0.4, (p) => { Sound.swing(3); for (let i = 0; i < 22; i++) { const v = tilted(p.look, rand(-22, 22)); petal(p.x, p.y, rand(8, 44), v, rand(120, 380), rand(0.3, 0.6)); } gust(p, 104, 0.62, 26, 0); p.hitFront({ mult: 1.5, x0: -10, x1: 100, w: 28, kb: 190, launch: 110, stop: 0.1, shake: 5, big: true, gain: 5 }); }]],
     },
-    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.42, 'skill3', 3, 5, 1]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); Sound.swing(2); }], [0.07, (p) => { FX.play('yuri_spin', 0, 1, { follow: p, dir: p.dir, up: -4 }); petals(p, 10); strike(p, { r: 56, mult: 1.25, kb: 110, launch: 60, stop: 0.06, shake: 3 }); }]] },
+    airAtk: { dur: 0.42, chain: 0.42, free: 0.42, seq: [[0, 0.42, 'skill3', 3, 5, 1]], cues: [[0, (p) => { p.vz = Math.max(p.vz, 130); Sound.swing(2); }], [0.07, (p) => { FX.play('yuri_spin', 0, 1, { follow: p, dir: p.dir, up: -4 }); petals(p, 10); gust(p, 72, 4, 8, 7); strike(p, { r: 70, mult: 1.25, kb: 110, launch: 60, stop: 0.06, shake: 3 }); }]] },
     dodge: SLIP,
 
     // 돌개바람: 둘이 서로 엇갈리며 천천히 나아가고, 닿은 상대를 실어 나른다

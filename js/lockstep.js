@@ -45,7 +45,7 @@ const Online = {
 
   // match: { n 몇 번째 판, seed, map, level, lives, seats: [{ slot, id 사람이면 그 이름표 없으면 봇, name, char }] }. me: 내 이름표
   begin(match, me) {
-    const map = MAPS.find((m) => m.id === match.map); FX.clear(); World.clear(); if (map !== Arena.map) Arena.load(map); Object.assign(this, { match, f: 0, over: false, held: SLOTS.map(() => IDLE) }); this.sums.clear();
+    const map = mapFor(MAPS.find((m) => m.id === match.map), match.seats.length); FX.clear(); World.clear(); if (map !== Arena.map) Arena.load(map); Object.assign(this, { match, f: 0, over: false, held: SLOTS.map(() => IDLE) }); this.sums.clear();
     Object.assign(World, { online: true, training: false, time: 0, combo: 0, comboDmg: 0, best: 0, total: 0, level: LEVELS[match.level], lives: match.lives, player: null }); World.log.length = 0;
     Game.mode = 'play'; Game.intro = 0; Game.end = null; Cam.yaw = Cam.yawTo = 0; Cam.refresh(); Dice.seed(match.seed);
     this.luck(() => {
@@ -116,7 +116,7 @@ const RULEBOOK = (() => {
     if (typeof v === 'function') { str(Function.prototype.toString.call(v)); return; } if (v instanceof Map || v instanceof Set) { walk([...v]); return; }
     for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(v))) { str(k); walk(d.get || d.value); }
   };
-  for (const v of [RULES, CHARS, MAPS, LEVELS, World, Arena, Dice, FX, Actor, Hero, Shot, Zone, Bot, Pilot, Online, strike, dirOf, eight, tag, gripped, rimDist, easeOut, Math.sin, Math.atan2, STEP]) walk(v);
+  for (const v of [RULES, CHARS, MAPS, mapFor, roomy, LEVELS, World, Arena, Dice, FX, Actor, Hero, Shot, Zone, Bot, Pilot, Online, strike, dirOf, eight, tag, gripped, rimDist, easeOut, Math.sin, Math.atan2, STEP]) walk(v);
   return (h >>> 0).toString(36);
 })();
 
